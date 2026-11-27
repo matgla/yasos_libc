@@ -20,7 +20,7 @@
 
 module byteswap;
 
-import stdint;
+import stdint *; /* the C names: uint16_t, not stdint.uint16_t */
 
 export uint16_t bswap_16(uint16_t x) {
   /* trunc, not int: x << 8 is past 0xffff whenever the high byte is set, and
