@@ -27,7 +27,7 @@
 #define free    sut_free
 #define calloc  sut_calloc
 #define realloc sut_realloc
-#include "../malloc.c"
+#include "../malloc.yc"
 #undef fprintf
 #undef malloc
 #undef free

@@ -4,7 +4,7 @@ CC = gcc
 # provide unconditionally.
 CFLAGS = -Wall -pedantic -g -std=c11 -D_DEFAULT_SOURCE
 
-# Standalone host reproducers: each has its own main() and #includes malloc.c
+# Standalone host reproducers: each has its own main() and #includes malloc.yc
 # directly, so they cannot be linked into the unified utest binary (duplicate
 # main / allocator symbols). They are slow O(n^2)-audit stress drivers meant to
 # be run on demand via `make stress`, not as part of the routine suite.
@@ -18,8 +18,9 @@ MODULE_SRCS = $(shell sed -n 's/^MODULE_SRCS *:*= *//p' ../Makefile)
 
 # Tests of functions a yasc source defines, themselves regular C: the host's
 # libc_sut.a has none of them (gcc leaves the .yc sources out), so they run
-# on QEMU only.  strto_tests: strto*/atoi/atol are atoi.yc's.
-HOST_SKIP = strto_tests
+# on QEMU only.  strto_tests: strto*/atoi/atol are atoi.yc's; math_runtime_tests:
+# fmaxl and ilogb* are math_runtime.yc's.
+HOST_SKIP = strto_tests math_runtime_tests
 
 SRCS = $(filter-out $(addsuffix .c,$(STANDALONE) $(HOST_SKIP)) qemu_shim.c qemu_suite.sh, $(wildcard *.c))
 OBJS = $(patsubst %.c, build/%.o, $(SRCS))
@@ -65,12 +66,12 @@ host: $(TARGET)
 build_tests: $(TARGET)
 
 # Standalone allocator stress reproducers (slow; run on demand).
-build/%: %.c ../malloc.c
+build/%: %.c ../malloc.yc
 	mkdir -p build
 	$(CC) $(CFLAGS) -O2 -DPUNCH_MIN_PAGES=1 $< -o $@
 
 # The bins test again at the device's sizes (4-byte pointers and long).
-build/malloc_bins_test32: malloc_bins_test.c ../malloc.c
+build/malloc_bins_test32: malloc_bins_test.c ../malloc.yc
 	mkdir -p build
 	$(CC) $(CFLAGS) -O2 -m32 -DTILING_SLACK=8 -DPUNCH_MIN_PAGES=1 $< -o $@
 

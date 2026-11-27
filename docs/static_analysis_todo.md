@@ -45,7 +45,7 @@ Rules:
 ## Already there
 
 - [x] `noreturn` on `exit`, `abort`, `_exit`, `longjmp`, `siglongjmp`.
-- [x] `calloc` checks `n * m` for overflow (`malloc.c`).
+- [x] `calloc` checks `n * m` for overflow (`malloc.yc`).
 - [x] `MALLOC_DEBUG` (compile-time only): poisons freed blocks with 0xDE and
   reports a poison violation when a block is reused.
 - [x] `__chk_fail()` (libtcc1's, weak, beside `chk_calls`). `fortify.c`, `sys/_fortify.h` and the header macros are gone: tcc checks the calls itself (`-ffortify`: the `[n]` / `[:0]` parameters, strcpy / strcat / sprintf by name).

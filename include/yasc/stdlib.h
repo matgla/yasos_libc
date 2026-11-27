@@ -6,7 +6,6 @@
 #include <stddef.h>
 #include <sys/_attrs.h>
 
-
 #define RAND_MAX 0x7fffffff
 #define EXIT_FAILURE 1
 #define EXIT_SUCCESS 0
@@ -18,13 +17,15 @@ void *malloc(size_t n) __yl_malloc __yl_alloc_size(1) __yl_dealloc(free, 1);
    take an explicit one (a power of two, and for posix_memalign a multiple of
    sizeof(void *)). Blocks from either are released with plain free(). */
 #pragma tcc c_end
-/* written on success (0) only */
-int posix_memalign(out void *?owned(free) *memptr, size_t alignment, size_t size);
+/* null (EINVAL) allowed; on failure *memptr is set to null */
+int posix_memalign(out void *?owned(free) *?memptr, size_t alignment, size_t size);
 #pragma tcc c_begin
 void *aligned_alloc(size_t alignment, size_t size) __yl_malloc __yl_alloc_size(2) __yl_dealloc(free, 1);
 void *memalign(size_t alignment, size_t size) __yl_malloc __yl_alloc_size(2) __yl_dealloc(free, 1);
-/* Bytes usable through a malloc'd pointer: the size it was asked for. */
-size_t malloc_usable_size(void *ptr);
+#pragma tcc c_end
+/* Bytes usable through a malloc'd pointer: the size it was asked for (0 for null). */
+size_t malloc_usable_size(void *?ptr);
+#pragma tcc c_begin
 void *calloc(size_t n, size_t sz) __yl_malloc __yl_alloc_size(1, 2) __yl_dealloc(free, 1);
 /* may return the block it was given: an allocator, but not `malloc` */
 #pragma tcc c_end
@@ -72,11 +73,11 @@ void qsort(void *a, int n, int sz, int (*cmp)(const void *, const void *)) __yl_
 #pragma tcc c_end
 /* base may be null with nmemb == 0 */
 void *?borrows(base) bsearch(void *key, void *?base, size_t nmemb, size_t size,
-                          int (*view compar)(void *, void *)) __yl_nonnull(1, 5);
+                             int (*view compar)(void *, void *)) __yl_nonnull(1, 5);
 /* an open descriptor of the file it made from T, or -1 */
-int ?owned(close) mkstemp(inout char *t) __yl_nonnull(1);
+int ?owned(close) mkstemp(out char *t) __yl_nonnull(1);
 /* T itself, or null on failure */
-char *?borrows(t) mkdtemp(inout char *t) __yl_nonnull(1);
+char *?borrows(t) mkdtemp(out char *t) __yl_nonnull(1);
 #pragma tcc c_begin
 int system(char *cmd);
 

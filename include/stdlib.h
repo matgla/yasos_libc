@@ -20,12 +20,12 @@ void *malloc(size_t n) __yl_malloc __yl_alloc_size(1) __yl_dealloc(free, 1);
 /* Over-aligned allocation. malloc itself only promises 8-byte alignment; these
    take an explicit one (a power of two, and for posix_memalign a multiple of
    sizeof(void *)). Blocks from either are released with plain free(). */
-/* written on success (0) only */
+/* null (EINVAL) allowed; on failure *memptr is set to null */
 int posix_memalign(void **memptr, size_t alignment, size_t size);
 void *aligned_alloc(size_t alignment, size_t size) __yl_malloc __yl_alloc_size(2) __yl_dealloc(free, 1);
 void *memalign(size_t alignment, size_t size) __yl_malloc __yl_alloc_size(2) __yl_dealloc(free, 1);
-/* Bytes usable through a malloc'd pointer: the size it was asked for. */
-size_t malloc_usable_size(void *ptr);
+/* Bytes usable through a malloc'd pointer: the size it was asked for (0 for null). */
+size_t malloc_usable_size(const void *ptr);
 void *calloc(size_t n, size_t sz) __yl_malloc __yl_alloc_size(1, 2) __yl_dealloc(free, 1);
 /* may return the block it was given: an allocator, but not `malloc` */
 /* the result takes the block over (it may move it); null: v is still the caller's */

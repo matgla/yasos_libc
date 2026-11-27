@@ -25,6 +25,8 @@
 #include <stdio.h>
 #include <sys/_attrs.h>
 
+#pragma tcc c_end
+
 #define MNTTAB "/etc/fstab"
 #define MOUNTED "/proc/mounts"
 #define _PATH_MNTTAB "/etc/fstab"
@@ -37,23 +39,19 @@
 #define MNTOPT_NOAUTO "noauto"
 
 struct mntent {
-  char *mnt_fsname; /* Filesystem name */
-  char *mnt_dir;    /* Directory on which filesystem is mounted */
-  char *mnt_type;   /* Type of filesystem */
-  char *mnt_opts;   /* Mount options */
-  int mnt_freq;     /* Dump frequency */
-  int mnt_passno;   /* Pass number for fsck */
+  const char *?c_api(char *) mnt_fsname; /* Filesystem name */
+  const char *c_api(char *) mnt_dir;     /* Directory on which filesystem is mounted */
+  const char *c_api(char *) mnt_type;    /* Type of filesystem */
+  const char *c_api(char *) mnt_opts;    /* Mount options */
+  int mnt_freq;                          /* Dump frequency */
+  int mnt_passno;                        /* Pass number for fsck */
 };
 
-
 /* endmntent first: setmntent names it as its deallocator (sys/_attrs.h) */
-int endmntent(FILE *streamp);
-FILE *setmntent(const char *filename, const char *type) __yl_dealloc(endmntent, 1) __yl_nonnull(1, 2);
-#pragma tcc c_end
+int endmntent(drop FILE *?owned streamp);
+FILE *?owned(endmntent) setmntent(char *filename, char *type);
 /* null at the end of the table */
-struct mntent *?borrows(static) getmntent(inout FILE *stream) __yl_nonnull(1);
-#pragma tcc c_begin
-int addmntent(FILE *stream, const struct mntent *mnt) __yl_nonnull(1, 2);
-#pragma tcc c_end
+struct mntent *?borrows(static) getmntent(inout FILE *stream);
+int addmntent(out FILE *stream, struct mntent *mnt);
 /* where OPT starts in mnt_opts, or null when it is not there */
-char *?borrows(mnt) hasmntopt(struct mntent *mnt, char *opt) __yl_nonnull(1, 2);
+char *?borrows(mnt) hasmntopt(struct mntent *mnt, char *opt);

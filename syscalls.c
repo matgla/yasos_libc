@@ -42,7 +42,7 @@
 
 #include <limits.h>
 
-/* malloc vfork save/restore (defined in malloc.c) */
+/* malloc vfork save/restore (defined in malloc.yc) */
 extern void __malloc_vfork_save(void);
 extern void __malloc_vfork_restore(void);
 extern void __stdio_vfork_prepare(void);

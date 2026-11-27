@@ -1,4 +1,11 @@
+/* yasc (tinycc docs/yasc_cheatsheet.md): the lifetime check follows what
+   malloc hands out and takes back; the places it takes the code's word are
+   listed under "Where memory changes hands".  Only tinycc builds it, also
+   where a test includes it (tests/malloc_tests.c). */
+#pragma yasc
 #include <errno.h>
+#include <limits.h>
+#include <stdint.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,17 +19,18 @@
 
 #define MALLOC_DEBUG 0
 
-
-
 #if MALLOC_DEBUG
 /* GDB: break malloc_debug_trap */
 static volatile int malloc_debug_trap_hit;
+void malloc_debug_trap(void *block, int size, int alloc_size);
 void __attribute__((noinline)) malloc_debug_trap(void *block, int size, int alloc_size) {
   malloc_debug_trap_hit++;
 #if defined(__arm__) || defined(__thumb__)
   asm volatile("bkpt #1");
 #endif
-  (void)block; (void)size; (void)alloc_size;
+  (void)block;
+  (void)size;
+  (void)alloc_size;
 }
 #endif
 
@@ -178,13 +186,15 @@ static int pool_len_for(int want) {
 #define ALIGNED_MOFF (-2)
 #define LARGE_HDR 16
 
+struct free_node;
+
 /* placed at the beginning of regions for small allocations */
 struct mset {
-  int refs;     /* number of allocations */
-  int size;     /* bump pointer (next free offset) */
-  void *freelist; /* singly-linked list of freed blocks for reuse */
-  struct mset *next_pool; /* linked list of old pools with refs > 0 */
-  int len;      /* this pool's mapped length -- pools are no longer one size */
+  int refs;                    /* number of allocations */
+  int size;                    /* bump pointer (next free offset) */
+  struct free_node *?freelist; /* singly-linked list of freed blocks for reuse */
+  struct mset *?next_pool;     /* linked list of old pools with refs > 0 */
+  int len;                     /* this pool's mapped length -- pools are no longer one size */
   unsigned flags; /* MS_BINNED, and the pages given back (MS_HOLE); also
                      keeps sizeof(struct mset) a multiple of 8, so the first
                      block's user pointer stays 8-aligned (ARM LDRD, doubles) */
@@ -213,6 +223,16 @@ struct mhdr {
   int size; /* allocation size */
 };
 
+/* The header of a large allocation (LARGE_HDR bytes, the layout above). */
+struct large_hdr {
+  union {
+    long mapped; /* total mmap'd bytes (for munmap / mremap) */
+    char room[8];
+  } u;
+  struct mhdr h; /* moff = LARGE_MOFF, and the user-visible size */
+};
+_Static_assert(sizeof(struct large_hdr) == LARGE_HDR, "the large header is LARGE_HDR bytes");
+
 /* A free block 8 bytes larger than a request is handed out whole: 8 bytes
    cannot be a free block of their own.  The header records the requested size
    (msize() reports it exactly), so this bit in moff says the block is 8 bytes
@@ -225,22 +245,27 @@ struct mhdr {
 #define MOFF_SLACK8 (1 << 30)
 #define MOFF_OFFSET(moff) ((moff) & ~MOFF_SLACK8)
 
+/* the headers' sizes as ints: block sizes and offsets here are ints */
+#define MSET_SIZE cast<int(int)>(sizeof(struct mset))
+#define MHDR_SIZE cast<int(int)>(sizeof(struct mhdr))
+#define FREE_NODE_SIZE cast<int(int)>(sizeof(struct free_node))
+
 /* The pool block a header describes, in bytes, header included. */
-static int mhdr_block_size(const struct mhdr *h) {
-  return ((h->size + (int)sizeof(struct mhdr) + 7) & ~7) + ((h->moff & MOFF_SLACK8) ? 8 : 0);
+static int mhdr_block_size(struct mhdr *h) {
+  return ((h->size + MHDR_SIZE + 7) & ~7) + ((h->moff & MOFF_SLACK8) ? 8 : 0);
 }
 
 /* overlays mhdr in freed blocks (must be >= sizeof(mhdr)) */
 struct free_node {
-  struct free_node *next; /* the pool's free blocks, in address order */
-  int block_size; /* total block size including mhdr, aligned */
-  struct free_node *bin_next; /* retired pools: the block's size bin, */
-  struct free_node *bin_prev; /* doubly linked (16 bytes: the smallest block) */
+  struct free_node *?next;     /* the pool's free blocks, in address order */
+  int block_size;              /* total block size including mhdr, aligned */
+  struct free_node *?bin_next; /* retired pools: the block's size bin, */
+  struct free_node *?bin_prev; /* doubly linked (16 bytes: the smallest block) */
 };
 
-static struct mset *pool;
-static struct mset *pool1; /* a freed pool */
-static struct mset *old_pools; /* linked list of full pools with refs > 0 */
+static struct mset *?pool;
+static struct mset *?pool1;     /* a freed pool */
+static struct mset *?old_pools; /* linked list of full pools with refs > 0 */
 
 /* ── Hole reuse across retired pools ──────────────────────────────────────
    A pool retires when its bump room runs out, and the blocks freed in it
@@ -261,23 +286,56 @@ static struct mset *old_pools; /* linked list of full pools with refs > 0 */
    them out kept 1.4 MB more mapped in that compile).  A 64-bit host build has
    16-byte blocks and 32-byte nodes, and leaves those out. */
 extern int __malloc_map_flags;
-static struct free_node *bins[NBINS];
+
+/* ── Where memory changes hands ───────────────────────────────────────────
+   The allocator is where the lifetime check's ownership begins and ends, so
+   these are the places it takes the code's word (unsafe):
+     - pages from the kernel (mmap, regular C) become the allocator's own
+       memory: map_pages for what malloc hands out or keeps its books in,
+       map_owned for a table only this file holds and gives back;
+     - a block handed out becomes the caller's owned pointer (malloc's
+       `return unsafe(...)`);
+     - a block handed back (free, realloc) stops being the caller's and is
+       raw memory of a pool or mapping again (block_back).
+   Everything between is views of memory the pool bookkeeping keeps alive. */
+#define MAP_HEAP (MAP_PRIVATE | MAP_ANONYMOUS | MAP_UNINITIALIZED | __malloc_map_flags)
+
+static inout void *?borrows(static) map_pages(long len) {
+  void *raw = unsafe(mmap(nullptr, len, PROT_READ | PROT_WRITE, MAP_HEAP, -1, 0));
+  return raw == MAP_FAILED ? nullptr : raw;
+}
+
+static void *?owned(munmap) map_owned(long len) {
+  void *raw = unsafe(mmap(nullptr, len, PROT_READ | PROT_WRITE, MAP_HEAP, -1, 0));
+  if (raw == MAP_FAILED)
+    return nullptr;
+  return unsafe(raw);
+}
+
+#pragma tcc c_begin
+/* An owned block moved in here is no longer followed: the caller gets the
+   same address back, unchecked, as the allocator's raw memory. */
+static inline void *block_back(void *v) {
+  return v;
+}
+#pragma tcc c_end
+static struct free_node *?bins[NBINS];
 static unsigned binmap[(NBINS + 31) / 32];
 static int bin_of(int size) {
   if (size <= 256)
     return (size >> 3) - 2;
-  int o = 31 - __builtin_clz((unsigned)size) - 8;
+  int o = 31 - __builtin_clz(cast<int(unsigned)>(size)) - 8;
   int b = 31 + o * 4 + ((size >> (o + 6)) & 3);
   return b < NBINS ? b : NBINS - 1;
 }
 
-#define BINNABLE(fn) ((fn)->block_size >= (int)sizeof(struct free_node))
+#define BINNABLE(fn) ((fn)->block_size >= FREE_NODE_SIZE)
 
-static void bin_insert(struct free_node *fn) {
+static void bin_insert(inout struct free_node *fn) {
   if (!BINNABLE(fn))
     return;
   int b = bin_of(fn->block_size);
-  fn->bin_prev = NULL;
+  fn->bin_prev = nullptr;
   fn->bin_next = bins[b];
   if (bins[b])
     bins[b]->bin_prev = fn;
@@ -311,14 +369,14 @@ static int bin_next_used(int b) {
 }
 
 /* retired[]: the binned pools, by address. */
-static struct mset **retired;
+static struct mset **?owned(munmap) retired;
 static int nbinned_pools, cap_retired;
 
-static int retired_index(const void *p) {
+static int retired_index(void *p) {
   int lo = 0, hi = nbinned_pools - 1, r = -1;
   while (lo <= hi) {
     int mid = (lo + hi) >> 1;
-    if ((const void *)retired[mid] <= p) {
+    if (cast<ptr(const void *)>(retired[mid]) <= p) {
       r = mid;
       lo = mid + 1;
     } else
@@ -331,50 +389,52 @@ static int retired_index(const void *p) {
    below it, but a pool can lie in another one's hole (pool_punch gives pages
    back, and the next mapping may land there), so a block past that hole
    belongs to an earlier pool. */
-static struct mset *retired_owner(const void *p) {
+static inout struct mset *?borrows(static) retired_owner(void *p) {
   for (int i = retired_index(p); i >= 0; i--) {
     struct mset *ms = retired[i];
-    const long off = (const char *)p - (const char *)ms;
+    const long off = cast<ptr(const char *)>(p) - cast<ptr(const char *)>(ms);
     if (off < ms->len && !(MS_HOLES(ms) & MS_HOLE(off / PGSIZE)))
       return ms;
   }
-  return NULL;
+  return nullptr;
 }
 
-static void retired_add(struct mset *ms) {
+static void retired_add(inout struct mset *ms) {
   if (nbinned_pools == cap_retired) {
-    long bytes = ((long)(cap_retired ? cap_retired * 2 : 64) * (long)sizeof(*retired) + PGMASK) & ~PGMASK;
-    struct mset **n = mmap(NULL, bytes, PROT_READ | PROT_WRITE,
-                           MAP_PRIVATE | MAP_ANONYMOUS | MAP_UNINITIALIZED | __malloc_map_flags, -1, 0);
-    if (n == MAP_FAILED)
+    const long bytes = (cast<as(long)>(cap_retired ? cap_retired * 2 : 64) * cast<int(long)>(sizeof(*retired)) + PGMASK) & ~PGMASK;
+    struct mset **?owned(munmap) n = map_owned(bytes);
+    if (!n)
       return; /* its holes just stay out of the bins */
     if (retired) {
-      memcpy(n, retired, nbinned_pools * sizeof(*retired));
-      munmap(retired, ((long)cap_retired * (long)sizeof(*retired) + PGMASK) & ~PGMASK);
+      /* (no yasc words in mmap / munmap / mremap arguments: a test makes them
+         regular-C macros, tests/malloc_tests.c) */
+      const int old_bytes = cast<int(int)>((cast<as(long)>(cap_retired) * cast<int(long)>(sizeof(*retired)) + PGMASK) & ~PGMASK);
+      void *old = unsafe(block_back(move(retired)));
+      memcpy(borrow(n), old, cast<int(size_t)>(nbinned_pools) * sizeof(*retired));
+      munmap(old, old_bytes);
     }
-    retired = n;
-    cap_retired = (int)(bytes / (long)sizeof(*retired));
+    retired = move(n);
+    cap_retired = cast<int(int)>(bytes / cast<int(long)>(sizeof(*retired)));
   }
   int i = retired_index(ms) + 1;
-  memmove(retired + i + 1, retired + i, (nbinned_pools - i) * sizeof(*retired));
+  memmove(retired + i + 1, retired + i, cast<int(size_t)>(nbinned_pools - i) * sizeof(*retired));
   retired[i] = ms;
   nbinned_pools++;
   ms->flags |= MS_BINNED;
-  for (struct free_node *fn = ms->freelist; fn != NULL; fn = fn->next)
+  for (struct free_node *?fn = ms->freelist; fn; fn = fn->next)
     bin_insert(fn);
 }
 
-static void retired_remove(struct mset *ms) {
+static void retired_remove(inout struct mset *ms) {
   if (!(ms->flags & MS_BINNED))
     return;
   int i = retired_index(ms);
-  for (struct free_node *fn = ms->freelist; fn != NULL; fn = fn->next)
+  for (struct free_node *?fn = ms->freelist; fn; fn = fn->next)
     bin_remove(fn);
-  memmove(retired + i, retired + i + 1, (nbinned_pools - i - 1) * sizeof(*retired));
+  memmove(retired + i, retired + i + 1, cast<int(size_t)>(nbinned_pools - i - 1) * sizeof(*retired));
   nbinned_pools--;
   ms->flags &= ~MS_BINNED;
 }
-
 
 /* ── Mapping cache ────────────────────────────────────────────────────────
    Freed mappings are parked here rather than returned to the kernel, and the
@@ -385,7 +445,7 @@ static void retired_remove(struct mset *ms) {
    Bounded by LARGE_CACHE_MAX_BYTES, so a program that frees a large working
    set still gives it back. */
 static struct {
-  void *base;
+  void *?base;
   long mapped;
 } large_cache[LARGE_CACHE_SLOTS];
 static long large_cache_bytes;
@@ -403,9 +463,11 @@ static int in_vfork_window;
 static void release_parked(void) {
   int i;
   for (i = 0; i < LARGE_CACHE_SLOTS; i++) {
-    if (large_cache[i].base != NULL) {
-      munmap(large_cache[i].base, large_cache[i].mapped);
-      large_cache[i].base = NULL;
+    void *?base = large_cache[i].base;
+    if (base) {
+      const int len = cast<int(int)>(large_cache[i].mapped);
+      munmap(base, len);
+      large_cache[i].base = nullptr;
     }
   }
   large_cache_bytes = 0;
@@ -443,13 +505,13 @@ static void before_fresh_pages(void) {
   }
 }
 
-static void *cache_map(long *total) {
+static inout void *?borrows(static) cache_map(inout long *total) {
   if (!in_vfork_window) {
-    int best = cache_fit(*total);
+    const int best = cache_fit(*total);
     if (best >= 0) {
-      void *base = large_cache[best].base;
+      void *?base = large_cache[best].base;
       *total = large_cache[best].mapped;
-      large_cache[best].base = NULL;
+      large_cache[best].base = nullptr;
       large_cache_bytes -= *total;
       return base;
     }
@@ -459,18 +521,14 @@ static void *cache_map(long *total) {
        to 123 KB of a Zig compile's peak was parked mappings. */
     before_fresh_pages();
   }
-  {
-    /* Nothing here needs zeroes: the parked mappings above are not zero either. */
-    void *m = mmap(NULL, *total, PROT_READ | PROT_WRITE,
-                   MAP_PRIVATE | MAP_ANONYMOUS | MAP_UNINITIALIZED | __malloc_map_flags, -1, 0);
-    return m == MAP_FAILED ? NULL : m;
-  }
+  /* Nothing here needs zeroes: the parked mappings above are not zero either. */
+  return map_pages(*total);
 }
 
-static void cache_unmap(void *base, long total) {
+static void cache_unmap(inout void *base, long total) {
   if (!in_vfork_window && large_cache_bytes + total <= LARGE_CACHE_MAX_BYTES) {
     for (int i = 0; i < LARGE_CACHE_SLOTS; i++) {
-      if (large_cache[i].base == NULL) {
+      if (!large_cache[i].base) {
         large_cache[i].base = base;
         large_cache[i].mapped = total;
         large_cache_bytes += total;
@@ -478,7 +536,8 @@ static void cache_unmap(void *base, long total) {
       }
     }
   }
-  munmap(base, total);
+  const int len = cast<int(int)>(total);
+  munmap(base, len);
 }
 
 /* Give back everything this process is holding but not using: parked mappings
@@ -488,19 +547,23 @@ static void cache_unmap(void *base, long total) {
    execs, so anything it is sitting on is pure hold. */
 static void trim_slack(void) {
   release_parked();
-  if (pool1 != NULL) {
+  if (pool1) {
     munmap(pool1, pool1->len);
-    pool1 = NULL;
+    pool1 = nullptr;
   }
 }
 
 /* vfork save/restore — prevents child from corrupting parent's pool state */
-static struct mset *vfork_saved_pool;
-static struct mset *vfork_saved_pool1;
-static struct mset *vfork_saved_old_pools;
+static struct mset *?vfork_saved_pool;
+static struct mset *?vfork_saved_pool1;
+static struct mset *?vfork_saved_old_pools;
 static int vfork_saved_pool_size;
 static int vfork_saved_pool_refs;
-static void *vfork_saved_pool_freelist;
+static struct free_node *?vfork_saved_pool_freelist;
+
+/* vfork() (syscalls.c) calls these around the child */
+void __malloc_vfork_save(void);
+void __malloc_vfork_restore(void);
 
 void __malloc_vfork_save(void) {
   /* Hand back the slack before the child runs, not after: the child is about
@@ -513,7 +576,7 @@ void __malloc_vfork_save(void) {
   vfork_saved_old_pools = old_pools;
   vfork_saved_pool_size = pool ? pool->size : 0;
   vfork_saved_pool_refs = pool ? pool->refs : 0;
-  vfork_saved_pool_freelist = pool ? pool->freelist : 0;
+  vfork_saved_pool_freelist = pool ? pool->freelist : nullptr;
 }
 
 void __malloc_vfork_restore(void) {
@@ -542,11 +605,11 @@ void __malloc_vfork_restore(void) {
    one's end is its bump room. Trimming a pool's leftover bump room as it retires
    too was worse for tcc (+29 KB): what it returns, later requests then map anew.
    Returns the pool's length. */
-static int pool_trim_end(struct mset *ms, int from) {
-  int keep = (from + PGMASK) & ~PGMASK;
+static int pool_trim_end(inout struct mset *ms, int from) {
+  const int keep = (from + PGMASK) & ~PGMASK;
   if (in_vfork_window || keep >= ms->len)
     return ms->len;
-  if (mremap(ms, ms->len, keep, 0) == (void *)ms) {
+  if (mremap(ms, ms->len, keep, 0) == ms) {
     ms->len = keep;
     if (ms->size > keep)
       ms->size = keep;
@@ -557,10 +620,12 @@ static int pool_trim_end(struct mset *ms, int from) {
 /* The pages pool_punch would give back from free block FN of MS, [*p0, *p1)
    from the pool's start, and the pieces left of it (sizes in 8s, 0 = none):
    zero when there is nothing worth giving. */
-static int punch_range(const struct mset *ms, const struct free_node *fn, int *p0, int *p1, int *left, int *right) {
-  const int lo = (const char *)fn - (const char *)ms, hi = lo + fn->block_size;
-  if (ms->len > MS_HOLE_PAGES * PGSIZE)
+static int punch_range(struct mset *ms, struct free_node *fn, out int *p0, out int *p1, out int *left, out int *right) {
+  const int lo = cast<int(int)>(cast<ptr(const char *)>(fn) - cast<ptr(const char *)>(ms)), hi = lo + fn->block_size;
+  if (ms->len > MS_HOLE_PAGES * PGSIZE) {
+    *p0 = *p1 = *left = *right = 0;
     return 0;
+  }
   *p0 = (lo + PGMASK) & ~PGMASK;
   *p1 = hi & ~PGMASK;
   /* Every block is a multiple of 8 bytes (a block handed out whole is taken
@@ -570,11 +635,11 @@ static int punch_range(const struct mset *ms, const struct free_node *fn, int *p
      a piece and the hole belong to nothing, as a page skip's do. */
   *left = (*p0 - lo) & ~7;
   *right = (hi - *p1) & ~7;
-  if (*p0 > lo && *left < (int)sizeof(struct free_node)) {
+  if (*p0 > lo && *left < FREE_NODE_SIZE) {
     *p0 += PGSIZE;
     *left = (*p0 - lo) & ~7;
   }
-  if (hi > *p1 && *right < (int)sizeof(struct free_node)) {
+  if (hi > *p1 && *right < FREE_NODE_SIZE) {
     *p1 -= PGSIZE;
     *right = (hi - *p1) & ~7;
   }
@@ -589,16 +654,17 @@ static int punch_range(const struct mset *ms, const struct free_node *fn, int *p
    block after the hole is put on the free list (and in its bin, if BINNED)
    here.  A pool with holes is unmapped piece by piece (pool_unmap_holes) and
    never reused whole. */
-static struct free_node *pool_punch(struct mset *ms, struct free_node *fn, int binned) {
-  char *base = (char *)ms;
+static struct free_node *?view pool_punch(inout struct mset *ms, inout struct free_node *fn, int binned) {
+  char *base = cast<ptr(char *)>(ms);
   int p0, p1, left, right;
   if (!punch_range(ms, fn, &p0, &p1, &left, &right))
     return fn;
-  const int hi = ((char *)fn - base) + fn->block_size;
+  const int hi = cast<int(int)>(cast<ptr(char *)>(fn) - base) + fn->block_size;
   /* FN itself may be in the pages going: read it first. */
-  struct free_node *const after = fn->next, **prev = NULL;
+  struct free_node *?after = fn->next;
+  struct free_node *?*?prev = nullptr;
   if (left == 0) {
-    prev = (struct free_node **)&ms->freelist;
+    prev = &ms->freelist;
     while (*prev != fn)
       prev = &(*prev)->next;
   }
@@ -606,31 +672,32 @@ static struct free_node *pool_punch(struct mset *ms, struct free_node *fn, int b
     return fn;
   for (int k = p0 / PGSIZE; k < p1 / PGSIZE; k++)
     ms->flags |= MS_HOLE(k);
-  struct free_node *rn = NULL;
+  struct free_node *?rn = nullptr;
   if (right > 0) {
-    rn = (struct free_node *)(base + hi - right);
+    rn = cast<ptr(struct free_node *), align>(base + hi - right);
     rn->block_size = right;
     rn->next = after;
   }
+  struct free_node *?kept = fn;
   if (prev) {
     *prev = rn ? rn : after;
-    fn = NULL;
+    kept = nullptr;
   } else {
     fn->block_size = left;
     fn->next = rn ? rn : after;
   }
   if (rn && binned)
     bin_insert(rn);
-  return fn;
+  return kept;
 }
 
 /* Unmap a drained pool with holes: each run of pages it still holds is a
    mapping of its own now, and a range across a hole could take pages the
    kernel has since handed to another mapping of this process. */
-static void pool_unmap_holes(struct mset *ms) {
+static void pool_unmap_holes(inout struct mset *ms) {
   const unsigned holes = MS_HOLES(ms);
   const int pages = ms->len / PGSIZE;
-  char *base = (char *)ms;
+  char *base = cast<ptr(char *)>(ms);
   for (int k = 0; k < pages;) {
     if (holes & MS_HOLE(k)) {
       k++;
@@ -639,12 +706,10 @@ static void pool_unmap_holes(struct mset *ms) {
     int e = k;
     while (e < pages && !(holes & MS_HOLE(e)))
       e++;
-    munmap(base + (long)k * PGSIZE, (long)(e - k) * PGSIZE);
+    munmap(base + k * PGSIZE, (e - k) * PGSIZE);
     k = e;
   }
 }
-
-static struct mset *retired_owner(const void *p);
 
 /* About to map fresh memory -- where a process's peak grows: first give back
    the whole free pages of the retired pools' big blocks (pool_punch).  Only
@@ -657,40 +722,41 @@ static void punch_retired(void) {
     return;
   for (int b = bin_next_used(bin_of(PGSIZE)); b < NBINS; b = bin_next_used(b + 1)) {
   again:
-    for (struct free_node *fn = bins[b]; fn != NULL; fn = fn->bin_next) {
+    for (struct free_node *?fn = bins[b]; fn; fn = fn->bin_next) {
       int p0, p1, left, right;
-      struct mset *ms;
-      if (fn->block_size < PGSIZE || !(ms = retired_owner(fn)) || !punch_range(ms, fn, &p0, &p1, &left, &right))
+      if (fn->block_size < PGSIZE)
+        continue;
+      struct mset *?ms = retired_owner(fn);
+      if (!ms || !punch_range(ms, fn, &p0, &p1, &left, &right))
         continue;
       const unsigned before = ms->flags;
       bin_remove(fn);
-      struct free_node *rest = pool_punch(ms, fn, 1);
-      if (rest != NULL)
+      struct free_node *?rest = pool_punch(ms, fn, 1);
+      if (rest)
         bin_insert(rest);
       if (ms->flags == before)
-        return; /* the kernel refused: leave the rest for the next time */
+        return;   /* the kernel refused: leave the rest for the next time */
       goto again; /* the bins changed; what is left in this one is smaller */
     }
   }
 }
 
-/* Insert a freed block into a pool's free list, sorted by address.
-   Coalesces with adjacent free blocks to combat fragmentation. */
-static void freelist_insert(struct mset *mset, void *ptr, int block_size) {
-  struct free_node *fn = (struct free_node *)ptr;
-  fn->block_size = block_size;
-
+/* Insert the freed block at byte offset OFF of a pool into its free list,
+   sorted by address.  Coalesces with adjacent free blocks to combat
+   fragmentation. */
+static void freelist_insert(inout struct mset *mset, int off, int block_size) {
 #if MALLOC_DEBUG
   /* Validate block is within the pool */
-  if ((char *)ptr < (char *)mset || (char *)ptr + block_size > (char *)mset + mset->len) {
-    fprintf(stderr, "[malloc] BAD FREE: ptr=%p blk=%d pool=%p..%p\n",
-            ptr, block_size, mset, (char *)mset + mset->len);
-  }
+  if (off < MSET_SIZE || off + block_size > mset->len)
+    fprintf(stderr, "[malloc] BAD FREE: off=%d blk=%d pool=%p len=%d\n", off, block_size, cast<ptr(void *)>(mset),
+            mset->len);
 #endif
+  struct free_node *fn = cast<ptr(struct free_node *), align>(cast<ptr(char *)>(mset) + off);
+  fn->block_size = block_size;
 
-  struct free_node **prev = (struct free_node **)&mset->freelist;
-  struct free_node *prev_node = NULL;
-  struct free_node *cur;
+  struct free_node *?*prev = &mset->freelist;
+  struct free_node *?prev_node = nullptr;
+  struct free_node *?cur = undefined;
   /* A retired pool's free blocks are in the size bins (see bin_take). */
   const int binned = mset != pool && (mset->flags & MS_BINNED);
 
@@ -705,37 +771,35 @@ static void freelist_insert(struct mset *mset, void *ptr, int block_size) {
   *prev = fn;
 
   /* Coalesce with next block if adjacent */
-  if (cur && (char *)fn + fn->block_size == (char *)cur) {
+  if (cur && cast<ptr(char *)>(fn) + fn->block_size == cast<ptr(char *)>(cur)) {
     if (binned)
       bin_remove(cur);
     fn->block_size += cur->block_size;
     fn->next = cur->next;
 #if MALLOC_DEBUG
     /* Re-poison merged area so stale free_node headers don't cause false positives */
-    memset((char *)fn + sizeof(struct free_node), 0xDE,
-           fn->block_size - sizeof(struct free_node));
+    memset(cast<ptr(char *)>(fn) + FREE_NODE_SIZE, 0xDE, cast<int(size_t)>(fn->block_size - FREE_NODE_SIZE));
 #endif
   }
 
   /* Coalesce with previous block if adjacent */
-  if (prev_node && (char *)prev_node + prev_node->block_size == (char *)fn) {
+  if (prev_node && cast<ptr(char *)>(prev_node) + prev_node->block_size == cast<ptr(char *)>(fn)) {
     if (binned)
       bin_remove(prev_node);
     prev_node->block_size += fn->block_size;
     prev_node->next = fn->next;
 #if MALLOC_DEBUG
-    memset((char *)prev_node + sizeof(struct free_node), 0xDE,
-           prev_node->block_size - sizeof(struct free_node));
+    memset(cast<ptr(char *)>(prev_node) + FREE_NODE_SIZE, 0xDE, cast<int(size_t)>(prev_node->block_size - FREE_NODE_SIZE));
 #endif
     fn = prev_node;
   }
   /* A retired pool's free space reaching its end: hand its whole pages back. */
-  if (mset != pool && !MS_HOLES(mset) && (char *)fn + fn->block_size == (char *)mset + mset->len &&
-      fn->block_size >= PGSIZE) {
-    int off = (char *)fn - (char *)mset;
-    int len = pool_trim_end(mset, off + (int)sizeof(struct free_node));
-    if (len < off + fn->block_size)
-      fn->block_size = len - off;
+  if (mset != pool && !MS_HOLES(mset) &&
+      cast<ptr(char *)>(fn) + fn->block_size == cast<ptr(char *)>(mset) + mset->len && fn->block_size >= PGSIZE) {
+    const int at = cast<int(int)>(cast<ptr(char *)>(fn) - cast<ptr(char *)>(mset));
+    const int len = pool_trim_end(mset, at + FREE_NODE_SIZE);
+    if (len < at + fn->block_size)
+      fn->block_size = len - at;
   }
   if (binned)
     bin_insert(fn);
@@ -744,73 +808,77 @@ static void freelist_insert(struct mset *mset, void *ptr, int block_size) {
 /* Whether a free block can be handed out for `alloc_size` bytes. Blocks whose
    user pointer would be page-aligned are skipped -- page-aligned pointers are
    mistaken for large allocations by msize()/free()/realloc(). */
-static int block_fits(struct free_node *fn, size_t alloc_size) {
-  return fn->block_size >= (int)alloc_size &&
-         ((unsigned long)((char *)fn + sizeof(struct mhdr)) & PGMASK);
+static int block_fits(struct free_node *fn, int alloc_size) {
+  return fn->block_size >= alloc_size && ((cast<addr(unsigned long)>(fn) + sizeof(struct mhdr)) & PGMASK);
 }
 
 /* Unlink the free block `*prev` points at, splitting what `alloc_size` does not
    need back onto the same list. */
-static void *take_block(struct free_node **prev, size_t alloc_size) {
+static void take_block(inout struct free_node *?*prev, int alloc_size) {
   /* A retired pool's chain of big blocks is the caller's to keep. */
-  struct free_node *fn = *prev;
-  int remainder = fn->block_size - (int)alloc_size;
+  struct free_node *?fn = *prev;
+  if (!fn)
+    unreachable;
+  const int remainder = fn->block_size - alloc_size;
   *prev = fn->next;
   /* Split if remainder can hold a minimum-sized allocation (16 bytes).
      sizeof(struct free_node) is only 8, but min alloc_size is 16,
      so 8-byte splits would create permanently unusable fragments. */
-  if (remainder >= 2 * (int)sizeof(struct mhdr)) {
-    struct free_node *split = (struct free_node *)((char *)fn + alloc_size);
+  if (remainder >= 2 * MHDR_SIZE) {
+    struct free_node *split = cast<ptr(struct free_node *), align>(cast<ptr(char *)>(fn) + alloc_size);
     split->block_size = remainder;
     split->next = *prev;
     *prev = split;
     fn->block_size = alloc_size;
 #if MALLOC_DEBUG
     /* Poison the split remainder's data area */
-    memset((char *)split + sizeof(struct free_node), 0xDE,
-           remainder - sizeof(struct free_node));
+    memset(cast<ptr(char *)>(split) + FREE_NODE_SIZE, 0xDE, cast<int(size_t)>(remainder - FREE_NODE_SIZE));
 #endif
   }
-  return fn;
 }
 
 /* Take a first-fit block of at least `alloc_size` bytes off `ms`'s free list,
    splitting the remainder back onto the list. NULL when nothing on the list
    fits. The caller fills in the header and bumps refs, because it is the one
    that knows which pool the block came from. */
-static void *freelist_take(struct mset *ms, size_t alloc_size) {
-  struct free_node **prev = (struct free_node **)&ms->freelist, *fn;
+static struct free_node *?view freelist_take(inout struct mset *ms, int alloc_size) {
+  struct free_node *?*prev = &ms->freelist;
+  struct free_node *?fn = undefined;
   while ((fn = *prev)) {
     if (block_fits(fn, alloc_size)) {
       take_block(prev, alloc_size);
 #if MALLOC_DEBUG
       /* Check poison pattern to detect use-after-free */
       {
-        unsigned char *data = (unsigned char *)fn + sizeof(struct mhdr);
-        int data_len = fn->block_size - sizeof(struct mhdr);
+        unsigned char *data = cast<ptr(unsigned char *)>(fn) + sizeof(struct mhdr);
+        int data_len = fn->block_size - MHDR_SIZE;
         int corrupted = 0;
         for (int j = 0; j < data_len && j < 64; j++) {
-          if (data[j] != 0xDE) { corrupted = 1; break; }
+          if (data[j] != 0xDE) {
+            corrupted = 1;
+            break;
+          }
         }
         if (corrupted) {
-          fprintf(stderr, "[malloc] POISON VIOLATED: reuse %p blk=%d for %d\n",
-                  (void *)fn, fn->block_size, (int)alloc_size);
+          fprintf(stderr, "[malloc] POISON VIOLATED: reuse %p blk=%d for %d\n", cast<ptr(void *)>(fn), fn->block_size,
+                  alloc_size);
           fprintf(stderr, "[malloc] data: ");
           for (int j = 0; j < 32 && j < data_len; j++)
             fprintf(stderr, "%02x ", data[j]);
           fprintf(stderr, "\n");
-          malloc_debug_trap(fn, fn->block_size, (int)alloc_size);
+          malloc_debug_trap(fn, fn->block_size, alloc_size);
         }
       }
 #endif
-      return (void *)fn;
+      return fn;
     }
     prev = &fn->next;
   }
-  return NULL;
+  return nullptr;
 }
 
-/* Chain a pool that still has live blocks onto the retired list. Its free list
+/* Chain the current pool, which still has live blocks, onto the retired list
+   (the caller then replaces it). Its free list
    has not been measured, so the bound starts at the whole pool.
 
    A pool retires because a request did not fit its remaining bump room, and a
@@ -820,11 +888,14 @@ static void *freelist_take(struct mset *ms, size_t alloc_size) {
    pool promoted back to current cannot hand the same bytes out twice. Left
    where it was, it was stranded for the pool's lifetime: ~150 KB across the
    14 retired pools of a Zig compile's peak on the device. */
-static void retire(struct mset *ms) {
-  int tail = (ms->size + 7) & ~7;
+static void retire(void) {
+  struct mset *?ms = pool;
+  if (!ms)
+    return;
+  const int tail = (ms->size + 7) & ~7;
   ms->size = ms->len;
-  if (ms->len - tail >= 2 * (int)sizeof(struct mhdr))
-    freelist_insert(ms, (char *)ms + tail, ms->len - tail);
+  if (ms->len - tail >= 2 * MHDR_SIZE)
+    freelist_insert(ms, tail, ms->len - tail);
   ms->next_pool = old_pools;
   old_pools = ms;
   /* Not between vfork and exec: __malloc_vfork_restore puts the parent's pools
@@ -833,32 +904,48 @@ static void retire(struct mset *ms) {
     retired_add(ms);
 }
 
+/* Hand out free block FN of pool MS for a request of SIZE bytes, which takes
+   ALLOC_SIZE of it (FN may be 8 bytes longer, MOFF_SLACK8): its header, and
+   the pointer the caller gets. */
+static char *view hand_out(inout struct mset *ms, inout struct free_node *fn, int alloc_size, int size) {
+  const int slack = fn->block_size != alloc_size ? MOFF_SLACK8 : 0;
+  struct mhdr *h = cast<ptr(struct mhdr *)>(fn);
+  h->moff = cast<int(int)>(cast<ptr(char *)>(fn) - cast<ptr(char *)>(ms)) | slack;
+  h->size = size;
+  ms->refs++;
+#if MALLOC_ZEROES
+  /* Historic behaviour: match the clean state of a fresh bump allocation,
+     which used to be guaranteed by the kernel zeroing every page it handed
+     out. */
+  memset(h + 1, 0, cast<int(size_t)>(size));
+#endif
+  return cast<ptr(char *)>(h + 1);
+}
+
 /* Take the best fitting hole of a retired pool for `alloc_size`: the
    smallest non-empty bin that can hold it, the first block there that fits
    (bins above the request's own hold only blocks that are big enough).  The
    pool keeps it, and stays where it is.  NULL when no hole fits. */
-static void *bin_take(size_t alloc_size, struct mset **owner) {
-  struct free_node *fn = NULL;
-  for (int b = bin_next_used(bin_of((int)alloc_size)); b < NBINS; b = bin_next_used(b + 1)) {
-    for (fn = bins[b]; fn != NULL; fn = fn->bin_next)
-      if (block_fits(fn, alloc_size))
-        goto found;
+static inout char *?borrows(static) bin_take(int alloc_size, int size) {
+  for (int b = bin_next_used(bin_of(alloc_size)); b < NBINS; b = bin_next_used(b + 1)) {
+    for (struct free_node *?fn = bins[b]; fn; fn = fn->bin_next) {
+      if (!block_fits(fn, alloc_size))
+        continue;
+      struct mset *?ms = retired_owner(fn);
+      if (!ms)
+        unreachable; /* a binned block is in a retired pool */
+      struct free_node *?*prev = &ms->freelist;
+      bin_remove(fn);
+      while (*prev != fn)
+        prev = &(*prev)->next;
+      struct free_node *?after = fn->next;
+      take_block(prev, alloc_size);
+      if (*prev != after) /* the split-off remainder */
+        bin_insert(*prev);
+      return hand_out(ms, fn, alloc_size, size);
+    }
   }
-  return NULL;
-found:
-  {
-    struct mset *ms = retired_owner(fn);
-    struct free_node **prev = (struct free_node **)&ms->freelist, *after;
-    bin_remove(fn);
-    while (*prev != fn)
-      prev = &(*prev)->next;
-    after = fn->next;
-    take_block(prev, alloc_size);
-    if (*prev != after) /* the split-off remainder */
-      bin_insert(*prev);
-    *owner = ms;
-  }
-  return fn;
+  return nullptr;
 }
 
 /* Make `pool` a pool with room for `want` total bytes (the caller's block plus
@@ -866,60 +953,60 @@ found:
    reuse path has to check the candidate actually fits -- the old code could
    assume it, and malloc still does not re-check after this returns. */
 static int mk_pool(int want) {
-  struct mset *cur = pool;
+  struct mset *?cur = pool;
   /* Every process maps a first pool, so that one is not evidence of anything.
      Only having to *replace* a pool says the small-object set outgrew it. */
-  const int replacing = (cur != NULL);
+  const int replacing = cur != nullptr;
 
   /* Drained and still big enough: rewind it in place, no mapping at all. */
-  if (cur != NULL && cur->refs == 0 && cur->len >= want) {
-    cur->size = sizeof(*cur);
-    cur->freelist = 0;
+  if (cur && cur->refs == 0 && cur->len >= want) {
+    cur->size = MSET_SIZE;
+    cur->freelist = nullptr;
     return 0;
   }
   /* Otherwise this pool is retired: chained if blocks are still live in it,
      kept as the spare if it has drained, released if there is already one. */
-  if (cur != NULL) {
+  if (cur) {
+    struct mset *?spare = pool1;
     if (cur->refs > 0) {
-      retire(cur);
-    } else if (pool1 == NULL) {
+      retire();
+    } else if (!spare) {
       pool1 = cur;
-    } else if (cur->len > pool1->len) {
+    } else if (cur->len > spare->len) {
       /* Keep the larger of the two spares: a small one satisfies fewer future
          requests, and discarding the big one only to re-map it is the round
          trip this whole change exists to avoid. */
-      cache_unmap(pool1, pool1->len);
+      cache_unmap(spare, spare->len);
       pool1 = cur;
     } else {
       cache_unmap(cur, cur->len);
     }
-    pool = NULL;
+    pool = nullptr;
   }
   /* The spare, if it fits. */
-  if (pool1 != NULL && pool1->len >= want) {
-    pool = pool1;
-    pool1 = NULL;
-    pool->size = sizeof(*pool);
-    pool->refs = 0;
-    pool->freelist = 0;
+  struct mset *?spare = pool1;
+  if (spare && spare->len >= want) {
+    pool1 = nullptr;
+    spare->size = MSET_SIZE;
+    spare->refs = 0;
+    spare->freelist = nullptr;
+    pool = spare;
     return 0;
   }
-  {
-    /* Just what the request needs: the pool grows in place from here (see
-       pool_grow). Not inside the vfork window, where nothing grows and the
-       child should keep the old sizing. */
-    long len = in_vfork_window ? pool_len_for(want) : (want + PGMASK) & ~PGMASK;
-    pool = cache_map(&len);
-    if (pool == NULL) {
-      return 1;
-    }
-    pool->len = len;
-    pool->size = sizeof(*pool);
-    pool->refs = 0;
-    pool->freelist = 0;
-    pool->next_pool = 0;
-    pool->flags = 0;
-  }
+  /* Just what the request needs: the pool grows in place from here (see
+     pool_grow). Not inside the vfork window, where nothing grows and the
+     child should keep the old sizing. */
+  long len = in_vfork_window ? pool_len_for(want) : (want + PGMASK) & ~PGMASK;
+  struct mset *?fresh = cast<ptr(struct mset *)>(cache_map(&len));
+  if (!fresh)
+    return 1;
+  fresh->len = cast<int(int)>(len);
+  fresh->size = MSET_SIZE;
+  fresh->refs = 0;
+  fresh->freelist = nullptr;
+  fresh->next_pool = nullptr;
+  fresh->flags = 0;
+  pool = fresh;
   if (replacing)
     widen_pool_class();
   return 0;
@@ -932,15 +1019,18 @@ static int mk_pool(int want) {
    its class just as surely as one that had to be replaced, so the class
    follows it (that is what moves mid-size requests into pools). */
 static int pool_grow(int need) {
-  int len = pool->len + PGSIZE;
+  struct mset *?p = pool;
+  if (!p)
+    return 0;
+  int len = p->len + PGSIZE;
   if (len < need)
     len = (need + PGMASK) & ~PGMASK;
   if (in_vfork_window || len > MSETLEN_MAX)
     return 0;
   before_fresh_pages(); /* growing in place maps fresh pages as well */
-  if (mremap(pool, pool->len, len, 0) != (void *)pool)
+  if (mremap(p, p->len, len, 0) != p)
     return 0;
-  pool->len = len;
+  p->len = len;
   while (pool_len_next < len && pool_len_next < MSETLEN_MAX)
     widen_pool_class();
   return 1;
@@ -953,180 +1043,166 @@ static int pool_grow(int need) {
    world, before the class widened, they were 15 KiB of the 36 KiB mapped for
    21 KiB of large requests. */
 static int header_spills_page(size_t n) {
-  size_t rem = (n + LARGE_HDR) & PGMASK;
+  const size_t rem = (n + LARGE_HDR) & PGMASK;
   return n < MSETMAX_CAP && rem != 0 && rem <= LARGE_HDR;
 }
 
-void *malloc(size_t n) {
-  void *m;
-  size_t alloc_size;
-  int offset;
-  if (n >= (size_t)cur_msetmax() && !header_spills_page(n)) {
-    /* Self-tracking large alloc: header in the mapping, no table, unbounded. */
-    long total = (n + LARGE_HDR + PGMASK) & ~PGMASK;
-    char *lm = cache_map(&total);
-    if (lm == NULL) {
+/* A pool block whose user pointer would be page-aligned moves this far on:
+   page-aligned pointers are taken for large allocations by msize()/free(). */
+#define PAGE_SKIP cast<int(int)>(sizeof(long))
+
+/* The pool offset after OFF where a block's header may go. */
+static int bump_offset(struct mset *ms, int off) {
+  if (!((cast<addr(unsigned long)>(cast<ptr(const char *)>(ms) + off) + sizeof(struct mhdr)) & PGMASK))
+    off += PAGE_SKIP;
+  return off;
+}
+
+void *?owned(free) malloc(size_t n) {
+  if (n >= cast<int(size_t)>(cur_msetmax()) && !header_spills_page(n)) {
+    /* No mapping can be this large (munmap takes an int), and the sum below
+       must not wrap. */
+    if (n > INT_MAX - LARGE_HDR - PGMASK) {
       errno = ENOMEM;
-      return NULL;
+      return nullptr;
+    }
+    /* Self-tracking large alloc: header in the mapping, no table, unbounded. */
+    long total = cast<int(long)>((n + LARGE_HDR + PGMASK) & ~PGMASK);
+    struct large_hdr *?lh = cast<ptr(struct large_hdr *)>(cache_map(&total));
+    if (!lh) {
+      errno = ENOMEM;
+      return nullptr;
     }
     /* Every one of these is a mapping. Enough of them and the pool class
        widens, so later requests of this size come out of a pool instead. */
     if (++large_allocs % LARGE_PER_CLASS == 0)
       widen_pool_class();
-    *(long *)lm = total;
-    ((struct mhdr *)(lm + 8))->moff = LARGE_MOFF;
-    ((struct mhdr *)(lm + 8))->size = (int)n;
+    lh->u.mapped = total;
+    lh->h.moff = LARGE_MOFF;
+    lh->h.size = cast<int(int)>(n);
 #if MALLOC_ZEROES
     /* A mapping can now come from the cache above or from a kernel page the
        process itself last wrote, so neither path is zero by construction. */
-    memset(lm + LARGE_HDR, 0, n);
+    memset(lh + 1, 0, n);
 #endif
-    return lm + LARGE_HDR;
+    return unsafe(lh + 1);
   }
-  alloc_size = (n + sizeof(struct mhdr) + 7) & ~7;
-  if (!pool)
-    if (mk_pool((int)alloc_size + (int)sizeof(struct mset) + 8)) {
-      errno = ENOMEM;
-      return NULL;
-    }
+  const int size = cast<int(int)>(n);
+  const int alloc_size = (size + MHDR_SIZE + 7) & ~7;
+  if (!pool && mk_pool(alloc_size + MSET_SIZE + 8)) {
+    errno = ENOMEM;
+    return nullptr;
+  }
   if (nbinned_pools && !in_vfork_window) {
-    struct mset *owner;
-    m = bin_take(alloc_size, &owner);
-    if (m != NULL) {
-      const int slack = ((struct free_node *)m)->block_size != (int)alloc_size ? MOFF_SLACK8 : 0;
-      ((struct mhdr *)m)->moff = ((char *)m - (char *)owner) | slack;
-      ((struct mhdr *)m)->size = n;
-      owner->refs++;
-#if MALLOC_ZEROES
-      memset((char *)m + sizeof(struct mhdr), 0, n);
-#endif
-      return (char *)m + sizeof(struct mhdr);
-    }
+    char *?m = bin_take(alloc_size, size);
+    if (m)
+      return unsafe(m);
   }
+  struct mset *?p = pool;
+  if (!p)
+    unreachable; /* mk_pool made one */
   /* Search current pool's free list for a reusable block */
-  m = freelist_take(pool, alloc_size);
-  if (m != NULL) {
-    const int slack = ((struct free_node *)m)->block_size != (int)alloc_size ? MOFF_SLACK8 : 0;
-    ((struct mhdr *)m)->moff = ((char *)m - (char *)pool) | slack;
-    ((struct mhdr *)m)->size = n;
-    pool->refs++;
-#if MALLOC_ZEROES
-    /* Historic behaviour: match the clean state of a fresh bump allocation,
-       which used to be guaranteed by the kernel zeroing every page it handed
-       out. */
-    memset((char *)m + sizeof(struct mhdr), 0, n);
-#endif
-    return (char *)m + sizeof(struct mhdr);
-  }
-  offset = pool->size;
-  if (!((unsigned long)((char *)pool + offset + sizeof(struct mhdr)) & PGMASK))
-    offset += sizeof(long);
-  if (offset + alloc_size > (size_t)pool->len) {
-    if (!pool_grow(offset + (int)alloc_size + 8) &&
-        mk_pool((int)alloc_size + (int)sizeof(struct mset) + 8)) {
+  struct free_node *?fn = freelist_take(p, alloc_size);
+  if (fn)
+    return unsafe(hand_out(p, fn, alloc_size, size));
+  int offset = bump_offset(p, p->size);
+  if (offset + alloc_size > p->len) {
+    if (!pool_grow(offset + alloc_size + 8) && mk_pool(alloc_size + MSET_SIZE + 8)) {
       errno = ENOMEM;
-      return NULL;
+      return nullptr;
     }
-    offset = pool->size;
-    if (!((unsigned long)((char *)pool + offset + sizeof(struct mhdr)) &
-          PGMASK))
-      offset += sizeof(long);
+    p = pool;
+    if (!p)
+      unreachable;
+    offset = bump_offset(p, p->size);
   }
-  m = (char *)pool + offset;
-  ((struct mhdr *)m)->moff = offset;
-  ((struct mhdr *)m)->size = n;
-  pool->refs++;
-  pool->size = offset + alloc_size;
-  if (!((unsigned long)((char *)pool + pool->size + sizeof(struct mhdr)) &
-        PGMASK))
-    pool->size += sizeof(long);
+  struct mhdr *h = cast<ptr(struct mhdr *), align>(cast<ptr(char *)>(p) + offset);
+  h->moff = offset;
+  h->size = size;
+  p->refs++;
+  p->size = bump_offset(p, offset + alloc_size);
 #if MALLOC_ZEROES
-  memset((char *)m + sizeof(struct mhdr), 0, n);
+  memset(h + 1, 0, n);
 #endif
-  return m + sizeof(struct mhdr);
+  return unsafe(h + 1);
 }
 
-void free(void *v) {
+void free(drop void *?owned v) {
   if (!v)
     return;
-  struct mhdr *mhdr = (struct mhdr *)((char *)v - sizeof(struct mhdr));
+  void *raw = unsafe(block_back(move(v)));
+  struct mhdr *mhdr = cast<ptr(struct mhdr *)>(raw) - 1;
   /* An over-aligned block hands back the pointer malloc gave us; everything
      about the real block (pool or mapping) hangs off that one. */
   if (mhdr->moff == ALIGNED_MOFF) {
-    free(*(void **)((char *)mhdr - sizeof(void *)));
+    void **parked = cast<ptr(void *view *)>(mhdr) - 1;
+    free(unsafe(*parked));
     return;
   }
   /* Large allocs carry the LARGE_MOFF sentinel in the mhdr.moff slot (a pool
      block's moff is its in-pool offset, always < its pool's len). */
   if (mhdr->moff == LARGE_MOFF) {
-    char *base = (char *)v - LARGE_HDR;
-    cache_unmap(base, *(long *)base);
+    struct large_hdr *lh = cast<ptr(struct large_hdr *)>(raw) - 1;
+    cache_unmap(lh, lh->u.mapped);
     return;
   }
-  {
-    struct mset *mset = (void *)mhdr - MOFF_OFFSET(mhdr->moff);
+  struct mset *mset = cast<ptr(struct mset *), align>(cast<ptr(char *)>(mhdr) - MOFF_OFFSET(mhdr->moff));
 #if MALLOC_DEBUG
-    if ((unsigned long)v < 0x10000000UL || ((unsigned long)mset & PGMASK) ||
-        MOFF_OFFSET(mhdr->moff) < (int)sizeof(struct mset) || MOFF_OFFSET(mhdr->moff) >= MSETLEN_MAX) {
-      fprintf(stderr, "[malloc] WILD FREE v=%p moff=%d size=%d mset=%p ra=%p\n",
-              v, mhdr->moff, mhdr->size, (void *)mset,
-              __builtin_return_address(0));
-      return;
+  if (cast<addr(unsigned long)>(raw) < 0x10000000UL || (cast<addr(unsigned long)>(mset) & PGMASK) ||
+      MOFF_OFFSET(mhdr->moff) < MSET_SIZE || MOFF_OFFSET(mhdr->moff) >= MSETLEN_MAX) {
+    fprintf(stderr, "[malloc] WILD FREE v=%p moff=%d size=%d mset=%p ra=%p\n", raw, mhdr->moff, mhdr->size,
+            cast<ptr(void *)>(mset), __builtin_return_address(0));
+    return;
+  }
+#endif
+  /* Between vfork and exec the child leaves the parent's retired pools
+     alone: their blocks are binned, and restore does not undo bin changes. */
+  if (mset != pool && in_vfork_window)
+    return;
+  mset->refs--;
+  if (mset->refs == 0 && mset != pool) {
+    retired_remove(mset);
+    /* Remove from old_pools list if present */
+    struct mset *?*pp = &old_pools;
+    for (struct mset *?q = undefined; (q = *pp); pp = &q->next_pool) {
+      if (q == mset) {
+        *pp = mset->next_pool;
+        break;
+      }
     }
-#endif
-    /* Between vfork and exec the child leaves the parent's retired pools
-       alone: their blocks are binned, and restore does not undo bin changes. */
-    if (mset != pool && in_vfork_window)
-      return;
-    mset->refs--;
-    if (mset->refs == 0 && mset != pool) {
-      retired_remove(mset);
-      /* Remove from old_pools list if present */
-      struct mset **pp = &old_pools;
-      while (*pp) {
-        if (*pp == mset) { *pp = mset->next_pool; break; }
-        pp = &(*pp)->next_pool;
-      }
-      if (MS_HOLES(mset)) {
-        pool_unmap_holes(mset); /* not reusable whole */
-      } else if (pool1 != NULL) {
-        cache_unmap(mset, mset->len);
-      } else {
-        pool1 = mset;
-      }
-    } else if (mset != pool && mset->refs > 0) {
-      /* Block freed into non-current pool - these are unreachable by malloc */
-      int block_size = mhdr_block_size(mhdr);
-#if MALLOC_DEBUG
-      memset((char *)mhdr + sizeof(struct mhdr), 0xDE, block_size - sizeof(struct mhdr));
-#endif
-      freelist_insert(mset, mhdr, block_size);
+    if (MS_HOLES(mset)) {
+      pool_unmap_holes(mset); /* not reusable whole */
+    } else if (pool1) {
+      cache_unmap(mset, mset->len);
     } else {
-      /* Add freed block to current pool's free list for reuse */
-      int block_size = mhdr_block_size(mhdr);
-#if MALLOC_DEBUG
-      memset((char *)mhdr + sizeof(struct mhdr), 0xDE, block_size - sizeof(struct mhdr));
-#endif
-      freelist_insert(mset, mhdr, block_size);
+      pool1 = mset;
     }
+  } else {
+    /* Back on its pool's free list: the current pool's for reuse, or one a
+       retired pool's holes are taken from */
+    const int block_size = mhdr_block_size(mhdr);
+#if MALLOC_DEBUG
+    memset(mhdr + 1, 0xDE, cast<int(size_t)>(block_size - MHDR_SIZE));
+#endif
+    freelist_insert(mset, MOFF_OFFSET(mhdr->moff), block_size);
   }
 }
 
-void *calloc(size_t n, size_t sz) {
-  void *r;
-  if (sz != 0 && n > (size_t)-1 / sz) {
+void *?owned(free) calloc(size_t n, size_t sz) {
+  if (sz != 0 && n > SIZE_MAX / sz) {
     errno = ENOMEM;
-    return NULL;
+    return nullptr;
   }
-  r = malloc(n * sz);
+  const size_t total = n * sz; /* checked above */
+  void *?owned(free) r = malloc(total);
   if (r)
-    memset(r, 0, n * sz);
+    memset(borrow(r), 0, total);
   return r;
 }
 
 static long msize(void *v) {
   /* Both small and large store the user size in the mhdr.size slot (user-4). */
-  return ((struct mhdr *)((char *)v - sizeof(struct mhdr)))->size;
+  return (cast<ptr(const struct mhdr *)>(v) - 1)->size;
 }
 
 /* realloc to a smaller size. A shrink has to give something back to be worth
@@ -1137,8 +1213,10 @@ static long msize(void *v) {
    only change when the bytes it no longer covers go somewhere. Recording the
    smaller size without releasing anything -- what this used to do -- stranded
    the tail of a pool block outside every free list until its pool drained. */
-static void *shrink(void *v, size_t sz, long old_size) {
-  struct mhdr *mhdr = (struct mhdr *)((char *)v - sizeof(struct mhdr));
+static void *@(owned(free), takes(v)) shrink(void *owned v, size_t sz) {
+  struct mhdr *mhdr = cast<ptr(struct mhdr *)>(borrow(v)) - 1;
+  /* sz is at most the old size, an int */
+  const int size = cast<int(int)>(sz);
 
   if (mhdr->moff == LARGE_MOFF) {
     /* A block that stays large keeps its mapping and gives the tail pages back
@@ -1147,24 +1225,22 @@ static void *shrink(void *v, size_t sz, long old_size) {
        meant to avoid. A kernel that cannot shrink a mapping refuses, and a
        block small enough for a pool moves into one, where it frees at least
        a page; otherwise the mapping stays as it is. */
-    char *base = (char *)v - LARGE_HDR;
-    long mapped = *(long *)base;
-    long need = (sz >= (size_t)cur_msetmax())
-                    ? (long)((sz + LARGE_HDR + PGMASK) & ~PGMASK)
-                    : (long)sz + (long)sizeof(struct mhdr);
-    if (sz >= (size_t)cur_msetmax() && mapped - need >= PGSIZE &&
-        !in_vfork_window) {
-      void *r = mremap(base, mapped, need, 0);
-      if (r == base) {
-        *(long *)base = need;
-        mhdr->size = sz;
+    struct large_hdr *lh = cast<ptr(struct large_hdr *)>(borrow(v)) - 1;
+    const long mapped = lh->u.mapped;
+    const int large = sz >= cast<int(size_t)>(cur_msetmax());
+    const long need = large ? (size + LARGE_HDR + PGMASK) & ~PGMASK : size + MHDR_SIZE;
+    if (large && mapped - need >= PGSIZE && !in_vfork_window) {
+      const int old_len = cast<int(int)>(mapped), new_len = cast<int(int)>(need);
+      if (mremap(lh, old_len, new_len, 0) == lh) {
+        lh->u.mapped = need;
+        mhdr->size = size;
         return v;
       }
     }
     if (mapped - need >= PGSIZE) {
-      void *r = malloc(sz);
-      if (r != NULL) {
-        memcpy(r, v, sz);
+      void *?owned(free) r = malloc(sz);
+      if (r) {
+        memcpy(borrow(r), borrow(v), sz);
         free(v);
         return r;
       }
@@ -1175,19 +1251,18 @@ static void *shrink(void *v, size_t sz, long old_size) {
   if (mhdr->moff >= 0) {
     /* A pool block: split the tail off onto its pool's free list, as long as it
        is big enough to be a block of its own (freelist_take's split rule). */
-    int old_block = mhdr_block_size(mhdr);
-    int new_block = (sz + sizeof(struct mhdr) + 7) & ~7;
-    struct mset *mset = (struct mset *)((char *)mhdr - MOFF_OFFSET(mhdr->moff));
-    (void)old_size;
-    if (old_block - new_block >= 2 * (int)sizeof(struct mhdr)) {
+    const int old_block = mhdr_block_size(mhdr);
+    const int new_block = (size + MHDR_SIZE + 7) & ~7;
+    struct mset *mset = cast<ptr(struct mset *), align>(cast<ptr(char *)>(mhdr) - MOFF_OFFSET(mhdr->moff));
+    if (old_block - new_block >= 2 * MHDR_SIZE) {
       if (!(mset != pool && in_vfork_window)) {
-        mhdr->size = sz;
+        mhdr->size = size;
         mhdr->moff &= ~MOFF_SLACK8;
-        freelist_insert(mset, (char *)mhdr + new_block, old_block - new_block);
+        freelist_insert(mset, MOFF_OFFSET(mhdr->moff) + new_block, old_block - new_block);
       }
     } else {
       /* Too little to give back: the block keeps it, the size stays exact. */
-      mhdr->size = sz;
+      mhdr->size = size;
       mhdr->moff = MOFF_OFFSET(mhdr->moff) | (old_block != new_block ? MOFF_SLACK8 : 0);
     }
     return v;
@@ -1195,64 +1270,56 @@ static void *shrink(void *v, size_t sz, long old_size) {
 
   /* An over-aligned block: free() goes through the pointer malloc returned, so
      this header's size is only what msize() reports. */
-  mhdr->size = sz;
+  mhdr->size = size;
   return v;
 }
 
-void *realloc(void *v, size_t sz) {
-  void *r;
-  long old_size;
-
+void *?@(owned(free), takes(v)) realloc(void *?owned v, size_t sz) {
   if (!v)
     return malloc(sz);
-  if (!sz) {
-    free(v);
-    return NULL;
-  }
+  /* Size 0 (implementation-defined in C17, undefined in C23) shrinks the
+     block to an empty one, which free() takes: a null result would say the
+     caller still owns v. */
+  const long old_size = msize(v);
 
-  old_size = msize(v);
-
-  if ((long)sz <= old_size)
-    return shrink(v, sz, old_size);
+  if (sz <= cast<int(size_t)>(old_size))
+    return shrink(move(v), sz);
 
   /* For large allocations, try to grow in-place */
-  {
-    struct mhdr *mhdr = (struct mhdr *)((char *)v - sizeof(struct mhdr));
-    if (mhdr->moff == LARGE_MOFF) {
-      char *base = (char *)v - LARGE_HDR;
-      long mapped = *(long *)base;
-      /* New size still fits in the existing mapping (minus the header)? */
-      if ((long)sz + LARGE_HDR <= mapped) {
-        mhdr->size = sz;
-        return v;
-      }
-      /* Try kernel mremap to extend the mapping in-place -- unless a parked
-         mapping fits: the copy below takes it, no fresh pages.  Growing maps
-         fresh pages, so the parked ones go first (cache_map does the same);
-         kept, up to 245 KB of them sat on a Zig compile's peak. */
-      long new_mapped = (sz + LARGE_HDR + PGMASK) & ~PGMASK;
-      r = NULL;
-      if (in_vfork_window || cache_fit(new_mapped) < 0) {
-        before_fresh_pages();
-        r = mremap(base, mapped, new_mapped, 0);
-      }
-      if (r != NULL && r != (void *)-1) {
-        *(long *)r = new_mapped;
-        ((struct mhdr *)((char *)r + 8))->moff = LARGE_MOFF;
-        ((struct mhdr *)((char *)r + 8))->size = sz;
-        return (char *)r + LARGE_HDR;
+  struct large_hdr *lh = cast<ptr(struct large_hdr *)>(borrow(v)) - 1;
+  if (lh->h.moff == LARGE_MOFF && sz <= INT_MAX - LARGE_HDR - PGMASK) {
+    const long mapped = lh->u.mapped;
+    const long want = cast<int(long)>(sz);
+    /* New size still fits in the existing mapping (minus the header)? */
+    if (want + LARGE_HDR <= mapped) {
+      lh->h.size = cast<int(int)>(want);
+      return v;
+    }
+    /* Try kernel mremap to extend the mapping in-place -- unless a parked
+       mapping fits: the copy below takes it, no fresh pages.  Growing maps
+       fresh pages, so the parked ones go first (cache_map does the same);
+       kept, up to 245 KB of them sat on a Zig compile's peak. */
+    const long new_mapped = (want + LARGE_HDR + PGMASK) & ~PGMASK;
+    if (in_vfork_window || cache_fit(new_mapped) < 0) {
+      before_fresh_pages();
+      const int old_len = cast<int(int)>(mapped), new_len = cast<int(int)>(new_mapped);
+      void *?r = unsafe(mremap(lh, old_len, new_len, 0));
+      if (r && r != MAP_FAILED) {
+        /* the mapping moved or grew: v is the block at its new place */
+        block_back(move(v));
+        struct large_hdr *nh = cast<ptr(struct large_hdr *)>(r);
+        nh->u.mapped = new_mapped;
+        nh->h.moff = LARGE_MOFF;
+        nh->h.size = cast<int(int)>(want);
+        return unsafe(nh + 1);
       }
     }
   }
 
-  r = malloc(sz);
-  if (!r) {
-    return NULL;
-  }
-  {
-    int copy_len = old_size < (long)sz ? old_size : sz;
-    memcpy(r, v, copy_len);
-  }
+  void *?owned(free) r = malloc(sz);
+  if (!r)
+    return nullptr;
+  memcpy(borrow(r), borrow(v), cast<int(size_t)>(old_size));
   free(v);
   return r;
 }
@@ -1269,63 +1336,60 @@ void *realloc(void *v, size_t sz) {
  * sentinel; the pointer malloc returned is parked in the word below that
  * header. free() recognises the sentinel and releases the original, so nothing
  * is leaked and the pool/mapping bookkeeping is untouched. */
-static void *alloc_aligned(size_t alignment, size_t size) {
-  char *raw;
-  char *user;
-  size_t addr;
-  struct mhdr *hdr;
+static void *?owned(free) alloc_aligned(size_t alignment, size_t size) {
   /* Room for the worst-case shift plus the header and the parked pointer. */
-  size_t extra = alignment + sizeof(struct mhdr) + sizeof(void *);
+  const size_t extra = alignment + sizeof(struct mhdr) + sizeof(void *view);
 
-  if (size > (size_t)-1 - extra) {
+  if (size > SIZE_MAX - extra) {
     errno = ENOMEM;
-    return NULL;
+    return nullptr;
   }
-  raw = malloc(size + extra);
+  void *?owned(free) raw = malloc(size + extra);
   if (!raw)
-    return NULL;
+    return nullptr;
 
-  addr = (size_t)raw + sizeof(void *) + sizeof(struct mhdr);
-  addr = (addr + alignment - 1) & ~(alignment - 1);
-  user = (char *)addr;
+  const size_t base = cast<addr(size_t)>(raw);
+  const size_t addr = (base + sizeof(void *view) + sizeof(struct mhdr) + alignment - 1) & ~(alignment - 1);
+  char *user = cast<ptr(char *)>(borrow(raw)) + (addr - base);
 
-  hdr = (struct mhdr *)(user - sizeof(struct mhdr));
+  struct mhdr *hdr = cast<ptr(struct mhdr *), align>(user) - 1;
   hdr->moff = ALIGNED_MOFF;
-  hdr->size = (int)size;
-  *(void **)(user - sizeof(struct mhdr) - sizeof(void *)) = raw;
-  return user;
+  hdr->size = cast<int(int)>(size);
+  /* the block malloc gave is free()'s to release now, through this word */
+  void **parked = cast<ptr(void *view *)>(hdr) - 1;
+  *parked = unsafe(block_back(move(raw)));
+  return unsafe(user);
 }
 
-int posix_memalign(void **out, size_t alignment, size_t size) {
-  void *p;
-  if (out == NULL)
+int posix_memalign(out void *?owned(free) *?out, size_t alignment, size_t size) {
+  if (!out)
     return EINVAL;
+  /* On failure *out is null (POSIX: unchanged or null). */
+  *out = nullptr;
   /* POSIX: a power of two, and a multiple of sizeof(void *). */
-  if (alignment < sizeof(void *) || (alignment & (alignment - 1)) != 0)
+  if (alignment < sizeof(void *view) || (alignment & (alignment - 1)) != 0)
     return EINVAL;
-  if (size == 0) {
-    *out = NULL;
+  if (size == 0)
     return 0;
-  }
   /* Nothing to do when malloc's own guarantee already covers it. */
-  p = (alignment <= 8) ? malloc(size) : alloc_aligned(alignment, size);
+  void *?owned(free) p = alignment <= 8 ? malloc(size) : alloc_aligned(alignment, size);
   if (!p)
     return ENOMEM;
-  *out = p;
+  *out = move(p);
   return 0;
 }
 
-void *aligned_alloc(size_t alignment, size_t size) {
+void *?owned(free) aligned_alloc(size_t alignment, size_t size) {
   if (alignment == 0 || (alignment & (alignment - 1)) != 0) {
     errno = EINVAL;
-    return NULL;
+    return nullptr;
   }
   if (size == 0)
-    return NULL;
-  return (alignment <= 8) ? malloc(size) : alloc_aligned(alignment, size);
+    return nullptr;
+  return alignment <= 8 ? malloc(size) : alloc_aligned(alignment, size);
 }
 
-void *memalign(size_t alignment, size_t size) {
+void *?owned(free) memalign(size_t alignment, size_t size) {
   return aligned_alloc(alignment, size);
 }
 
@@ -1347,34 +1411,40 @@ void *memalign(size_t alignment, size_t size) {
    Whole pages: the pages a free block covers entirely past its header, i.e.
    what could go back to the kernel if a mapping could be split. */
 static long stats_hist[8]; /* free bytes by block size: <64 <256 <1K <2K <4K <8K <16K >=16K */
-static void stats_pool(struct mset *ms, long *free_b, long *free_pg) {
-  for (struct free_node *fn = ms->freelist; fn != NULL; fn = fn->next) {
-    int b = fn->block_size, k = b < 64 ? 0 : b < 256 ? 1 : b < 1024 ? 2 : b < 2048 ? 3 : b < 4096 ? 4 : b < 8192 ? 5 : b < 16384 ? 6 : 7;
+static void stats_pool(struct mset *ms, inout long *free_b, inout long *free_pg) {
+  for (struct free_node *?fn = ms->freelist; fn; fn = fn->next) {
+    const int b = fn->block_size,
+        k = b < 64 ? 0 : b < 256 ? 1 : b < 1024 ? 2 : b < 2048 ? 3 : b < 4096 ? 4 : b < 8192 ? 5 : b < 16384 ? 6 : 7;
     stats_hist[k] += b;
-    unsigned long a = ((unsigned long)fn + sizeof(struct free_node) + PGMASK) & ~(unsigned long)PGMASK;
-    unsigned long e = ((unsigned long)fn + fn->block_size) & ~(unsigned long)PGMASK;
+    const unsigned long at = cast<addr(unsigned long)>(fn);
+    const unsigned long a = (at + sizeof(struct free_node) + PGMASK) & ~cast<int(unsigned long)>(PGMASK);
+    const unsigned long e = (at + cast<int(unsigned long)>(fn->block_size)) & ~cast<int(unsigned long)>(PGMASK);
     *free_b += fn->block_size;
     if (e > a)
-      *free_pg += (long)(e - a);
+      *free_pg += cast<int(long)>(e - a);
   }
 }
 
-void __malloc_stats(long *out, int n) {
-  long v[19] = {0};
+/* tcc's TCC_LIVEPROF (libtcc.c) declares it itself */
+void __malloc_stats(?out long out[n], int n);
+
+void __malloc_stats(?out long out[n], int n) {
+  long v[19] = {};
   for (int i = 0; i < 8; i++)
     stats_hist[i] = 0;
-  if (pool) {
-    v[0]++, v[1] += pool->len;
-    stats_pool(pool, &v[2], &v[3]);
-    v[4] = pool->len - pool->size;
+  struct mset *?p = pool, *?spare = pool1;
+  if (p) {
+    v[0]++, v[1] += p->len;
+    stats_pool(p, &v[2], &v[3]);
+    v[4] = p->len - p->size;
   }
-  if (pool1) {
-    v[0]++, v[1] += pool1->len;
-    v[5] = pool1->len;
+  if (spare) {
+    v[0]++, v[1] += spare->len;
+    v[5] = spare->len;
   }
-  for (struct mset *ms = old_pools; ms != NULL; ms = ms->next_pool) {
+  for (struct mset *?ms = old_pools; ms; ms = ms->next_pool) {
     long fb = 0, fp = 0;
-    const long held = ms->len - (long)__builtin_popcount(MS_HOLES(ms)) * PGSIZE;
+    const long held = ms->len - __builtin_popcount(MS_HOLES(ms)) * PGSIZE;
     v[0]++, v[1] += held;
     v[6]++, v[7] += held;
     stats_pool(ms, &fb, &fp);
@@ -1387,8 +1457,8 @@ void __malloc_stats(long *out, int n) {
     out[i] = v[i];
 }
 
-size_t malloc_usable_size(void *v) {
+size_t malloc_usable_size(void *?v) {
   if (!v)
     return 0;
-  return (size_t)((struct mhdr *)((char *)v - sizeof(struct mhdr)))->size;
+  return cast<int(size_t)>((cast<ptr(const struct mhdr *)>(v) - 1)->size);
 }

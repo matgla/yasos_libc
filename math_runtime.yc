@@ -18,6 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+module math_runtime;
+
 #include <limits.h>
 
 // fmaxl and the ilogb family.  Complex division (__divsc3/__divdc3) is the
@@ -42,13 +44,13 @@ static int isnan_local(long double value) {
 }
 
 static int signbit_local(long double value) {
-  double_bits repr;
+  double_bits repr = {};
 
-  repr.value = (double)value;
-  return (int)(repr.bits >> 63);
+  repr.value = cast<float(double)>(value);
+  return cast<int(int)>(repr.bits >> 63);
 }
 
-long double fmaxl(long double left, long double right) {
+export long double fmaxl(long double left, long double right) {
   if (isnan_local(left))
     return right;
   if (isnan_local(right))
@@ -62,13 +64,13 @@ long double fmaxl(long double left, long double right) {
   return left;
 }
 
-int ilogbl(long double value) {
-  double_bits repr;
+export int ilogbl(long double value) {
+  double_bits repr = {};
   unsigned long long fraction;
   int exponent;
 
-  repr.value = (double)value;
-  exponent = (int)((repr.bits >> 52) & 0x7ffu);
+  repr.value = cast<float(double)>(value);
+  exponent = cast<int(int)>((repr.bits >> 52) & 0x7ffu);
   fraction = repr.bits & 0x000fffffffffffffull;
 
   if (exponent == 0) {
@@ -80,7 +82,8 @@ int ilogbl(long double value) {
       fraction <<= 1;
       shift++;
     }
-    return -1022 - shift;
+    // fraction * 2^-1074 with its top bit now at 51: 2^(51 - 1074)
+    return -1023 - shift;
   }
 
   if (exponent == 0x7ff)
@@ -89,10 +92,10 @@ int ilogbl(long double value) {
   return exponent - 1023;
 }
 
-int ilogb(double value) {
-  return ilogbl((long double)value);
+export int ilogb(double value) {
+  return ilogbl(cast<float(long double)>(value));
 }
 
-int ilogbf(float value) {
-  return ilogbl((long double)value);
+export int ilogbf(float value) {
+  return ilogbl(cast<float(long double)>(value));
 }

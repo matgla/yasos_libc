@@ -18,25 +18,29 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+module netdb;
+
 #include <netdb.h>
 
 #include <stddef.h>
 
 #include <stdio.h>
 
-int getaddrinfo(const char *node, const char *service,
-                const struct addrinfo *hints, struct addrinfo **res) {
+extern int getaddrinfo(char *?node, char *?service,
+                       struct addrinfo *?hints, ?out struct addrinfo *?owned(freeaddrinfo) *res) {
+  unused(node, service, hints, res);
   printf("TODO: Implement getaddrinfo\n");
   return -1; // Return an error code for now
 }
 
-void freeaddrinfo(struct addrinfo *res) {
+extern void freeaddrinfo(drop struct addrinfo *?owned res) {
+  unsafe_suppress(leak, res); /* getaddrinfo allocates nothing yet */
   printf("TODO: Implement freeaddrinfo\n");
 }
 
 /* getaddrinfo resolves nothing yet, so there is one message: never null, as
    POSIX promises. */
-const char *gai_strerror(int errcode) {
+export const char *borrows(static) gai_strerror(int errcode) {
   (void)errcode;
   return "Name resolution is not supported";
 }

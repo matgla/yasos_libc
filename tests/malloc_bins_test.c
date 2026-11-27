@@ -3,7 +3,7 @@
 // that a hole of a retired pool that fits is used before fresh space, and that
 // every pool is tiled -- header, live blocks, free blocks and bump room cover
 // it with no byte belonging to nothing (a block freed short of its real length
-// used to strand its tail for good, MOFF_SLACK8 in malloc.c).
+// used to strand its tail for good, MOFF_SLACK8 in malloc.yc).
 #define _GNU_SOURCE
 #include <sys/mman.h>
 #ifndef MAP_UNINITIALIZED
@@ -17,7 +17,7 @@
 #define aligned_alloc t_aligned_alloc
 #define memalign t_memalign
 #define malloc_usable_size t_malloc_usable_size
-#include "../malloc.c"
+#include "../malloc.yc"
 #undef malloc
 #undef free
 #undef calloc

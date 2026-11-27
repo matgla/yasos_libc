@@ -1,5 +1,5 @@
 /*
- * Replay a process's allocation trace through malloc.c against a port of the
+ * Replay a process's allocation trace through malloc.yc against a port of the
  * device's page allocator, and report what the device would have mapped.
  *
  * The trace is what tcc's TCC_ALLOCTRACE=FILE writes (a -DTCC_ALLOC_PROFILE
@@ -8,7 +8,7 @@
  * realloc of `in`; `out` is what the device's malloc returned, used here only
  * to name the block.  The page allocator is the one malloc_overlap_devbackend.c
  * models (lowest free run, in-place mremap growth and shrink), so a change to
- * malloc.c's placement policy shows up here as it would on the device, in
+ * malloc.yc's placement policy shows up here as it would on the device, in
  * seconds instead of an image rebuild.
  *
  *   gcc -m32 -O2 -o /tmp/malloc_replay malloc_replay.c && /tmp/malloc_replay alloc.trace
@@ -103,7 +103,7 @@ static void *dev_mremap(void *addr, long old_len, long new_len, int flags) {
 #define calloc sut_calloc
 #define realloc sut_realloc
 #ifndef MALLOC_C
-#define MALLOC_C "../malloc.c"
+#define MALLOC_C "../malloc.yc"
 #endif
 #include MALLOC_C
 #undef fprintf

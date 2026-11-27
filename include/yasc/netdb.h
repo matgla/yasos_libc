@@ -25,6 +25,8 @@
 
 #include <sys/socket.h>
 
+#pragma tcc c_end
+
 struct addrinfo {
   int ai_flags;
   int ai_family;
@@ -38,11 +40,9 @@ struct addrinfo {
 
 #define AI_PASSIVE 0x0001
 
-
-#pragma tcc c_end
 int getaddrinfo(char *?node, char *?service, struct addrinfo *?hints,
-                out struct addrinfo *?owned(freeaddrinfo) *res);
+                ?out struct addrinfo *?owned(freeaddrinfo) *res);
 /* the list is written on success (0) only; freeaddrinfo releases it */
-void freeaddrinfo(drop struct addrinfo *?owned(freeaddrinfo) res);
+void freeaddrinfo(drop struct addrinfo *?owned res);
 /* a fixed message, never null */
 const char *borrows(static) gai_strerror(int errcode);

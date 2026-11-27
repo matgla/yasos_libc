@@ -18,9 +18,9 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* The allocator of the no-OS build (YASLIBC_NOOS), in place of malloc.c.
+/* The allocator of the no-OS build (YASLIBC_NOOS), in place of malloc.yc.
  *
- * malloc.c is built on mmap and a per-process address space; with no kernel
+ * malloc.yc is built on mmap and a per-process address space; with no kernel
  * underneath there is only a break to push, so this is the classic design
  * newlib-nano uses: one heap grown through _sbrk, a free list kept sorted by
  * address, first fit, and neighbours merged on free so the list stays short.
@@ -208,10 +208,12 @@ void free(void *p) {
   __malloc_unlock(NULL);
 }
 
-size_t malloc_usable_size(void *p) {
+/* const as <stdlib.h> declares it (the yasc header's in parameter): the
+ * chunk is only read here */
+size_t malloc_usable_size(const void *p) {
   if (p == NULL)
     return 0;
-  return (size_t)(chunk_end(chunk_of(p)) - (char *)p);
+  return (size_t)(chunk_end(chunk_of((void *)p)) - (const char *)p);
 }
 
 void *calloc(size_t n, size_t sz) {

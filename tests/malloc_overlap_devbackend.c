@@ -11,7 +11,7 @@
  * interval array).
  *
  * Here we shim mmap/munmap/mremap to a faithful port of that page allocator
- * so the SAME malloc.c logic runs against the SAME backend semantics, and we
+ * so the SAME malloc.yc logic runs against the SAME backend semantics, and we
  * assert no two live allocations ever overlap and content is never clobbered.
  *
  *   gcc -m32 -O2 -g -o /tmp/mor_dev malloc_overlap_devbackend.c && /tmp/mor_dev
@@ -81,7 +81,7 @@ static void *dev_mremap(void *addr, long old_len, long new_len, int flags) {
   return addr;
 }
 
-/* shim the names malloc.c calls (it includes <sys/mman.h>; we pre-empt it) */
+/* shim the names malloc.yc calls (it includes <sys/mman.h>; we pre-empt it) */
 #define MAP_PRIVATE 0
 #define MAP_ANONYMOUS 0
 #define PROT_READ 0
@@ -97,7 +97,7 @@ static void *dev_mremap(void *addr, long old_len, long new_len, int flags) {
 #define free    sut_free
 #define calloc  sut_calloc
 #define realloc sut_realloc
-#include "../malloc.c"
+#include "../malloc.yc"
 #undef fprintf
 #undef malloc
 #undef free
