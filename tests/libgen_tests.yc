@@ -1,4 +1,4 @@
-/* dirname and basename (libgen.c, yasc: `make qemu` runs this on QEMU) against
+/* dirname and basename (libgen.yc, yasc: `make qemu` runs this on QEMU) against
  * POSIX.1-2024 -- XSH basename(), dirname(): DESCRIPTION, APPLICATION USAGE
  * and the EXAMPLES table -- and glibc's answers where POSIX gives one.  They
  * modify their argument, so each call gets its own copy. */

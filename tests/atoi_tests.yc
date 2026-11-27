@@ -18,7 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* The number parsers of atoi.c (yasc: `make qemu` runs this on QEMU, at the
+/* The number parsers of atoi.yc (yasc: `make qemu` runs this on QEMU, at the
  * device's 32-bit long): atoi, atol, strtol, strtoul, strtoll, strtoull.
  *
  * glibc is the reference, kept as data (strto_golden.inc, made by
@@ -107,7 +107,7 @@ UTEST(atoi, strtoul_matches_glibc_32) {
 }
 
 /* atoi and atol are strtol(s, nullptr, 10) wherever that is defined: the
-   value fits.  Past that C says nothing (atoi.c wraps). */
+   value fits.  Past that C says nothing (atoi.yc wraps). */
 UTEST(atoi, atoi_atol_match_glibc_in_range) {
   for (size_t i = 0; i < N_OF(GOLDEN); i++) {
     const struct strto_golden *g = &GOLDEN[i];

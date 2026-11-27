@@ -18,7 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* grp.c and unistd.c's group ids over a faked kernel (/etc/group from a
+/* grp.yc and unistd.c's group ids over a faked kernel (/etc/group from a
  * string, group-id calls ENOSYS or a value) */
 
 #include "utest.h"

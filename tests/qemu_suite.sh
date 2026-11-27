@@ -3,15 +3,15 @@
 # `make qemu` (tests/Makefile sets the environment below).
 #
 # The whole libc is compiled by tcc at -LEVEL as the rootfs builds it (-ccompat,
-# the yasc sources in tcc's safe default), but bare metal (-fno-pic) and without
+# the .yc sources in tcc's safe default), but bare metal (-fno-pic) and without
 # YASLIBC_ARM_SVC_TRIGGER: trigger_supervisor_call stays external, and
 # syscalls_stub.c's fake answers it, as in the host suite.  Every symbol libc
 # defines is renamed sut_* in every object (definitions and references), and
-# every *_tests.c is linked with it into one newlib program by tinycc's
+# every *_tests.c and *_tests.yc is linked with it into one newlib program by tinycc's
 # mps2-an505 harness.  Output and logs: $QEMU_BUILD/LEVEL/.
 #
 # Environment: QEMU_CC TINYCC YASOS_SYS_INCLUDE QEMU_BUILD QEMU_HARNESS
-# QEMU_MACHINE QEMU_ARCH QEMU_TIMEOUT QEMU_NEWLIB_BUILD YASC_SRCS, QEMU_SKIP (tests
+# QEMU_MACHINE QEMU_ARCH QEMU_TIMEOUT QEMU_NEWLIB_BUILD MODULE_SRCS, QEMU_SKIP (tests
 # left out) and QEMU_LIBC_HEADERS (tests built against libc's headers), as
 # file names.
 
@@ -44,15 +44,26 @@ compile() {
   exit 1
 }
 
-objs=
-for src in "$libc"/*.c "$libc"/sys/*.c "$libc"/arpa/*.c; do
-  rel=${src#"$libc"/}
-  obj=$out/libc/$(echo "$rel" | tr / _ | sed 's/\.c$/.o/')
-  case " $YASC_SRCS " in
-    *" $rel "*) compat= ;;
-    *) compat=-ccompat ;;
+# The yasc modules first, in MODULE_SRCS order (each after the modules it
+# imports), their interfaces in $out/modules for the sources that import them.
+mkdir -p "$out/modules"
+srcs=
+for rel in $MODULE_SRCS; do
+  srcs="$srcs $libc/$rel"
+done
+for src in "$libc"/*.c "$libc"/*.yc "$libc"/sys/*.c "$libc"/arpa/*.c; do
+  case " $MODULE_SRCS " in
+    *" ${src#"$libc"/} "*) ;;
+    *) srcs="$srcs $src" ;;
   esac
-  compile "libc ($rel)" $compat $cflags -c "$src" -o "$obj"
+done
+
+objs=
+for src in $srcs; do
+  rel=${src#"$libc"/}
+  obj=$out/libc/$(echo "$rel" | tr / _ | sed 's/\.y*c$/.o/')
+  # -ccompat for all: a .yc is yasc whatever the flags say, as in the rootfs
+  compile "libc ($rel)" -ccompat -fmodule-dir="$out/modules" $cflags -c "$src" -o "$obj"
   objs="$objs $obj"
 done
 
@@ -75,8 +86,8 @@ done
 
 harness_cflags="-$o -D_DEFAULT_SOURCE -DLIBC_TESTS_QEMU -I$out/inc"
 
-# The tests of libc's yasc sources (NAME_tests.c for NAME.c in YASC_SRCS) are
-# yasc too: tcc's safe default (no -ccompat), every warning an error -- with
+# The tests written in yasc (NAME_tests.yc): tcc's safe default, every warning
+# an error -- with
 # the harness's own flags otherwise, which it prints (no "Entering directory"
 # lines: a make -C above puts w in MAKEFLAGS, and they would become files).
 yasc_cflags=$(make -s --no-print-directory -C "$QEMU_HARNESS" CC="$QEMU_CC" USE_NEWLIB_BUILD="$QEMU_NEWLIB_BUILD" \
@@ -87,17 +98,18 @@ yasc_cflags=$(make -s --no-print-directory -C "$QEMU_HARNESS" CC="$QEMU_CC" USE_
 # against libc's headers instead, here; the rest go to the harness.
 tests=
 own=
-for t in "$here"/*_tests.c; do
+for t in "$here"/*_tests.yc; do
   b=$(basename "$t")
   case " $QEMU_SKIP " in
     *" $b "*) continue ;;
   esac
-  case " $YASC_SRCS " in
-    *" ${b%_tests.c}.c "*)
-      compile "$b (yasc)" $yasc_cflags -c "$t" -o "$out/${b%.c}.o"
-      own="$own $out/${b%.c}.o"
-      continue
-      ;;
+  compile "$b (yasc)" $yasc_cflags -c "$t" -o "$out/${b%.yc}.o"
+  own="$own $out/${b%.yc}.o"
+done
+for t in "$here"/*_tests.c; do
+  b=$(basename "$t")
+  case " $QEMU_SKIP " in
+    *" $b "*) continue ;;
   esac
   case " $QEMU_LIBC_HEADERS " in
     *" $b "*)

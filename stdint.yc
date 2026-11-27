@@ -1,0 +1,49 @@
+// The integer types of <stdint.h> as a yasc module: yasc sources
+// `import stdint;` rather than include the header.
+//
+// include/stdint.h stays a C header written by hand, not generated from this
+// file (Makefile: MODULE_KEEP_HEADERS): tcc writes a module's C header after
+// preprocessing, for the target it compiled for, while that header serves
+// gcc's x86_64 host build and clang too; and its macros (INT32_MAX,
+// UINT64_C, ...) cannot cross a module boundary.  A yasc source that needs
+// them includes <stdint.h> as well -- the typedefs are the same, so both may
+// be seen.  `make headers-check` holds the two to the same types.
+module stdint;
+
+export typedef signed char int8_t;
+export typedef short int16_t;
+export typedef int int32_t;
+export typedef unsigned char uint8_t;
+export typedef unsigned short uint16_t;
+export typedef unsigned int uint32_t;
+export typedef uint8_t uint_least8_t;
+export typedef uint16_t uint_least16_t;
+export typedef uint32_t uint_least32_t;
+export typedef int8_t int_least8_t;
+export typedef int16_t int_least16_t;
+export typedef int32_t int_least32_t;
+export typedef int8_t int_fast8_t;
+export typedef int16_t int_fast16_t;
+export typedef int32_t int_fast32_t;
+export typedef uint8_t uint_fast8_t;
+export typedef uint16_t uint_fast16_t;
+export typedef uint32_t uint_fast32_t;
+
+#ifdef __x86_64__
+export typedef unsigned long uint64_t;
+export typedef long int64_t;
+#else
+export typedef unsigned long long uint64_t;
+export typedef long long int64_t;
+#endif
+
+export typedef uint64_t uint_least64_t;
+export typedef int64_t int_least64_t;
+export typedef uint64_t uint_fast64_t;
+export typedef int64_t int_fast64_t;
+export typedef int64_t intmax_t;
+export typedef uint64_t uintmax_t;
+
+export typedef __PTRDIFF_TYPE__ ptrdiff_t;
+export typedef __PTRDIFF_TYPE__ intptr_t;
+export typedef __SIZE_TYPE__ uintptr_t;

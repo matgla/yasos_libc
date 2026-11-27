@@ -318,7 +318,7 @@ void __libc_finalize_and_exit(int status) {
   _exit(status);
 }
 
-/* strtoull lives in atoi.c, beside strtoul. */
+/* strtoull lives in atoi.yc, beside strtoul. */
 
 double strtod(const char *nptr, char **endptr) {
   const char *s = nptr;
@@ -432,7 +432,7 @@ long double strtold(const char *nptr, char **endptr) {
   return (long double)strtod(nptr, endptr);
 }
 
-/* strtoll lives in atoi.c, beside strtol. */
+/* strtoll lives in atoi.yc, beside strtol. */
 
 long long atoll(const char *nptr) {
   return strtoll(nptr, NULL, 10);

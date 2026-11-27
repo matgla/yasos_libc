@@ -30,7 +30,7 @@
 #include <nl_types.h>
 
 /* nl_langinfo items (POSIX <langinfo.h>). Only the C locale exists, so every
- * item has one fixed answer (langinfo.c). */
+ * item has one fixed answer (langinfo.yc). */
 #define CODESET 1
 #define D_T_FMT 2
 #define D_FMT 3

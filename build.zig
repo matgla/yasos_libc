@@ -36,19 +36,19 @@ const std = @import("std");
 /// The portable part of libc: the same files userspace builds, picked for
 /// needing nothing from the OS beyond what noos/syscalls.c provides.
 const portable_sources = [_][]const u8{
-    // atoi.c is yasc too (strto*'s `out char * borrows(s) * view` end
+    // atoi.yc is yasc too (strto*'s `out char * borrows(s) * view` end
     // pointer), and the kernel calls none of it: the image dropped every
     // function in it at --gc-sections (stdlib.c's atoll, which calls
     // strtoll, with them).
     "bitops.c",
-    // byteswap.c, ctype.c and fcntl.c are yasc as well (Makefile: YASC_SRCS;
+    // byteswap.yc, ctype.yc and fcntl.yc are yasc as well (Makefile: YASC_SRCS;
     // cast<...>), which clang cannot build.  <byteswap.h> and <ctype.h> give
     // their callers inline versions, and nothing without an OS opens a file.
     "errno.c",
-    // fnmatch.c and localtime.c are yasc too (Makefile: YASC_SRCS), and the
+    // fnmatch.yc and localtime.yc are yasc too (Makefile: YASC_SRCS), and the
     // kernel calls neither fnmatch nor the time-zone functions (strftime.c's
     // %s / %z / %Z need them, and nothing without an OS calls strftime).
-    // libgen.c is yasc (slices: `#pragma yasc`), which clang cannot build;
+    // libgen.yc is yasc (slices: `#pragma yasc`), which clang cannot build;
     // nothing without an OS calls dirname/basename (Makefile: YASC_SRCS).
     "qsort.c",
     "rand.c",

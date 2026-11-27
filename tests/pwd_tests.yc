@@ -18,7 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* pwd.c and setuid/seteuid over a faked kernel (/etc/passwd from a string) */
+/* pwd.yc and setuid/seteuid over a faked kernel (/etc/passwd from a string) */
 
 #include "utest.h"
 

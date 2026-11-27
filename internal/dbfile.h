@@ -21,7 +21,7 @@
 #pragma yasc
 #pragma once
 
-/* /etc/passwd and /etc/group reader for pwd.c and grp.c (not installed) */
+/* /etc/passwd and /etc/group reader for pwd.yc and grp.yc (not installed) */
 
 #include <stdbool.h>
 #include <stddef.h>

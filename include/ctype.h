@@ -25,7 +25,7 @@ int isxdigit(int c);
 /* Only the C locale exists, so each classifier is a range test: inline them
  * rather than make every isdigit() a PLT call into libc.so (which also costs
  * the caller an R9 reload). The functions above stay for anyone who takes
- * their address or #undefs the macro; ctype.c defines them. */
+ * their address or #undefs the macro; ctype.yc defines them. */
 #ifndef __YASLIBC_CTYPE_IMPL
 static inline int __yas_isdigit(int c) { return (unsigned)(c - '0') < 10u; }
 static inline int __yas_isalpha(int c) { return (unsigned)((c | 0x20) - 'a') < 26u; }

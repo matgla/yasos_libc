@@ -39,7 +39,7 @@ void *?@(owned(free), takes(p)) reallocarray(void *?owned p, size_t n, size_t m)
 #define alloca(sz) __builtin_alloca(sz)
 
 #pragma tcc c_end
-/* atoi.c.  S is read up to the first character that is not part of the
+/* atoi.yc.  S is read up to the first character that is not part of the
    number.  ENDPTR may be null; when it is not, *endptr is written: where the
    number ended, or S itself when nothing converted -- a pointer into S
    (borrows(s)): the caller's end borrows from what it passed for S. */

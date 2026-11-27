@@ -18,7 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* dl.c (yasc: `make qemu` runs this on QEMU): dlopen, dlsym and dlclose over
+/* dl.yc (yasc: `make qemu` runs this on QEMU): dlopen, dlsym and dlclose over
  * faked system calls, and dlerror -- the last failure's message, naming the
  * path or symbol and the kernel's errno, read once; a call that works leaves
  * it and errno as they were. apps/dltest checks the same on the device. */

@@ -35,7 +35,7 @@ void *reallocarray(void *p, size_t n, size_t m) __yl_alloc_size(2, 3) __yl_deall
 
 #define alloca(sz) __builtin_alloca(sz)
 
-/* atoi.c.  S is read up to the first character that is not part of the
+/* atoi.yc.  S is read up to the first character that is not part of the
    number.  ENDPTR may be null; when it is not, *endptr is written: where the
    number ended, or S itself when nothing converted -- a pointer into S
    (borrows(s)): the caller's end borrows from what it passed for S. */

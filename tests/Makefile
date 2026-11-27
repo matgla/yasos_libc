@@ -10,18 +10,18 @@ CFLAGS = -Wall -pedantic -g -std=c11 -D_DEFAULT_SOURCE
 # be run on demand via `make stress`, not as part of the routine suite.
 STANDALONE = malloc_overlap_repro malloc_overlap_devbackend malloc_bins_test malloc_replay
 
-# libc's sources written in yasc (../Makefile)
-YASC_SRCS = $(shell sed -n 's/^YASC_SRCS *:*= *//p' ../Makefile)
-# Their tests (NAME_tests.c tests ../NAME.c) are yasc as well, which gcc cannot
-# build: `make qemu` runs them on QEMU (below), in tcc's safe default.
-YASC_TESTS = $(patsubst %.c,%_tests,$(YASC_SRCS))
+# libc's yasc modules, each after what it imports (../Makefile)
+MODULE_SRCS = $(shell sed -n 's/^MODULE_SRCS *:*= *//p' ../Makefile)
+# Tests written in yasc are .yc files (NAME_tests.yc, mostly of a yasc
+# ../NAME.yc), which gcc cannot build: `make qemu` runs them on QEMU (below),
+# in tcc's safe default.  The *.c below never sees them.
 
 # Tests of functions a yasc source defines, themselves regular C: the host's
-# libc_sut.a has none of them (gcc leaves the yasc sources out), so they run
-# on QEMU only.  strto_tests: strto*/atoi/atol are atoi.c's.
+# libc_sut.a has none of them (gcc leaves the .yc sources out), so they run
+# on QEMU only.  strto_tests: strto*/atoi/atol are atoi.yc's.
 HOST_SKIP = strto_tests
 
-SRCS = $(filter-out $(addsuffix .c,$(STANDALONE) $(YASC_TESTS) $(HOST_SKIP)) qemu_shim.c qemu_suite.sh, $(wildcard *.c))
+SRCS = $(filter-out $(addsuffix .c,$(STANDALONE) $(HOST_SKIP)) qemu_shim.c qemu_suite.sh, $(wildcard *.c))
 OBJS = $(patsubst %.c, build/%.o, $(SRCS))
 
 
@@ -82,7 +82,7 @@ stress: $(addprefix build/, $(STANDALONE)) build/malloc_bins_test32
 # ---- the tests on QEMU -------------------------------------------------------
 # Every *_tests.c against libc built by tcc for the target, bare metal on QEMU
 # (qemu_suite.sh says how), at every level the rootfs could build libc at --
-# the only run of the yasc sources' tests (YASC_TESTS), and the 32-bit target's
+# the only run of the yasc tests (*_tests.yc), and the 32-bit target's
 # answers for the rest.  Needs the cross, arm-none-eabi-gcc and qemu-system-arm.
 # `make qemu-O2` runs one level; logs in build/qemu/<level>/.
 TINYCC ?= $(abspath ../../tinycc)
@@ -121,7 +121,7 @@ qemu-%: qemu-check-cc
 	@QEMU_CC="$(QEMU_CC)" TINYCC="$(TINYCC)" YASOS_SYS_INCLUDE="$(YASOS_SYS_INCLUDE)" \
 	  QEMU_BUILD="$(QEMU_BUILD)" QEMU_HARNESS="$(QEMU_HARNESS)" QEMU_MACHINE="$(QEMU_MACHINE)" \
 	  QEMU_ARCH="$(QEMU_ARCH)" QEMU_TIMEOUT="$(QEMU_TIMEOUT)" QEMU_NEWLIB_BUILD="$(QEMU_NEWLIB_BUILD)" \
-	  YASC_SRCS="$(YASC_SRCS)" QEMU_SKIP="$(QEMU_SKIP)" QEMU_LIBC_HEADERS="$(QEMU_LIBC_HEADERS)" \
+	  MODULE_SRCS="$(MODULE_SRCS)" QEMU_SKIP="$(QEMU_SKIP)" QEMU_LIBC_HEADERS="$(QEMU_LIBC_HEADERS)" \
 	  sh ./qemu_suite.sh $*
 
 .PHONY: all test host build_tests stress annotations qemu qemu-check-cc clean

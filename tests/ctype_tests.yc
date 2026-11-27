@@ -21,7 +21,7 @@
 #include "utest.h"
 
 /* libc's own <ctype.h>, not the toolchain's: its inline versions are what
- * programs call, so they are checked against ctype.c's functions below. */
+ * programs call, so they are checked against ctype.yc's functions below. */
 #include "../include/ctype.h"
 
 int sut_isascii(int c);
@@ -43,7 +43,7 @@ int sut_toupper(int c);
 #define CTYPE_EOF (-1)
 
 /* The POSIX locale's classes (XBD 7.3.1 LC_CTYPE), spelled out rather than
- * computed the way ctype.c computes them. */
+ * computed the way ctype.yc computes them. */
 static const char *const UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 static const char *const LOWER = "abcdefghijklmnopqrstuvwxyz";
 static const char *const DIGIT = "0123456789";
@@ -191,7 +191,7 @@ UTEST(ctype, tolower_toupper) {
   ASSERT_EQ('{', sut_toupper('{'));
 }
 
-/* <ctype.h>'s inline versions (the macros) answer as ctype.c's functions do */
+/* <ctype.h>'s inline versions (the macros) answer as ctype.yc's functions do */
 UTEST(ctype, header_inlines_match_functions) {
   for (int c = CTYPE_EOF; c <= 255; c++) {
     ASSERT_EQ(sut_isupper(c) != 0, isupper(c) != 0);

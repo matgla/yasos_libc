@@ -99,7 +99,7 @@ Rules:
 
 - [x] **A real `assert()`** (2026-11-20; it was `((void)0)` even without
   `NDEBUG`): without `NDEBUG` a false expression calls
-  `__assert_fail(expr, file, line, func)` (`assert.c`, noreturn), which writes
+  `__assert_fail(expr, file, line, func)` (`assert.yc`, noreturn), which writes
   "FILE:LINE: FUNC: Assertion \`EXPR' failed." with write(2) -- no stdio -- and
   `abort()`s. The macro is variadic (C23: a comma in a compound literal is one
   argument) and defined again at each inclusion from the `NDEBUG` in force
