@@ -83,6 +83,14 @@ BUILD ?= build
 
 OBJS = $(patsubst %.yc,$(BUILD)/%.o,$(patsubst %.c,$(BUILD)/%.o,$(SRCS)))
 
+# Two sources that give one object -- stdlib.c next to an umbrella module's
+# stdlib.yc, both build/stdlib.o -- would leave one of them out of libc
+# without a word: name them apart.
+DUP_OBJS := $(sort $(foreach o,$(OBJS),$(if $(word 2,$(filter $(o),$(OBJS))),$(o))))
+ifneq ($(DUP_OBJS),)
+$(error two sources give one object: $(foreach o,$(DUP_OBJS),$(filter $(patsubst $(BUILD)/%.o,%.c,$(o)) $(patsubst $(BUILD)/%.o,%.yc,$(o)),$(SRCS)) -> $(o);) rename one)
+endif
+
 # Rebuild everything when any header changes.
 #
 # Bluntly, rather than with -MMD: this Makefile is driven by two different
