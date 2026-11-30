@@ -44,18 +44,29 @@ compile() {
   exit 1
 }
 
-# The yasc modules first, in MODULE_SRCS order (each after the modules it
-# imports), their interfaces in $out/modules for the sources that import them.
+# The modules' interfaces go to $out/modules; a compile builds any it imports
+# that is missing (tinycc docs/yasc_modules.md "Interfaces built on demand"),
+# so no order is needed.
 mkdir -p "$out/modules"
+
 srcs=
 for rel in $MODULE_SRCS; do
   srcs="$srcs $libc/$rel"
 done
-for src in "$libc"/*.c "$libc"/*.yc "$libc"/sys/*.c "$libc"/arpa/*.c; do
+for src in "$libc"/*.c "$libc"/*.yc "$libc"/sys/*.c "$libc"/arpa/*.c "$libc"/stdio/*.c "$libc"/stdio/*.yc; do
   case " $MODULE_SRCS " in
     *" ${src#"$libc"/} "*) ;;
     *) srcs="$srcs $src" ;;
   esac
+done
+# a module next to a C source of its name is that source's header (../Makefile)
+all=$srcs
+srcs=
+for src in $all; do
+  case $src in
+    *.yc) [ -f "${src%.yc}.c" ] && continue ;;
+  esac
+  srcs="$srcs $src"
 done
 
 objs=
@@ -75,12 +86,15 @@ rm -f "$out/libc_sut.a"
 arm-none-eabi-ar rcs "$out/libc_sut.a" $objs
 
 # The tests build against newlib's headers, plus the few of libc's that newlib
-# does not have: sys/_attrs.h (include/assert.h and the yasc/ headers reach for it),
-# sys/syscall_ids.h (yasc/sys/syscall/core.h's syscall count) and sys/mman.h
-# (the tests' "host" mmap, qemu_shim.c) -- from this tree, not the copies the
-# cross finds installed in the rootfs.
+# does not have: sys/_attrs.h (libc's headers reach for it),
+# sys/syscall_ids.h (sys/syscall/core.h's syscall count), sys/mman.h (the
+# tests' "host" mmap, qemu_shim.c) and sys/syscall.h with its parts
+# (syscalls_stub.h reaches the same
+# files by a relative path, and an include guard only folds the two when both
+# are this tree's) -- from this tree, not the copies the cross finds installed
+# in the rootfs.
 mkdir -p "$out/inc/sys"
-for h in sys/_attrs.h sys/syscall_ids.h sys/mman.h; do
+for h in sys/_attrs.h sys/syscall_ids.h sys/mman.h sys/syscall.h sys/syscall; do
   ln -sfn "$libc/include/$h" "$out/inc/$h"
 done
 
@@ -103,7 +117,16 @@ for t in "$here"/*_tests.yc; do
   case " $QEMU_SKIP " in
     *" $b "*) continue ;;
   esac
-  compile "$b (yasc)" $yasc_cflags -c "$t" -o "$out/${b%.yc}.o"
+  # -fmodule-dir: a libc header that is a module's (sys/mman.h) imports it
+  # These name types that their libc module takes from another (netdb.yc:
+  # socklen_t; langinfo.yc: nl_item, locale_t), which only libc's own headers
+  # give: built against those.  complex_tests.yc: newlib's <complex.h> has no
+  # CMPLX; iso646_bool_tests.yc: libc's <stdbool.h> (TRUE, FALSE)
+  inc=
+  case $b in
+    netdb_tests.yc | langinfo_tests.yc | complex_tests.yc | iso646_bool_tests.yc) inc="-I$libc/include" ;;
+  esac
+  compile "$b (yasc)" $inc $yasc_cflags -fmodule-dir="$out/modules" -c "$t" -o "$out/${b%.yc}.o"
   own="$own $out/${b%.yc}.o"
 done
 for t in "$here"/*_tests.c; do

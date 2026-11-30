@@ -1,0 +1,120 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module inttypes;
+
+export public {
+  /* printf/scanf conversion macros (C99 7.8.1). int32_t is int on both targets;
+   * int64_t is long on the x86_64 host build (unit tests) and long long on ARM.
+   * intptr_t is __PTRDIFF_TYPE__: long on x86_64, int on ARM. */
+  constexpr if (__x86_64__ || __aarch64__) {
+    constexpr char __PRI64[] = "l";
+    constexpr char __PRIPTR[] = "l";
+  } else {
+    constexpr char __PRI64[] = "ll";
+    constexpr char __PRIPTR[] = "";
+  }
+  constexpr char PRId8[] = "d";
+  constexpr char PRId16[] = "d";
+  constexpr char PRId32[] = "d";
+  constexpr char PRId64[] = __PRI64 "d";
+  constexpr char PRIi8[] = "i";
+  constexpr char PRIi16[] = "i";
+  constexpr char PRIi32[] = "i";
+  constexpr char PRIi64[] = __PRI64 "i";
+  constexpr char PRIo8[] = "o";
+  constexpr char PRIo16[] = "o";
+  constexpr char PRIo32[] = "o";
+  constexpr char PRIo64[] = __PRI64 "o";
+  constexpr char PRIu8[] = "u";
+  constexpr char PRIu16[] = "u";
+  constexpr char PRIu32[] = "u";
+  constexpr char PRIu64[] = __PRI64 "u";
+  constexpr char PRIx8[] = "x";
+  constexpr char PRIx16[] = "x";
+  constexpr char PRIx32[] = "x";
+  constexpr char PRIx64[] = __PRI64 "x";
+  constexpr char PRIX8[] = "X";
+  constexpr char PRIX16[] = "X";
+  constexpr char PRIX32[] = "X";
+  constexpr char PRIX64[] = __PRI64 "X";
+
+  constexpr char PRIdLEAST8[] = PRId8;
+  constexpr char PRIdLEAST16[] = PRId16;
+  constexpr char PRIdLEAST32[] = PRId32;
+  constexpr char PRIdLEAST64[] = PRId64;
+  constexpr char PRIiLEAST8[] = PRIi8;
+  constexpr char PRIiLEAST16[] = PRIi16;
+  constexpr char PRIiLEAST32[] = PRIi32;
+  constexpr char PRIiLEAST64[] = PRIi64;
+  constexpr char PRIuLEAST8[] = PRIu8;
+  constexpr char PRIuLEAST16[] = PRIu16;
+  constexpr char PRIuLEAST32[] = PRIu32;
+  constexpr char PRIuLEAST64[] = PRIu64;
+  constexpr char PRIxLEAST8[] = PRIx8;
+  constexpr char PRIxLEAST16[] = PRIx16;
+  constexpr char PRIxLEAST32[] = PRIx32;
+  constexpr char PRIxLEAST64[] = PRIx64;
+  constexpr char PRIdFAST8[] = PRId8;
+  constexpr char PRIdFAST16[] = PRId16;
+  constexpr char PRIdFAST32[] = PRId32;
+  constexpr char PRIdFAST64[] = PRId64;
+  constexpr char PRIiFAST8[] = PRIi8;
+  constexpr char PRIiFAST16[] = PRIi16;
+  constexpr char PRIiFAST32[] = PRIi32;
+  constexpr char PRIiFAST64[] = PRIi64;
+  constexpr char PRIuFAST8[] = PRIu8;
+  constexpr char PRIuFAST16[] = PRIu16;
+  constexpr char PRIuFAST32[] = PRIu32;
+  constexpr char PRIuFAST64[] = PRIu64;
+  constexpr char PRIxFAST8[] = PRIx8;
+  constexpr char PRIxFAST16[] = PRIx16;
+  constexpr char PRIxFAST32[] = PRIx32;
+  constexpr char PRIxFAST64[] = PRIx64;
+
+  constexpr char PRIdMAX[] = PRId64;
+  constexpr char PRIiMAX[] = PRIi64;
+  constexpr char PRIoMAX[] = PRIo64;
+  constexpr char PRIuMAX[] = PRIu64;
+  constexpr char PRIxMAX[] = PRIx64;
+  constexpr char PRIXMAX[] = PRIX64;
+  constexpr char PRIdPTR[] = __PRIPTR "d";
+  constexpr char PRIiPTR[] = __PRIPTR "i";
+  constexpr char PRIoPTR[] = __PRIPTR "o";
+  constexpr char PRIuPTR[] = __PRIPTR "u";
+  constexpr char PRIxPTR[] = __PRIPTR "x";
+  constexpr char PRIXPTR[] = __PRIPTR "X";
+
+  constexpr char SCNd8[] = "hhd";
+  constexpr char SCNd16[] = "hd";
+  constexpr char SCNd32[] = "d";
+  constexpr char SCNd64[] = __PRI64 "d";
+  constexpr char SCNi8[] = "hhi";
+  constexpr char SCNi16[] = "hi";
+  constexpr char SCNi32[] = "i";
+  constexpr char SCNi64[] = __PRI64 "i";
+  constexpr char SCNo8[] = "hho";
+  constexpr char SCNo16[] = "ho";
+  constexpr char SCNo32[] = "o";
+  constexpr char SCNo64[] = __PRI64 "o";
+  constexpr char SCNu8[] = "hhu";
+  constexpr char SCNu16[] = "hu";
+  constexpr char SCNu32[] = "u";
+  constexpr char SCNu64[] = __PRI64 "u";
+  constexpr char SCNx8[] = "hhx";
+  constexpr char SCNx16[] = "hx";
+  constexpr char SCNx32[] = "x";
+  constexpr char SCNx64[] = __PRI64 "x";
+  constexpr char SCNdMAX[] = SCNd64;
+  constexpr char SCNiMAX[] = SCNi64;
+  constexpr char SCNuMAX[] = SCNu64;
+  constexpr char SCNxMAX[] = SCNx64;
+  constexpr char SCNdPTR[] = __PRIPTR "d";
+  constexpr char SCNiPTR[] = __PRIPTR "i";
+  constexpr char SCNuPTR[] = __PRIPTR "u";
+  constexpr char SCNxPTR[] = __PRIPTR "x";
+
+#include <stdint.h>
+}

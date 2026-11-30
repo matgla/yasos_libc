@@ -4,14 +4,14 @@ CC = gcc
 # provide unconditionally.
 CFLAGS = -Wall -pedantic -g -std=c11 -D_DEFAULT_SOURCE
 
-# Standalone host reproducers: each has its own main() and #includes malloc.yc
+# Standalone host reproducers: each has its own main() and #includes stdlib/malloc.yc
 # directly, so they cannot be linked into the unified utest binary (duplicate
 # main / allocator symbols). They are slow O(n^2)-audit stress drivers meant to
 # be run on demand via `make stress`, not as part of the routine suite.
 STANDALONE = malloc_overlap_repro malloc_overlap_devbackend malloc_bins_test malloc_replay
 
-# libc's yasc modules, each after what it imports (../Makefile)
-MODULE_SRCS = $(shell sed -n 's/^MODULE_SRCS *:*= *//p' ../Makefile)
+# libc's yasc modules, topologically sorted by their import graph (../Makefile)
+MODULE_SRCS := $(shell $(MAKE) -C .. -s --no-print-directory module-sources 2>/dev/null)
 # Tests written in yasc are .yc files (NAME_tests.yc, mostly of a yasc
 # ../NAME.yc), which gcc cannot build: `make qemu` runs them on QEMU (below),
 # in tcc's safe default.  The *.c below never sees them.
@@ -19,8 +19,13 @@ MODULE_SRCS = $(shell sed -n 's/^MODULE_SRCS *:*= *//p' ../Makefile)
 # Tests of functions a yasc source defines, themselves regular C: the host's
 # libc_sut.a has none of them (gcc leaves the .yc sources out), so they run
 # on QEMU only.  strto_tests: strto*/atoi/atol are atoi.yc's; math_runtime_tests:
-# fmaxl and ilogb* are math_runtime.yc's.
-HOST_SKIP = strto_tests math_runtime_tests
+# fmaxl and ilogb* are math_runtime.yc's; reallocarray_tests: reallocarray is
+# reallocarray.yc's; sscanf_tests: the scanf family and the stream's read side
+# (fgetc/fgets/fread/feof/getline) are the scanf module's; env_tests: getenv/setenv/unsetenv/putenv
+# and environ are stdlib.yc's; regex_tests: regcomp/regexec/regerror/regfree are
+# regex.yc's (its expectations were checked against glibc: see the file);
+# bitops_tests: ffs/ffsl/ffsll are strings.yc's.
+HOST_SKIP = strto_tests math_runtime_tests reallocarray_tests sscanf_tests env_tests regex_tests bitops_tests
 
 SRCS = $(filter-out $(addsuffix .c,$(STANDALONE) $(HOST_SKIP)) qemu_shim.c qemu_suite.sh, $(wildcard *.c))
 OBJS = $(patsubst %.c, build/%.o, $(SRCS))
@@ -34,7 +39,7 @@ LIBC_BUILD = ../build-host
 LIBC_STATIC = $(LIBC_BUILD)/libc.a
 LIBC_TEST_STATIC = build/libc_sut.a
 SYMBOLS_REDEFINES = symbols_redefines.txt
-LIBC_SRCS = $(wildcard ../*.c ../sys/*.c ../arpa/*.c ../internal/*.h ../include/*.h ../include/*/*.h ../include/*/*/*.h ../include/*/*/*/*.h)
+LIBC_SRCS = $(wildcard ../*.c ../sys/*.c ../arpa/*.c ../stdio/*.c ../internal/*.h ../include/*.h ../include/*/*.h ../include/*/*/*.h ../include/*/*/*/*.h)
 
 # Rules
 # `make` / `make test`: every suite -- the host one (gcc, against glibc's
@@ -66,12 +71,12 @@ host: $(TARGET)
 build_tests: $(TARGET)
 
 # Standalone allocator stress reproducers (slow; run on demand).
-build/%: %.c ../malloc.yc
+build/%: %.c ../stdlib/malloc.yc
 	mkdir -p build
 	$(CC) $(CFLAGS) -O2 -DPUNCH_MIN_PAGES=1 $< -o $@
 
 # The bins test again at the device's sizes (4-byte pointers and long).
-build/malloc_bins_test32: malloc_bins_test.c ../malloc.yc
+build/malloc_bins_test32: malloc_bins_test.c ../stdlib/malloc.yc
 	mkdir -p build
 	$(CC) $(CFLAGS) -O2 -m32 -DTILING_SLACK=8 -DPUNCH_MIN_PAGES=1 $< -o $@
 
@@ -102,16 +107,16 @@ QEMU_BUILD = $(abspath build/qemu)
 # Left out on QEMU: they check libc against the host's glibc (the same input
 # must give the same answer), which bare-metal newlib cannot stand in for --
 # its strptime is another implementation, its struct tm has no tm_gmtoff or
-# tm_zone, it has no regcomp -- and tz_tests also serves the host's
+# tm_zone -- and tz_tests also serves the host's
 # /usr/share/zoneinfo.
-QEMU_SKIP = tz_tests.c strptime_tests.c regex_tests.c
+QEMU_SKIP = tz_tests.c strptime_tests.c
 # Built against libc's headers: their types and constants must be libc's
 # (struct rlimit, which newlib does not have; O_CREAT, which it numbers apart)
-QEMU_LIBC_HEADERS = resource_tests.c stdio_tests.c
+QEMU_LIBC_HEADERS = resource_tests.c stdio_tests.c limits_tests.c
 
 qemu: $(addprefix qemu-,$(QEMU_OPTS))
 
-# the header annotations (sys/_attrs.h, yasc/): annotations/check.sh says how
+# the header annotations (sys/_attrs.h, the modules' C headers): annotations/check.sh says how
 annotations: qemu-check-cc
 	@sh ./annotations/check.sh "$(QEMU_CC)"
 

@@ -1,13 +1,6 @@
 # Files tcc -format leaves as they are (patterns below this directory).
 
 # Vendored: kept in their upstream layout so updates still apply.
-# TRE (Ville Laurikari) through musl
-regcomp.c
-regexec.c
-tre_mem.c
-internal/tre.h
-# musl
-regerror.c
 # sheredom/utest.h
 tests/utest.h
 

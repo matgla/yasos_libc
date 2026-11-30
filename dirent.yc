@@ -1,10 +1,51 @@
-#include <dirent.h>
-#include <fcntl.h>
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module dirent;
+
+export public {
+#include <sys/_attrs.h>
+
+  struct dirent {
+    unsigned long d_ino;
+    unsigned long d_off;
+    unsigned short d_reclen;
+    unsigned char d_type;
+    char d_name[256];
+  };
+
+  typedef struct __dirent_dir DIR;
+
+  constexpr int DT_BLK = 1;
+  constexpr int DT_CHR = 2;
+  constexpr int DT_DIR = 3;
+  constexpr int DT_FIFO = 4;
+  constexpr int DT_LNK = 5;
+  constexpr int DT_REG = 6;
+  constexpr int DT_SOCK = 7;
+  constexpr int DT_UNKNOWN = 0;
+
+  /* closedir first: opendir names it as its deallocator */
+  int closedir(drop DIR *?owned dir);
+  DIR *?owned(closedir) opendir(char *path);
+  /* on success the DIR took FD over (closedir closes it); on null FD is still the caller's */
+  DIR *?@(owned(closedir), takes(fd)) fdopendir(int owned(close) fd);
+  /* null at the end of the directory or on an error */
+  struct dirent *?borrows(dir) readdir(inout DIR *dir);
+}
+
+// #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <errno.h>
+
+import fcntl;
+/* readdir's batch read: a syscall wrapper, not in <dirent.h> or <unistd.h> */
+import syscalls: getdents;
 
 struct __dirent_dir {
   int ?owned(close) fd;
@@ -16,20 +57,19 @@ struct __dirent_dir {
   char buf[1024];
 };
 
-DIR *?owned(closedir) opendir(char *path)
-{ 
+DIR *?owned(closedir) opendir(char *path) {
   int ?owned(close) fd = 0;
   if ((fd = open(path, O_RDONLY | O_DIRECTORY)) < 0)
     return nullptr;
-  fcntl(fd, F_SETFD, fcntl(fd, F_GETFD) | FD_CLOEXEC);
-  
+  @discard(fcntl(fd, F_SETFD, fcntl(fd, F_GETFD) | FD_CLOEXEC));
+
   DIR *?owned(free) dir = malloc(sizeof(*dir));
   if (!dir) {
-    close(fd);
+    @discard(close(fd));
     return nullptr;
   }
 
-  memset(borrow(dir), 0, sizeof(*dir));
+  @discard(memset(borrow(dir), 0, sizeof(*dir)));
   dir->fd = move(fd);
   return dir;
 }
@@ -44,8 +84,6 @@ int closedir(drop DIR *?owned dir) {
   free(dir);
   return ret;
 }
-
-int getdents(int view fd, struct dirent *de, size_t len);
 
 struct dirent *?borrows(dir) readdir(inout DIR *dir) {
   int len;
@@ -66,12 +104,20 @@ struct dirent *?borrows(dir) readdir(inout DIR *dir) {
 }
 
 DIR *?@(owned(closedir), takes(fd)) fdopendir(int owned(close) fd) {
-  fcntl(fd, F_SETFD, fcntl(fd, F_GETFD) | FD_CLOEXEC);
+  /* The descriptor has to be one this process actually has open: asking for its
+   * flags is how that is checked, and the kernel answers EBADF when it is not. */
+  int flags = fcntl(fd, F_GETFD);
+  if (flags < 0)
+    return nullptr;
+  @discard(fcntl(fd, F_SETFD, flags | FD_CLOEXEC));
   DIR *?owned(free) dir = malloc(sizeof(*dir));
   if (!dir) {
+    errno = ENOMEM;
+    /* takes(fd) says the descriptor is only adopted on success: a caller that
+     * gets null back still owns it and closes it itself. */
     return nullptr;
   }
-  memset(borrow(dir), 0, sizeof(*dir));
+  @discard(memset(borrow(dir), 0, sizeof(*dir)));
   dir->fd = move(fd);
   return dir;
 }

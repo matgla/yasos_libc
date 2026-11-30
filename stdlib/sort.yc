@@ -1,0 +1,100 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// qsort is based on musl libc's qsort.c, Copyright (C) 2005-2011 Rich Felker
+// (MIT licence)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module stdlib.sort;
+
+/* Searching and sorting of <stdlib.h> (C 7.24.5): a part of the `stdlib`
+ * umbrella (stdlib.yc), whose C header holds it.  qsort is based on musl
+ * libc's qsort.c (a heap sort). */
+
+#include <stddef.h>
+#include <string.h>
+
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
+
+export public {
+  /* NEL elements of WIDTH bytes at BASE, in COMPAR's order (a heap sort: not
+     stable, no recursion) */
+  void qsort(inout void *?base, size_t nel, size_t width, int (*compar)(void *, void *));
+  /* POSIX 2024: qsort with ARG handed to every COMPAR call */
+  @unimplemented("qsort_r is not written yet")
+  void qsort_r(inout void *?base, size_t nel, size_t width, int (*compar)(void *, void *, void *), void *?arg);
+  void *?borrows(base) bsearch(void *key, void *?base, size_t nmemb, size_t size,
+                               int (*compar)(void *, void *));
+}
+
+void swap(inout char *a, inout char *b, size_t sz) {
+  char tmp[256] = {};
+  while (sz) {
+    const size_t l = @min(sizeof(tmp), sz);
+    @discard(memcpy(tmp, a, l));
+    @discard(memcpy(a, b, l));
+    @discard(memcpy(b, tmp, l));
+    a += l;
+    b += l;
+    sz -= l;
+  }
+}
+
+void fix(?out char *a, size_t root, size_t n, size_t sz, int (*cmp)(void *, void *)) {
+  while (2 * root <= n) {
+    size_t max = 2 * root;
+    if (max < n && cmp(a + max * sz, a + (max + 1) * sz) < 0)
+      max++;
+    if (max && cmp(a + root * sz, a + max * sz) < 0) {
+      swap(a + root * sz, a + max * sz, sz);
+      root = max;
+    } else {
+      break;
+    }
+  }
+}
+
+/* the elements as bytes: arithmetic on a 'void *' is not C */
+void heap_sort(inout char *a, size_t n, size_t sz, int (*cmp)(void *, void *)) {
+  size_t i;
+
+  if (!n)
+    return;
+  for (i = (n + 1) >> 1; i; i--)
+    fix(a, i - 1, n - 1, sz, cmp);
+  for (i = n - 1; i; i--) {
+    swap(a, a + i * sz, sz);
+    fix(a, 0, i - 1, sz, cmp);
+  }
+}
+
+void qsort(inout void *?base, size_t nel, size_t width, int (*compar)(void *, void *)) {
+  if (!base || !width)
+    return;
+  heap_sort(base, nel, width, compar);
+}
+
+void qsort_r(inout void *?base, size_t nel, size_t width, int (*compar)(void *, void *, void *), void *?arg) {
+  unused(base, nel, width, compar, arg);
+}
+
+void *?borrows(base) bsearch(void *key, void *?base, size_t nmemb, size_t size,
+                             int (*compar)(void *, void *)) {
+  if (!base)
+    return nullptr;
+
+  const char *lo = cast<ptr(const char *)>(base);
+  while (nmemb > 0) {
+    char *mid = lo + (nmemb / 2) * size;
+    int c = compar(key, mid);
+    if (c == 0)
+      return cast<ptr(void *)>(mid);
+    if (c > 0) {
+      lo = mid + size;
+      nmemb -= nmemb / 2 + 1;
+    } else {
+      nmemb /= 2;
+    }
+  }
+  return nullptr;
+}

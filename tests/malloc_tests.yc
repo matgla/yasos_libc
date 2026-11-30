@@ -1,19 +1,22 @@
-/*
- Copyright (c) 2025 Mateusz Stadnik
-
- This program is free software: you can redistribute it and/or modify
- it under the terms of the GNU General Public License as published by
- the Free Software Foundation, either version 3 of the License, or
- (at your option) any later version.
-
- This program is distributed in the hope that it will be useful,
- but WITHOUT ANY WARRANTY; without even the implied warranty of
- MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
- GNU General Public License for more details.
-
- You should have received a copy of the GNU General Public License
- along with this program. If not, see <https://www.gnu.org/licenses/>.
- */
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
 
 #define _GNU_SOURCE
 
@@ -26,7 +29,7 @@
 #include <sys/mman.h>
 
 /*
- * malloc.yc is included directly so the tests can reach its internals (msize,
+ * stdlib/malloc.yc is included directly so the tests can reach its internals (msize,
  * the pools, the bins).  Both are yasc, built in tcc's safe default like the
  * other tests of libc's yasc sources (only on QEMU: gcc cannot build them).
  *
@@ -51,10 +54,10 @@
  * to keep per-process .bss at zero on the embedded target). Several tests
  * still need the "no new mmap happened" signal — i.e. that a request was
  * served from the pool free list rather than by mapping a fresh pool. We get
- * that without touching malloc.yc by counting the real mmap/munmap calls it
+ * that without touching stdlib/malloc.yc by counting the real mmap/munmap calls it
  * makes. The wrappers are defined *before* the macros so their own bodies
  * still reach the genuine libc mmap/munmap.  What they return stays as
- * unchecked as mmap's: malloc.yc's unsafe() vouches for it either way.
+ * unchecked as mmap's: stdlib/malloc.yc's unsafe() vouches for it either way.
  */
 static int prof_mmap_calls;
 static int prof_munmap_calls;
@@ -73,7 +76,7 @@ static inout void *?borrows(static) counting_mmap(inout void *?addr, int len, in
     const int mapped = (len + 4095) & ~4095;
     char *?m = unsafe(mmap(nullptr, mapped + mmap_room, prot, flags, fd, off));
     if (m && m != MAP_FAILED)
-      munmap(m + mapped, mmap_room);
+      @discard(munmap(m + mapped, mmap_room));
     return m;
   }
   return unsafe(mmap(addr, len, prot, flags, fd, off));
@@ -94,7 +97,7 @@ static inout void *?borrows(static) counting_mremap(inout void *addr, int old_le
   return unsafe(mremap(addr, old_len, new_len, flags));
 }
 
-/* malloc.yc's entry points under the test's names (the harness's headers
+/* stdlib/malloc.yc's entry points under the test's names (the harness's headers
    declare its own libc's) */
 void test_free(drop void *?owned v);
 void *?owned(test_free) test_malloc(size_t n);
@@ -111,7 +114,13 @@ size_t malloc_usable_size(void *?v);
 #define mmap(a, l, p, f, fd, o) counting_mmap((a), (l), (p), (f), (fd), (o))
 #define munmap(a, l) counting_munmap((a), (l))
 #define mremap(a, o, n, f) counting_mremap((a), (o), (n), (f))
-#include "../malloc.yc"
+#define MALLOC_INCLUDED_AS_SOURCE 1 /* the allocator, not the module */
+/* Its internals are private to the module; as plain source they are globals
+   with no prototype. */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wmissing-prototypes"
+#include "../stdlib/malloc.yc"
+#pragma GCC diagnostic pop
 #undef fprintf
 #undef malloc
 #undef free
@@ -179,17 +188,17 @@ static void reset_allocator_state(void) {
   struct mset *?op = old_pools;
   while (op) {
     old_pools = op->next_pool;
-    counting_munmap(op, op->len);
+    @discard(counting_munmap(op, op->len));
     op = old_pools;
   }
   struct mset *?spare = pool1;
   if (spare) {
-    counting_munmap(spare, spare->len);
+    @discard(counting_munmap(spare, spare->len));
     pool1 = nullptr;
   }
   struct mset *?cur = pool;
   if (cur) {
-    counting_munmap(cur, cur->len);
+    @discard(counting_munmap(cur, cur->len));
     pool = nullptr;
   }
   /* Pools cascade, so the class the previous test left behind would otherwise
@@ -197,7 +206,7 @@ static void reset_allocator_state(void) {
   for (int i = 0; i < LARGE_CACHE_SLOTS; i++) {
     void *?base = large_cache[i].base;
     if (base) {
-      counting_munmap(base, cast<int(int)>(large_cache[i].mapped));
+      @discard(counting_munmap(base, cast<int(int)>(large_cache[i].mapped)));
       large_cache[i].base = nullptr;
     }
   }
@@ -205,11 +214,11 @@ static void reset_allocator_state(void) {
   /* The bins point into the pools just unmapped. */
   for (int i = 0; i < NBINS; i++)
     bins[i] = nullptr;
-  memset(binmap, 0, sizeof binmap);
+  @discard(memset(binmap, 0, sizeof binmap));
   if (retired) {
     const int bytes = (cap_retired * cast<int(int)>(sizeof(*retired)) + PGMASK) & ~PGMASK;
     void *old = unsafe(block_back(move(retired)));
-    counting_munmap(old, bytes);
+    @discard(counting_munmap(old, bytes));
   }
   retired = nullptr;
   nbinned_pools = cap_retired = 0;
@@ -334,7 +343,7 @@ UTEST(malloc_tests, realloc_grow_preserves_data) {
   blk p = test_malloc(5000);
   defer test_free(p);
   ASSERT_TRUE(p != nullptr);
-  memset(borrow(p), 'X', 5000);
+  @discard(memset(borrow(p), 'X', 5000));
 
   blk q = test_realloc(move(p), 10000);
   ASSERT_TRUE(q != nullptr);
@@ -353,7 +362,7 @@ UTEST(malloc_tests, realloc_large_to_small_no_overflow) {
   blk p = test_malloc(8136);
   defer test_free(p);
   ASSERT_TRUE(p != nullptr);
-  memset(borrow(p), 0x42, 8136);
+  @discard(memset(borrow(p), 0x42, 8136));
 
   blk q = test_realloc(move(p), 256);
   ASSERT_TRUE(q != nullptr);
@@ -377,7 +386,7 @@ UTEST(malloc_tests, realloc_shrink_pool_block_frees_its_tail) {
   blk guard = test_malloc(64); /* keep the tail off the bump pointer */
   defer test_free(guard);
   ASSERT_TRUE(guard != nullptr);
-  memset(borrow(p), 0x5a, 512);
+  @discard(memset(borrow(p), 0x5a, 512));
 
   const uintptr_t p_at = at(p);
   blk q = test_realloc(move(p), 64);
@@ -474,7 +483,7 @@ UTEST(malloc_tests, realloc_shrink_mapping_into_pool_range_moves) {
   blk p = test_malloc(64 * 1024);
   defer test_free(p);
   ASSERT_TRUE(p != nullptr);
-  memset(borrow(p), 0x3c, 512);
+  @discard(memset(borrow(p), 0x3c, 512));
   const int mremaps = prof_mremap_calls;
   const uintptr_t p_at = at(p);
   blk q = test_realloc(move(p), 512);
@@ -549,14 +558,14 @@ UTEST(malloc_tests, malloc_free_large_roundtrip) {
   defer test_free(p);
   ASSERT_TRUE(p != nullptr);
   /* writing to the full range must not fault */
-  memset(borrow(p), 0xAA, 8192);
+  @discard(memset(borrow(p), 0xAA, 8192));
 }
 
 UTEST(malloc_tests, malloc_free_small_roundtrip) {
   blk p = test_malloc(64);
   defer test_free(p);
   ASSERT_TRUE(p != nullptr);
-  memset(borrow(p), 0xBB, 64);
+  @discard(memset(borrow(p), 0xBB, 64));
 }
 
 UTEST(malloc_tests, small_alloc_never_returns_page_aligned_pointer) {
@@ -607,7 +616,7 @@ UTEST(malloc_tests, freelist_coalesces_adjacent_blocks) {
   /* No new mmap should have occurred — served from free list */
   ASSERT_EQ(prof_mmap_calls, initial_mmap_calls);
 
-  memset(borrow(big), 0xCC, 256);
+  @discard(memset(borrow(big), 0xCC, 256));
 #undef NBLOCKS
 }
 
@@ -640,7 +649,7 @@ UTEST(malloc_tests, freelist_coalesces_with_both_neighbors) {
   ASSERT_TRUE(big != nullptr);
   ASSERT_EQ(prof_mmap_calls, initial_mmap_calls);
 
-  memset(borrow(big), 0xDD, 100);
+  @discard(memset(borrow(big), 0xDD, 100));
 }
 
 /* ---- block splitting ---- */
@@ -669,7 +678,7 @@ UTEST(malloc_tests, split_does_not_create_unusable_fragments) {
   blk q = test_malloc(120);
   defer test_free(q);
   ASSERT_TRUE(q != nullptr);
-  memset(borrow(q), 0xEE, 120);
+  @discard(memset(borrow(q), 0xEE, 120));
 
   /* Free and check: free list should have at most 1 entry (the block we just
      freed), not 1 + a useless 8-byte fragment */
@@ -699,7 +708,7 @@ UTEST(malloc_tests, split_creates_usable_remainder) {
   blk q = test_malloc(64);
   defer test_free(q);
   ASSERT_TRUE(q != nullptr);
-  memset(borrow(q), 0xAA, 64);
+  @discard(memset(borrow(q), 0xAA, 64));
 
   /* The remainder should be on the free list and usable */
   ASSERT_GE(freelist_count(pool), 1);
@@ -710,7 +719,7 @@ UTEST(malloc_tests, split_creates_usable_remainder) {
   defer test_free(r);
   ASSERT_TRUE(r != nullptr);
   ASSERT_EQ(prof_mmap_calls, initial_mmap_calls);
-  memset(borrow(r), 0xBB, 100);
+  @discard(memset(borrow(r), 0xBB, 100));
 }
 
 /* ---- old pool free list reuse ---- */
@@ -905,7 +914,7 @@ UTEST(malloc_tests, widened_class_pools_what_used_to_be_mapped) {
     ASSERT_TRUE(b != nullptr);
     ASSERT_NE(moff_of(b), LARGE_MOFF);
     ASSERT_TRUE(block_inside_its_pool(b));
-    memset(borrow(b), 0xA5 + i, 8 * 1024);
+    @discard(memset(borrow(b), 0xA5 + i, 8 * 1024));
     p[i] = move(b);
     b = nullptr;
   }
@@ -938,7 +947,7 @@ UTEST(malloc_tests, cascade_never_hands_back_a_block_past_its_mapping) {
       defer test_free(q);
       ASSERT_TRUE(q != nullptr);
       ASSERT_TRUE(block_inside_its_pool(q));
-      memset(borrow(q), 0x5A, size);
+      @discard(memset(borrow(q), 0x5A, size));
       ASSERT_EQ(msize(q), sizes[s]);
       if (n < 64) {
         live[n++] = move(q);
@@ -965,7 +974,7 @@ UTEST(malloc_tests, realloc_across_the_moving_threshold_preserves_bytes) {
   blk b = test_malloc(sz);
   defer test_free(b);
   ASSERT_TRUE(b != nullptr);
-  memset(borrow(b), 0x3C, sz);
+  @discard(memset(borrow(b), 0x3C, sz));
   while (sz < 96 * 1024) {
     const size_t nsz = sz * 2;
     blk nb = test_realloc(move(b), nsz);
@@ -977,7 +986,7 @@ UTEST(malloc_tests, realloc_across_the_moving_threshold_preserves_bytes) {
         break;
       }
     }
-    memset(borrow(b) + sz, 0x3C, nsz - sz);
+    @discard(memset(borrow(b) + sz, 0x3C, nsz - sz));
     sz = nsz;
   }
 }
@@ -1012,7 +1021,7 @@ UTEST(malloc_tests, retired_pool_hole_is_filled_before_fresh_pool_space) {
   blk q = test_malloc(4 * 1024);
   const int in_hole = inside(q, 4 * 1024, first, first->len), mmaps = prof_mmap_calls;
   if (q)
-    memset(borrow(q), 0x6B, 4 * 1024);
+    @discard(memset(borrow(q), 0x6B, 4 * 1024));
   test_free(q);
   for (int i = 0; i < nfill; i++)
     test_free(fill[i]);
@@ -1042,7 +1051,7 @@ UTEST(malloc_tests, hole_taken_whole_comes_back_whole) {
   ASSERT_TRUE(c != nullptr);
   ASSERT_TRUE(at(c) == a_at);
   ASSERT_EQ(msize(c), 32);
-  memset(borrow(c), 0x5A, 32);
+  @discard(memset(borrow(c), 0x5A, 32));
   test_free(c);
   c = nullptr;
   /* the whole 48 bytes are free again: a 40-byte request fits there */
@@ -1102,7 +1111,7 @@ UTEST(malloc_tests, retired_pool_bump_tail_goes_on_its_free_list) {
   blk q = test_malloc(want);
   const int in_tail = inside(q, tail - 64, first, first->len), mmaps = prof_mmap_calls;
   if (q)
-    memset(borrow(q), 0x6B, want);
+    @discard(memset(borrow(q), 0x6B, want));
   test_free(q);
   for (int i = 0; i < nfill; i++)
     test_free(fill[i]);
@@ -1203,7 +1212,7 @@ UTEST(malloc_tests, pool_grows_in_place_instead_of_mapping_another) {
     defer test_free(b);
     ASSERT_TRUE(b != nullptr);
     ASSERT_TRUE(block_inside_its_pool(b));
-    memset(borrow(b), i, 200);
+    @discard(memset(borrow(b), i, 200));
     p[i] = move(b);
     b = nullptr;
   }
@@ -1288,7 +1297,7 @@ UTEST(malloc_tests, whole_page_requests_are_pooled) {
     ASSERT_NE(moff_of(b), LARGE_MOFF);
     ASSERT_TRUE(block_inside_its_pool(b));
     ASSERT_EQ(msize(b), sizes[i]);
-    memset(borrow(b), 0x77, size);
+    @discard(memset(borrow(b), 0x77, size));
     p[i] = move(b);
     b = nullptr;
   }

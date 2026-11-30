@@ -1,19 +1,28 @@
-/* Written by `tcc -yasc-c-header` from yasc/fcntl.h: edit that file, not this one.
-   A yasc unit reads the yasc header itself. */
-#ifdef __YASC__
-#include "yasc/fcntl.h"
-#else
-// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir>
-// Please check the LICENSE file for copying conditions.
-// Modified by:
 // Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
 
-#pragma once
-
-#include <stddef.h>
-#include <stdint.h>
-#include <sys/types.h>
-#include <sys/_attrs.h>
+/* C header of yasc module fcntl (fcntl.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_FCNTL_H
+#define YASC_MODULE_FCNTL_H
+#include <sys/syscall.h>
 
 #define O_RDONLY 00000
 #define O_WRONLY 00001
@@ -28,7 +37,7 @@
 #define O_SYNC 0010000
 #define FASYNC 0020000
 #define O_CLOEXEC 02000000
-#ifdef __arm__
+#if __arm__
 #define O_DIRECTORY 0040000
 #define O_NOFOLLOW 0100000
 #define O_DIRECT 0200000
@@ -40,7 +49,6 @@
 #define O_NOFOLLOW 0400000
 #endif
 #define O_NOATIME 001000000
-
 #define F_DUPFD 0
 #define F_GETFD 1
 #define F_SETFD 2
@@ -53,37 +61,74 @@
 #define F_GETOWN 9
 #define F_SETSIG 10
 #define F_GETSIG 11
-
 #define FD_CLOEXEC 1
-
 #define F_RDLCK 0
 #define F_WRLCK 1
 #define F_UNLCK 2
-
 #define AT_FDCWD -100
-
 #define AT_SYMLINK_NOFOLLOW 0x1
 #define AT_NO_AUTOMOUNT 0x2
-/* unlinkat(2): remove a directory (rmdir); without it a directory is EISDIR. */
-#define AT_REMOVEDIR 0x200
+#define AT_REMOVEDIR 0x20
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr O_RDONLY
+#pragma tcc yasc_constexpr O_WRONLY
+#pragma tcc yasc_constexpr O_RDWR
+#pragma tcc yasc_constexpr O_ACCMODE
+#pragma tcc yasc_constexpr O_CREAT
+#pragma tcc yasc_constexpr O_EXCL
+#pragma tcc yasc_constexpr O_NOCTTY
+#pragma tcc yasc_constexpr O_TRUNC
+#pragma tcc yasc_constexpr O_APPEND
+#pragma tcc yasc_constexpr O_NONBLOCK
+#pragma tcc yasc_constexpr O_SYNC
+#pragma tcc yasc_constexpr FASYNC
+#pragma tcc yasc_constexpr O_CLOEXEC
+#pragma tcc yasc_constexpr O_DIRECTORY
+#pragma tcc yasc_constexpr O_NOFOLLOW
+#pragma tcc yasc_constexpr O_DIRECT
+#pragma tcc yasc_constexpr O_LARGEFILE
+#pragma tcc yasc_constexpr O_NOATIME
+#pragma tcc yasc_constexpr F_DUPFD
+#pragma tcc yasc_constexpr F_GETFD
+#pragma tcc yasc_constexpr F_SETFD
+#pragma tcc yasc_constexpr F_GETFL
+#pragma tcc yasc_constexpr F_SETFL
+#pragma tcc yasc_constexpr F_GETLK
+#pragma tcc yasc_constexpr F_SETLK
+#pragma tcc yasc_constexpr F_SETLKW
+#pragma tcc yasc_constexpr F_SETOWN
+#pragma tcc yasc_constexpr F_GETOWN
+#pragma tcc yasc_constexpr F_SETSIG
+#pragma tcc yasc_constexpr F_GETSIG
+#pragma tcc yasc_constexpr FD_CLOEXEC
+#pragma tcc yasc_constexpr F_RDLCK
+#pragma tcc yasc_constexpr F_WRLCK
+#pragma tcc yasc_constexpr F_UNLCK
+#pragma tcc yasc_constexpr AT_FDCWD
+#pragma tcc yasc_constexpr AT_SYMLINK_NOFOLLOW
+#pragma tcc yasc_constexpr AT_NO_AUTOMOUNT
+#pragma tcc yasc_constexpr AT_REMOVEDIR
+#endif
 
-
-int open(const char *path, int flags, ...) __yl_nonnull(1);
-int creat(const char *path, int mode) __yl_nonnull(1);
-
-int fcntl(int fd, int cmd, ...);
-
-/* dirfd may be AT_FDCWD */
-int openat(int dirfd, const char *pathname, int flags, ...) __yl_nonnull(2);
-
-/* pid_t / off_t now live in <sys/types.h> (included above). */
+#ifdef __YASC__
+#pragma yasc import fcntl
+#else
+typedef struct fcntl_context {
+  int fd;
+  int op;
+  ssize_t arg;
+} fcntl_context;
 struct flock {
-  short l_type;   /* Type of lock: F_RDLCK, F_WRLCK, or F_UNLCK */
-  short l_whence; /* How to interpret l_start: SEEK_SET, SEEK_CUR, SEEK_END */
-  off_t l_start;  /* Starting offset for lock */
-  off_t l_len;    /* Length of lock (0 means until end of file) */
-  pid_t l_pid;    /* Process ID of the process holding the lock */
+  short l_type;
+  short l_whence;
+  off_t l_start;
+  off_t l_len;
+  pid_t l_pid;
 };
+int open(char const * pathname, int flags, ...) __attribute__((__nonnull__(1)));
+int creat(char const * pathname, mode_t mode) __attribute__((__nonnull__(1)));
+int openat(int dirfd, char const * pathname, int flags, ...) __attribute__((__nonnull__(2)));
+int fcntl(int fd, int op, ...);
+#endif
 
-
-#endif /* __YASC__ */
+#endif

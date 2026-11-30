@@ -18,88 +18,72 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* Written by `tcc -yasc-c-header` from yasc/sys/syscall/proc.h: edit that file, not this one.
-   A yasc unit reads the yasc header itself. */
-#ifdef __YASC__
-#include "../../yasc/sys/syscall/proc.h"
+/* C header of yasc module sys.syscall.proc (proc.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_SYS_SYSCALL_PROC_H
+#define YASC_MODULE_SYS_SYSCALL_PROC_H
+#include <sys/syscall/core.h>
+
+/* attributes C compilers other than tcc may not know */
+#ifndef __yasc_attr
+#ifdef __TINYC__
+#define __yasc_attr(...) __attribute__((__VA_ARGS__))
 #else
-#pragma once
+#define __yasc_attr(...)
+#endif
+#endif
 
-/* Processes: signals, waiting, exec, vfork, ptrace, resource limits. */
-
-#include "core.h" /* SystemCall, trigger_syscall, sys/_attrs.h */
-
+#ifdef __YASC__
+#pragma yasc import sys.syscall.proc
+#else
 struct rlimit;
-
 typedef struct kill_context {
   pid_t pid;
   int sig;
 } kill_context;
-
-/* sigaction(2), as much of it as the kernel keeps: what a signal does to the
- * process -- 0 its default action, 1 nothing (SIG_IGN), 2 run a handler, which
- * on YasOS means nothing either: there are no handlers to deliver to.  The
- * previous disposition comes back through `old` when it is not NULL; a
- * negative `disposition` only asks. */
-typedef struct sigaction_context {
-  int sig;
-  int disposition;
-  int *old __yl_view;
-} sigaction_context;
-
 typedef struct waitpid_context {
   pid_t pid;
-  int *status __yl_view_maybe;
+  int * status;
   int options;
 } waitpid_context;
-
 typedef struct execve_context {
-  const char *filename __yl_view_maybe;
-  char **const argv __yl_view_maybe;
-  char **const envp __yl_view_maybe;
+  const char * filename;
+  const char * const * const argv;
+  const char * const * const envp;
 } execve_context;
-
 typedef struct prlimit_context {
   pid_t pid;
   int resource;
-  const struct rlimit *new_limit __yl_view_maybe;
-  struct rlimit *old_limit __yl_view_maybe;
+  const struct rlimit * new_limit;
+  struct rlimit * old_limit;
 } prlimit_context;
-
-/* user and group ids: ENOSYS until the kernel keeps them */
 typedef struct setgid_context {
   gid_t gid;
 } setgid_context;
-
 typedef struct getgroups_context {
-  int size; /* 0: count only */
-  gid_t *list __yl_view_maybe;
+  int size;
+  gid_t * list;
 } getgroups_context;
-
 typedef struct setgroups_context {
   size_t size;
-  const gid_t *list __yl_view_maybe;
+  const gid_t * list;
 } setgroups_context;
-
 typedef struct setuid_context {
   uid_t uid;
 } setuid_context;
-
-/* Registers and ptrace's arguments are raw words, not objects. */
 typedef struct vfork_context {
-  pid_t *pid __yl_view;
-  void *lr;
-  void *r9;
-  void *sp;
+  pid_t * pid __yasc_attr(__yasc_view__);
+  void * lr;
+  void * r9;
+  void * sp;
   uint32_t is_fpu_used;
 } vfork_context;
-
-/* ptrace(2): the request and its three arguments, unused ones whatever the
- * caller passed (PTRACE_TRACEME takes none). */
 typedef struct ptrace_context {
   int request;
   pid_t pid;
-  void *addr;
-  void *data;
+  void * addr;
+  void * data;
 } ptrace_context;
-#endif /* __YASC__ */
+#endif
+
+#endif

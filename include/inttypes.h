@@ -1,18 +1,21 @@
-#pragma once
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
 
+/* C header of yasc module inttypes (inttypes.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_INTTYPES_H
+#define YASC_MODULE_INTTYPES_H
 #include <stdint.h>
 
-/* printf/scanf conversion macros (C99 7.8.1). int32_t is int on both targets;
- * int64_t is long on the x86_64 host build (unit tests) and long long on ARM.
- * intptr_t is __PTRDIFF_TYPE__: long on x86_64, int on ARM. */
-#if defined(__x86_64__) || defined(__aarch64__)
+#if __x86_64__ || __aarch64__
 #define __PRI64 "l"
 #define __PRIPTR "l"
 #else
 #define __PRI64 "ll"
 #define __PRIPTR ""
 #endif
-
 #define PRId8 "d"
 #define PRId16 "d"
 #define PRId32 "d"
@@ -37,7 +40,6 @@
 #define PRIX16 "X"
 #define PRIX32 "X"
 #define PRIX64 __PRI64 "X"
-
 #define PRIdLEAST8 PRId8
 #define PRIdLEAST16 PRId16
 #define PRIdLEAST32 PRId32
@@ -70,7 +72,6 @@
 #define PRIxFAST16 PRIx16
 #define PRIxFAST32 PRIx32
 #define PRIxFAST64 PRIx64
-
 #define PRIdMAX PRId64
 #define PRIiMAX PRIi64
 #define PRIoMAX PRIo64
@@ -83,7 +84,6 @@
 #define PRIuPTR __PRIPTR "u"
 #define PRIxPTR __PRIPTR "x"
 #define PRIXPTR __PRIPTR "X"
-
 #define SCNd8 "hhd"
 #define SCNd16 "hd"
 #define SCNd32 "d"
@@ -112,3 +112,110 @@
 #define SCNiPTR __PRIPTR "i"
 #define SCNuPTR __PRIPTR "u"
 #define SCNxPTR __PRIPTR "x"
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr __PRI64
+#pragma tcc yasc_constexpr __PRIPTR
+#pragma tcc yasc_constexpr PRId8
+#pragma tcc yasc_constexpr PRId16
+#pragma tcc yasc_constexpr PRId32
+#pragma tcc yasc_constexpr PRId64
+#pragma tcc yasc_constexpr PRIi8
+#pragma tcc yasc_constexpr PRIi16
+#pragma tcc yasc_constexpr PRIi32
+#pragma tcc yasc_constexpr PRIi64
+#pragma tcc yasc_constexpr PRIo8
+#pragma tcc yasc_constexpr PRIo16
+#pragma tcc yasc_constexpr PRIo32
+#pragma tcc yasc_constexpr PRIo64
+#pragma tcc yasc_constexpr PRIu8
+#pragma tcc yasc_constexpr PRIu16
+#pragma tcc yasc_constexpr PRIu32
+#pragma tcc yasc_constexpr PRIu64
+#pragma tcc yasc_constexpr PRIx8
+#pragma tcc yasc_constexpr PRIx16
+#pragma tcc yasc_constexpr PRIx32
+#pragma tcc yasc_constexpr PRIx64
+#pragma tcc yasc_constexpr PRIX8
+#pragma tcc yasc_constexpr PRIX16
+#pragma tcc yasc_constexpr PRIX32
+#pragma tcc yasc_constexpr PRIX64
+#pragma tcc yasc_constexpr PRIdLEAST8
+#pragma tcc yasc_constexpr PRIdLEAST16
+#pragma tcc yasc_constexpr PRIdLEAST32
+#pragma tcc yasc_constexpr PRIdLEAST64
+#pragma tcc yasc_constexpr PRIiLEAST8
+#pragma tcc yasc_constexpr PRIiLEAST16
+#pragma tcc yasc_constexpr PRIiLEAST32
+#pragma tcc yasc_constexpr PRIiLEAST64
+#pragma tcc yasc_constexpr PRIuLEAST8
+#pragma tcc yasc_constexpr PRIuLEAST16
+#pragma tcc yasc_constexpr PRIuLEAST32
+#pragma tcc yasc_constexpr PRIuLEAST64
+#pragma tcc yasc_constexpr PRIxLEAST8
+#pragma tcc yasc_constexpr PRIxLEAST16
+#pragma tcc yasc_constexpr PRIxLEAST32
+#pragma tcc yasc_constexpr PRIxLEAST64
+#pragma tcc yasc_constexpr PRIdFAST8
+#pragma tcc yasc_constexpr PRIdFAST16
+#pragma tcc yasc_constexpr PRIdFAST32
+#pragma tcc yasc_constexpr PRIdFAST64
+#pragma tcc yasc_constexpr PRIiFAST8
+#pragma tcc yasc_constexpr PRIiFAST16
+#pragma tcc yasc_constexpr PRIiFAST32
+#pragma tcc yasc_constexpr PRIiFAST64
+#pragma tcc yasc_constexpr PRIuFAST8
+#pragma tcc yasc_constexpr PRIuFAST16
+#pragma tcc yasc_constexpr PRIuFAST32
+#pragma tcc yasc_constexpr PRIuFAST64
+#pragma tcc yasc_constexpr PRIxFAST8
+#pragma tcc yasc_constexpr PRIxFAST16
+#pragma tcc yasc_constexpr PRIxFAST32
+#pragma tcc yasc_constexpr PRIxFAST64
+#pragma tcc yasc_constexpr PRIdMAX
+#pragma tcc yasc_constexpr PRIiMAX
+#pragma tcc yasc_constexpr PRIoMAX
+#pragma tcc yasc_constexpr PRIuMAX
+#pragma tcc yasc_constexpr PRIxMAX
+#pragma tcc yasc_constexpr PRIXMAX
+#pragma tcc yasc_constexpr PRIdPTR
+#pragma tcc yasc_constexpr PRIiPTR
+#pragma tcc yasc_constexpr PRIoPTR
+#pragma tcc yasc_constexpr PRIuPTR
+#pragma tcc yasc_constexpr PRIxPTR
+#pragma tcc yasc_constexpr PRIXPTR
+#pragma tcc yasc_constexpr SCNd8
+#pragma tcc yasc_constexpr SCNd16
+#pragma tcc yasc_constexpr SCNd32
+#pragma tcc yasc_constexpr SCNd64
+#pragma tcc yasc_constexpr SCNi8
+#pragma tcc yasc_constexpr SCNi16
+#pragma tcc yasc_constexpr SCNi32
+#pragma tcc yasc_constexpr SCNi64
+#pragma tcc yasc_constexpr SCNo8
+#pragma tcc yasc_constexpr SCNo16
+#pragma tcc yasc_constexpr SCNo32
+#pragma tcc yasc_constexpr SCNo64
+#pragma tcc yasc_constexpr SCNu8
+#pragma tcc yasc_constexpr SCNu16
+#pragma tcc yasc_constexpr SCNu32
+#pragma tcc yasc_constexpr SCNu64
+#pragma tcc yasc_constexpr SCNx8
+#pragma tcc yasc_constexpr SCNx16
+#pragma tcc yasc_constexpr SCNx32
+#pragma tcc yasc_constexpr SCNx64
+#pragma tcc yasc_constexpr SCNdMAX
+#pragma tcc yasc_constexpr SCNiMAX
+#pragma tcc yasc_constexpr SCNuMAX
+#pragma tcc yasc_constexpr SCNxMAX
+#pragma tcc yasc_constexpr SCNdPTR
+#pragma tcc yasc_constexpr SCNiPTR
+#pragma tcc yasc_constexpr SCNuPTR
+#pragma tcc yasc_constexpr SCNxPTR
+#endif
+
+#ifdef __YASC__
+#pragma yasc import inttypes
+#else
+#endif
+
+#endif

@@ -34,6 +34,11 @@ typedef union {
 } float_bits;
 
 long double sut_fmaxl(long double left, long double right);
+double sut_fmax(double left, double right);
+float sut_fmaxf(float left, float right);
+double sut_fmin(double left, double right);
+float sut_fminf(float left, float right);
+long double sut_fminl(long double left, long double right);
 int sut_ilogb(double value);
 int sut_ilogbf(float value);
 int sut_ilogbl(long double value);
@@ -45,6 +50,13 @@ static double make_double(unsigned long long bits) {
 
   repr.bits = bits;
   return repr.value;
+}
+
+static unsigned int make_bits_f(float value) {
+  float_bits repr;
+
+  repr.value = value;
+  return repr.bits;
 }
 
 static float make_float(unsigned int bits) {
@@ -145,4 +157,39 @@ UTEST(math_runtime_tests, ilogb_family_handles_extremes_and_signs) {
   ASSERT_EQ(3, sut_ilogb(15.999));
   ASSERT_EQ(FP_ILOGB0, sut_ilogb(-0.0));
   ASSERT_EQ(INT_MAX, sut_ilogb(-make_double(0x7ff0000000000000ULL)));
+}
+
+UTEST(math_runtime_tests, fmin_picks_smaller_value) {
+  ASSERT_EQ(3.0, sut_fmin(4.0, 3.0));
+  ASSERT_EQ(-1.0, sut_fmin(-1.0, 7.5));
+  ASSERT_EQ(-2.5f, sut_fminf(-2.5f, 1.0f));
+  ASSERT_EQ(-4.0L, sut_fminl(-4.0L, 9.0L));
+}
+
+UTEST(math_runtime_tests, fmin_ignores_a_nan_argument) {
+  const double nan = make_double(0x7ff8000000000000ULL);
+  const float nanf = make_float(0x7fc00000U);
+  double both;
+
+  ASSERT_EQ(2.0, sut_fmin(nan, 2.0));
+  ASSERT_EQ(-3.0, sut_fmin(-3.0, nan));
+  ASSERT_EQ(1.5f, sut_fminf(nanf, 1.5f));
+  both = sut_fmin(nan, nan);
+  ASSERT_TRUE(both != both);
+}
+
+UTEST(math_runtime_tests, fmin_prefers_negative_zero) {
+  ASSERT_EQ(1, sign_of(sut_fmin(-0.0, 0.0)));
+  ASSERT_EQ(1, sign_of(sut_fmin(0.0, -0.0)));
+  ASSERT_EQ(0, sign_of(sut_fmin(0.0, 0.0)));
+}
+
+UTEST(math_runtime_tests, float_and_double_fmax_match_fmaxl) {
+  const float nanf = make_float(0x7fc00000U);
+
+  ASSERT_EQ(4.0, sut_fmax(4.0, 3.0));
+  ASSERT_EQ(0, sign_of(sut_fmax(-0.0, 0.0)));
+  ASSERT_EQ(7.5f, sut_fmaxf(-1.0f, 7.5f));
+  ASSERT_EQ(2.0f, sut_fmaxf(nanf, 2.0f));
+  ASSERT_EQ(0u, make_bits_f(sut_fmaxf(-0.0f, 0.0f)) >> 31);
 }

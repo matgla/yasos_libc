@@ -18,20 +18,27 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#pragma once
+/* C header of yasc module sys.sysinfo (sysinfo.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_SYS_SYSINFO_H
+#define YASC_MODULE_SYS_SYSINFO_H
 
+#ifdef __YASC__
+#pragma yasc import sys.sysinfo
+#else
 struct sysinfo {
-    long uptime;
-    unsigned long loads[3];
-    unsigned long totalram;
-    unsigned long freeram;
-    unsigned long sharedram;
-    unsigned long bufferram;
-    unsigned long totalswap;
-    unsigned long freeswap;
-    unsigned short procs;
-    char _f[22];
+  long uptime;
+  unsigned long loads[3];
+  unsigned long totalram;
+  unsigned long freeram;
+  unsigned long sharedram;
+  unsigned long bufferram;
+  unsigned long totalswap;
+  unsigned long freeswap;
+  unsigned short procs;
+  char _f[22];
 };
+int sysinfo(struct sysinfo * info) __attribute__((__nonnull__(1)));
+#endif
 
-int sysinfo(struct sysinfo *info);
-
+#endif

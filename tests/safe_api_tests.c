@@ -18,27 +18,22 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* strlcpy, strlcat, memset_explicit, explicit_bzero, reallocarray and
- * <stdckdint.h>. */
+/* strlcpy, strlcat, memset_explicit, explicit_bzero and <stdckdint.h>.
+ * `reallocarray` is a yasc source now, so its suite is tests/reallocarray_tests.c
+ * -- the host's gcc build has no sut_reallocarray to link against. */
 
 #include "utest.h"
 
-#include <errno.h>
 #include <limits.h>
 #include <stdint.h>
 #include <string.h>
-#include <sys/mman.h>
 
-#include "syscalls_stub.h"
 #include "../include/stdckdint.h"
 
 size_t sut_strlcpy(char *dst, const char *src, size_t size);
 size_t sut_strlcat(char *dst, const char *src, size_t size);
 void *sut_memset_explicit(void *s, int c, size_t n);
 void sut_explicit_bzero(void *s, size_t n);
-void *sut_reallocarray(void *p, size_t n, size_t m);
-void sut_free(void *p);
-extern int sut_errno;
 
 UTEST(safe_api, strlcpy) {
   char b[8];
@@ -81,43 +76,6 @@ UTEST(safe_api, memset_explicit_and_explicit_bzero) {
     ASSERT_EQ(0, b[i]);
   ASSERT_EQ(0xff, b[4]);
   ASSERT_TRUE(sut_memset_explicit(b, 0, 0) == b);
-}
-
-/* malloc's pools come from mmap: the host's */
-static void pool_syscalls(int number, const void *args, syscall_result *result) {
-  result->result = 0;
-  result->err = -1;
-  if (number == sys_mmap) {
-    const mmap_context *ctx = (const mmap_context *)args;
-    void *m = mmap(NULL, (size_t)ctx->length, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    *ctx->result = m == MAP_FAILED ? NULL : m;
-  } else if (number == sys_munmap) {
-    const munmap_context *ctx = (const munmap_context *)args;
-    munmap(ctx->addr, (size_t)ctx->length);
-  } else if (number == sys_mremap) {
-    *((const mremap_context *)args)->result = NULL;
-  }
-}
-
-UTEST(safe_api, reallocarray) {
-  RESET_FAKE(trigger_supervisor_call);
-  trigger_supervisor_call_fake.custom_fake = pool_syscalls;
-  int *p = sut_reallocarray(NULL, 4, sizeof(int));
-  ASSERT_TRUE(p != NULL);
-  for (int i = 0; i < 4; i++)
-    p[i] = i * 7;
-  int *q = sut_reallocarray(p, 64, sizeof(int));
-  ASSERT_TRUE(q != NULL);
-  for (int i = 0; i < 4; i++)
-    ASSERT_EQ(i * 7, q[i]);
-  /* n * m does not fit: null, ENOMEM, and the block is still the caller's */
-  sut_errno = 0;
-  ASSERT_TRUE(sut_reallocarray(q, SIZE_MAX / 2 + 2, 2) == NULL);
-  ASSERT_EQ(ENOMEM, sut_errno);
-  ASSERT_TRUE(sut_reallocarray(q, 2, SIZE_MAX) == NULL);
-  for (int i = 0; i < 4; i++)
-    ASSERT_EQ(i * 7, q[i]);
-  sut_free(q);
 }
 
 UTEST(safe_api, stdckdint) {

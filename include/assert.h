@@ -1,9 +1,4 @@
-/* Written by `tcc -yasc-c-header` from yasc/assert.h: edit that file, not this one.
-   A yasc unit reads the yasc header itself. */
-#ifdef __YASC__
-#include "yasc/assert.h"
-#else
-// Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -23,37 +18,31 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* No include guard for assert itself: every inclusion defines it again from
-   the NDEBUG in force there (C 7.2), so a file can turn its asserts off and
-   back on. */
-
-#ifndef _ASSERT_H_DECLS
-#define _ASSERT_H_DECLS
-
+/* C header of yasc module assert (assert.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_ASSERT_H
+#define YASC_MODULE_ASSERT_H
 #include <stdbool.h>
-#include <sys/_attrs.h>
 
-/* Prints "FILE:LINE: FUNC: Assertion `EXPR' failed." to the standard error
-   and abort()s. */
-__yl_noreturn void __assert_fail(const char *expr, const char *file, unsigned int line,
-                                 const char *func);
-
-/* C11 spells it _Static_assert and leaves the short name to this header; C23
-   and C++ make static_assert a keyword of their own. */
-#if !defined(__cplusplus) && !defined(static_assert) &&                        \
-    (!defined(__STDC_VERSION__) || __STDC_VERSION__ < 202311L)
+#if ! __cplusplus && ! defined ( static_assert ) && __STDC_VERSION__ < 202311L
+#ifndef __YASC__
 #define static_assert _Static_assert
 #endif
+#endif
 
-#endif /* _ASSERT_H_DECLS */
+#ifdef __YASC__
+#pragma yasc import assert
+#else
+__attribute__((__noreturn__)) void __assert_fail(char const * expr, char const * file, unsigned int line, char const * func) __attribute__((__nonnull__(1, 2)));
+#endif
 
+#endif
+
+#ifndef __YASC__
 #undef assert
-/* Variadic as in C23, so a comma inside the expression -- a compound literal,
-   a macro's arguments -- is no second argument. */
 #ifdef NDEBUG
 #define assert(...) ((void)0)
 #else
-#define assert(...)                                                            \
-  ((__VA_ARGS__) ? (void)0 : __assert_fail(#__VA_ARGS__, __FILE__, __LINE__, __func__))
+#define assert(...) ((__VA_ARGS__) ? (void)0 : __assert_fail(#__VA_ARGS__, __FILE__, __LINE__, __func__))
 #endif
-#endif /* __YASC__ */
+#endif

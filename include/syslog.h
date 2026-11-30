@@ -18,47 +18,93 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#pragma once
-
+/* C header of yasc module syslog (syslog.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_SYSLOG_H
+#define YASC_MODULE_SYSLOG_H
 #include <stdarg.h>
 
-void openlog(const char *ident, int option, int facility);
-void syslog(int priority, const char *format, ...);
+#define LOG_PID 0x01
+#define LOG_CONS 0x02
+#define LOG_ODELAY 0x04
+#define LOG_NDELAY 0x08
+#define LOG_NOWAIT 0x10
+#define LOG_PERROR 0x20
+#define LOG_KERN (0 << 3)
+#define LOG_USER (1 << 3)
+#define LOG_MAIL (2 << 3)
+#define LOG_DAEMON (3 << 3)
+#define LOG_AUTH (4 << 3)
+#define LOG_SYSLOG (5 << 3)
+#define LOG_LPR (6 << 3)
+#define LOG_NEWS (7 << 3)
+#define LOG_UUCP (8 << 3)
+#define LOG_CRON (9 << 3)
+#define LOG_AUTHPRIV (10 << 3)
+#define LOG_FTP (11 << 3)
+#define LOG_LOCAL0 (16 << 3)
+#define LOG_LOCAL1 (17 << 3)
+#define LOG_LOCAL2 (18 << 3)
+#define LOG_LOCAL3 (19 << 3)
+#define LOG_LOCAL4 (20 << 3)
+#define LOG_LOCAL5 (21 << 3)
+#define LOG_LOCAL6 (22 << 3)
+#define LOG_LOCAL7 (23 << 3)
+#define LOG_EMERG 0
+#define LOG_ALERT 1
+#define LOG_CRIT 2
+#define LOG_ERR 3
+#define LOG_WARNING 4
+#define LOG_NOTICE 5
+#define LOG_INFO 6
+#define LOG_DEBUG 7
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr LOG_PID
+#pragma tcc yasc_constexpr LOG_CONS
+#pragma tcc yasc_constexpr LOG_ODELAY
+#pragma tcc yasc_constexpr LOG_NDELAY
+#pragma tcc yasc_constexpr LOG_NOWAIT
+#pragma tcc yasc_constexpr LOG_PERROR
+#pragma tcc yasc_constexpr LOG_KERN
+#pragma tcc yasc_constexpr LOG_USER
+#pragma tcc yasc_constexpr LOG_MAIL
+#pragma tcc yasc_constexpr LOG_DAEMON
+#pragma tcc yasc_constexpr LOG_AUTH
+#pragma tcc yasc_constexpr LOG_SYSLOG
+#pragma tcc yasc_constexpr LOG_LPR
+#pragma tcc yasc_constexpr LOG_NEWS
+#pragma tcc yasc_constexpr LOG_UUCP
+#pragma tcc yasc_constexpr LOG_CRON
+#pragma tcc yasc_constexpr LOG_AUTHPRIV
+#pragma tcc yasc_constexpr LOG_FTP
+#pragma tcc yasc_constexpr LOG_LOCAL0
+#pragma tcc yasc_constexpr LOG_LOCAL1
+#pragma tcc yasc_constexpr LOG_LOCAL2
+#pragma tcc yasc_constexpr LOG_LOCAL3
+#pragma tcc yasc_constexpr LOG_LOCAL4
+#pragma tcc yasc_constexpr LOG_LOCAL5
+#pragma tcc yasc_constexpr LOG_LOCAL6
+#pragma tcc yasc_constexpr LOG_LOCAL7
+#pragma tcc yasc_constexpr LOG_EMERG
+#pragma tcc yasc_constexpr LOG_ALERT
+#pragma tcc yasc_constexpr LOG_CRIT
+#pragma tcc yasc_constexpr LOG_ERR
+#pragma tcc yasc_constexpr LOG_WARNING
+#pragma tcc yasc_constexpr LOG_NOTICE
+#pragma tcc yasc_constexpr LOG_INFO
+#pragma tcc yasc_constexpr LOG_DEBUG
+#endif
+
+#ifdef __YASC__
+#pragma yasc import syslog
+#else
+void openlog(char const * ident, int option, int facility);
+void syslog(int priority, char const * format, ...) __attribute__((__nonnull__(2)));
+void vsyslog(int priority, char const * format, va_list ap) __attribute__((__nonnull__(2)));
 void closelog(void);
-void vsyslog(int priority, const char *format, va_list ap);
+int setlogmask(int mask);
+#define LOG_MASK(pri) (1 << (pri))
+#define LOG_UPTO(pri) ((1 << ((pri) + 1)) - 1)
+#endif
 
-#define LOG_CONS 0x01
-#define LOG_NDELAY 0x02
-#define LOG_NOWAIT 0x04
-#define LOG_PERROR 0x08
-#define LOG_PID 0x10
-
-#define LOG_AUTH 0x0001
-#define LOG_AUTHPRIV 0x0002
-#define LOG_CRON 0x0004
-#define LOG_DAEMON 0x0008
-#define LOG_FTP 0x0010
-#define LOG_KERN 0x0020
-#define LOG_LOCAL0 0x0100
-#define LOG_LOCAL1 0x0200
-#define LOG_LOCAL2 0x0400
-#define LOG_LOCAL3 0x0800
-#define LOG_LOCAL4 0x1000
-#define LOG_LOCAL5 0x2000
-#define LOG_LOCAL6 0x4000
-#define LOG_LOCAL7 0x8000
-#define LOG_LPR 0x10000
-#define LOG_MAIL 0x20000
-#define LOG_NEWS 0x40000
-#define LOG_SYSLOG 0x80000
-#define LOG_USER 0x100000
-#define LOG_UUCP 0x200000
-
-#define LOG_EMERG 0x0001
-#define LOG_ALERT 0x0002
-#define LOG_CRIT 0x0004
-#define LOG_ERR 0x0008
-#define LOG_WARNING 0x0010
-#define LOG_NOTICE 0x0020
-#define LOG_INFO 0x0040
-#define LOG_DEBUG 0x0080
+#endif

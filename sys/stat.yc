@@ -1,0 +1,110 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module sys.stat;
+
+#pragma yasc c_header begin
+/* struct stat's seconds under their old names */
+#define st_atime st_atim.tv_sec
+#define st_mtime st_mtim.tv_sec
+#define st_ctime st_ctim.tv_sec
+#pragma yasc c_header end
+
+export public {
+#include <sys/time.h>
+#include <sys/types.h>
+#include <sys/_attrs.h>
+
+  struct stat {
+    uint32_t st_dev;
+    unsigned long st_ino;
+    uint16_t st_mode;
+    uint16_t st_nlink;
+    uint16_t st_uid;
+    uint16_t st_gid;
+    uint32_t st_rdev;
+    unsigned long st_size;
+    unsigned long st_blksize;
+    unsigned long st_blocks;
+    struct timespec st_atim;
+    struct timespec st_mtim;
+    struct timespec st_ctim;
+  };
+
+  constexpr int S_IRWXU = 00700;
+  constexpr int S_IRUSR = 00400;
+  constexpr int S_IWUSR = 00200;
+  constexpr int S_IXUSR = 00100;
+
+  constexpr int S_IRWXG = 00070;
+  constexpr int S_IRGRP = 00040;
+  constexpr int S_IWGRP = 00020;
+  constexpr int S_IXGRP = 00010;
+
+  constexpr int S_IRWXO = 00007;
+  constexpr int S_IROTH = 00004;
+  constexpr int S_IWOTH = 00002;
+  constexpr int S_IXOTH = 00001;
+
+  constexpr int S_IFMT = 0170000;
+  constexpr int S_IFSOCK = 0140000;
+  constexpr int S_IFLNK = 0120000;
+  constexpr int S_IFREG = 0100000;
+  constexpr int S_IFBLK = 0060000;
+  constexpr int S_IFDIR = 0040000;
+  constexpr int S_IFCHR = 0020000;
+  constexpr int S_IFIFO = 0010000;
+  constexpr int S_ISUID = 0004000;
+  constexpr int S_ISGID = 0002000;
+  constexpr int S_ISVTX = 0001000;
+
+  int stat(char *file, out struct stat *buf);
+  int fstat(int view fd, out struct stat *buf);
+  int lstat(char *file, out struct stat *buf);
+
+  int chmod(char *file, int mode);
+  int fchmod(int view fd, int mode);
+  /* null PATHNAME: the descriptor itself (fchmod) */
+  int fchmodat(int view dirfd, char *?pathname, int mode, int flags);
+  int umask(int mask);
+  int mkdir(char *path, int mode);
+  int mknod(char *path, int mode, int dev);
+  int mkfifo(char *path, int mode);
+  int fstatat(int view dirfd, char *path, out struct stat *buf, int flag);
+  int mkdirat(int view dirfd, char *pathname, mode_t mode);
+  int mknodat(int view dirfd, char *pathname, mode_t mode, dev_t dev);
+  /* null TIMES: both are now */
+  int utimensat(int view dirfd, char *?pathname, struct timespec times[?2],
+                int flags);
+  int futimens(int view fd, struct timespec times[?2]);
+
+  constexpr int S_ISLNK(mode_t m) {
+    return (m & S_IFMT) == S_IFLNK;
+  }
+  constexpr int S_ISREG(mode_t m) {
+    return (m & S_IFMT) == S_IFREG;
+  }
+  constexpr int S_ISDIR(mode_t m) {
+    return (m & S_IFMT) == S_IFDIR;
+  }
+  constexpr int S_ISCHR(mode_t m) {
+    return (m & S_IFMT) == S_IFCHR;
+  }
+  constexpr int S_ISBLK(mode_t m) {
+    return (m & S_IFMT) == S_IFBLK;
+  }
+  constexpr int S_ISFIFO(mode_t m) {
+    return (m & S_IFMT) == S_IFIFO;
+  }
+  constexpr int S_ISSOCK(mode_t m) {
+    return (m & S_IFMT) == S_IFSOCK;
+  }
+
+  /* utimensat()/futimens() tv_nsec sentinels: "use the current time" and "leave
+   * this timestamp alone". Same values Linux uses, because toybox and make both
+   * hard-code the behaviour these imply. */
+  constexpr long UTIME_NOW = ((1l << 30) - 1l);
+  constexpr long UTIME_OMIT = ((1l << 30) - 2l);
+}

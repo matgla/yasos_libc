@@ -1,0 +1,48 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module stdlib;
+
+/* <stdlib.h>, an umbrella module (docs/porting_headers_to_modules.md): it
+ * re-exports, by name, what C and POSIX.1-2024 put in <stdlib.h> from the
+ * parts that define it, and its C header, include/stdlib.h, written by `make
+ * headers`, declares exactly those.  What is not written yet is a stub marked
+ * @unimplemented (each call warns, -Wunimplemented-call).  What no standard
+ * puts in <stdlib.h> (itoa, on_exit, memalign, malloc_usable_size,
+ * __libc_finalize_and_exit) stays in its part's `export private` block, for
+ * libc's own code that imports the part.
+ *
+ * A module below <stdlib.h> -- one the parts' bodies import, such as
+ * syscalls -- imports the part it needs (stdlib.alloc, as a rule) instead of
+ * the umbrella. */
+
+#include <stddef.h>
+
+export public {
+  import stdlib.malloc: free, malloc, calloc, realloc, reallocarray,
+                        posix_memalign, aligned_alloc, alloca;
+  import stdlib.conv: atoi, atol, atoll, atof, strtol, strtoll, strtoul,
+                      strtoull, strtod, strtof, strtold, a64l, l64a;
+  import stdlib.arith: abs, labs, llabs, div_t, ldiv_t, lldiv_t, div, ldiv,
+                       lldiv;
+  import stdlib.mb: mbtowc, mblen, wctomb, mbstowcs, wcstombs;
+  import stdlib.env: getenv, setenv, unsetenv, putenv, secure_getenv,
+                     getsubopt;
+  import stdlib.process: exit, _Exit, abort, atexit, quick_exit, at_quick_exit,
+                         system;
+  import stdlib.rand: srand, rand, srandom, random, initstate, setstate,
+                      drand48, erand48, lrand48, nrand48, mrand48, jrand48,
+                      srand48, seed48, lcong48;
+  import stdlib.sort: qsort, qsort_r, bsearch;
+  import stdlib.fs: mkstemp, mkdtemp, mkostemp, realpath;
+  import stdlib.pty: posix_openpt, grantpt, unlockpt, ptsname, ptsname_r;
+
+  /* XSI, obsolescent: the DES key for encrypt() (<unistd.h>) */
+  @unimplemented("there is no DES encryption") void setkey(char *key);
+}
+
+void setkey(char *key) {
+  unused(key);
+}

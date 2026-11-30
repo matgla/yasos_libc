@@ -1,0 +1,168 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* termios (termios.yc, a yasc module: `make qemu` runs this on QEMU).
+ * tcgetattr/tcsetattr are ioctls on the descriptor; cfmakeraw and the speed
+ * functions only edit the struct.  The struct and the bit values are libc's
+ * (include/termios.h): newlib has no <termios.h>. */
+
+#include <stdint.h>
+
+#include "syscalls_stub.h"
+
+#include "utest.h"
+
+#include "../include/sys/ioctl.h"
+#include "../include/termios.h"
+
+extern int sut_errno;
+
+int sut_tcgetattr(int fd, out struct termios *term);
+int sut_tcsetattr(int fd, int actions, struct termios *term);
+void sut_cfmakeraw(inout struct termios *t);
+int sut_tcflush(int fd, int queue_selector);
+speed_t sut_cfgetispeed(struct termios *t);
+speed_t sut_cfgetospeed(struct termios *t);
+int sut_cfsetispeed(inout struct termios *t, speed_t speed);
+int sut_cfsetospeed(inout struct termios *t, speed_t speed);
+int sut_cfsetspeed(inout struct termios *t, speed_t speed);
+
+/* the speeds as speed_t: a cast in a UTEST macro argument is C, not yasc */
+static const speed_t speed_B115200 = cast<int(speed_t)>(B115200);
+static const speed_t speed_B38400 = cast<int(speed_t)>(B38400);
+static const speed_t speed_B1200 = cast<int(speed_t)>(B1200);
+
+static int calls;
+static int seen_fd;
+static int seen_op;
+static ssize_t seen_arg;
+
+static void fake_syscall(int number, void *args, inout syscall_result *result) {
+  calls++;
+  if (number == sys_ioctl) {
+    const auto ctx = cast<ptr(const ioctl_context *)>(args);
+    seen_fd = ctx->fd;
+    seen_op = ctx->op;
+    seen_arg = ctx->arg;
+    if (ctx->op == TCGETS) {
+      /* the bits, not the value: a stack pointer can be >= 0x80000000 */
+      ssize_t arg = ctx->arg;
+      uintptr_t at = cast<bits(uintptr_t)>(arg);
+      auto t = unsafe_cast<addr(struct termios *)>(at);
+      t->c_lflag = ICANON | ECHO;
+    }
+  }
+  result->result = 0;
+  result->err = 0;
+}
+
+static void reset(void) {
+  calls = 0;
+  seen_fd = -1;
+  seen_op = -1;
+  seen_arg = 0;
+  sut_errno = 0;
+  RESET_FAKE(trigger_supervisor_call);
+  trigger_supervisor_call_fake.custom_fake = fake_syscall;
+}
+
+UTEST(termios, tcgetattr_is_tcgets_on_the_descriptor) {
+  reset();
+  struct termios t = {0};
+  ASSERT_EQ(0, sut_tcgetattr(3, &t));
+  ASSERT_EQ(3, seen_fd);
+  ASSERT_EQ(TCGETS, seen_op);
+  ASSERT_EQ(ICANON | ECHO, t.c_lflag);
+}
+
+UTEST(termios, tcsetattr_picks_the_ioctl_by_action) {
+  struct termios t = {0};
+  reset();
+  ASSERT_EQ(0, sut_tcsetattr(1, TCSANOW, &t));
+  ASSERT_EQ(TCSETS, seen_op);
+  reset();
+  ASSERT_EQ(0, sut_tcsetattr(1, TCSADRAIN, &t));
+  ASSERT_EQ(TCSETSW, seen_op);
+  reset();
+  ASSERT_EQ(0, sut_tcsetattr(1, TCSAFLUSH, &t));
+  ASSERT_EQ(TCSETSF, seen_op);
+}
+
+UTEST(termios, tcsetattr_refuses_an_unknown_action) {
+  struct termios t = {0};
+  reset();
+  ASSERT_EQ(-1, sut_tcsetattr(1, 7, &t));
+  ASSERT_EQ(22 /* libc's EINVAL */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(termios, cfmakeraw_clears_line_editing) {
+  struct termios t = {0};
+  t.c_iflag = ICRNL | IXON | IGNPAR;
+  t.c_oflag = OPOST | ONLCR;
+  t.c_lflag = ICANON | ECHO | ISIG | IEXTEN;
+  t.c_cflag = PARENB | CS7 | CREAD;
+  sut_cfmakeraw(&t);
+  ASSERT_EQ(IGNPAR, t.c_iflag);
+  ASSERT_EQ(ONLCR, t.c_oflag);
+  ASSERT_EQ(0u, t.c_lflag);
+  ASSERT_EQ(CS8 | CREAD, t.c_cflag);
+  ASSERT_EQ(1, t.c_cc[VMIN]);
+  ASSERT_EQ(0, t.c_cc[VTIME]);
+}
+
+UTEST(termios, the_speed_is_the_cbaud_bits) {
+  struct termios t = {0};
+  t.c_cflag = CS8 | CREAD;
+  reset();
+  ASSERT_EQ(0, sut_cfsetospeed(&t, B115200));
+  ASSERT_EQ(speed_B115200, sut_cfgetospeed(&t));
+  ASSERT_EQ(speed_B115200, sut_cfgetispeed(&t));
+  ASSERT_EQ(CS8 | CREAD | B115200, t.c_cflag);
+  ASSERT_EQ(0, sut_cfsetspeed(&t, B9600));
+  ASSERT_EQ(CS8 | CREAD | B9600, t.c_cflag);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(termios, an_input_speed_of_zero_keeps_the_output_speed) {
+  struct termios t = {0};
+  t.c_cflag = B38400;
+  ASSERT_EQ(0, sut_cfsetispeed(&t, 0));
+  ASSERT_EQ(speed_B38400, sut_cfgetospeed(&t));
+  ASSERT_EQ(0, sut_cfsetispeed(&t, B1200));
+  ASSERT_EQ(speed_B1200, sut_cfgetospeed(&t));
+}
+
+UTEST(termios, an_unknown_speed_is_refused) {
+  struct termios t = {0};
+  t.c_cflag = B9600;
+  reset();
+  ASSERT_EQ(-1, sut_cfsetospeed(&t, 115200));
+  ASSERT_EQ(22 /* libc's EINVAL */, sut_errno);
+  ASSERT_EQ(B9600, t.c_cflag);
+  ASSERT_EQ(-1, sut_cfsetospeed(&t, -1));
+}
+
+UTEST(termios, tcflush_is_not_supported) {
+  reset();
+  ASSERT_EQ(-1, sut_tcflush(1, TCIOFLUSH));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}

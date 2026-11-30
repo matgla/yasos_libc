@@ -1,0 +1,78 @@
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module semaphore;
+
+#include <errno.h>
+#include <limits.h>
+
+export public {
+  typedef struct {
+    int value;
+  } sem_t;
+  int sem_init(out sem_t *sem, int pshared, unsigned int value);
+  int sem_destroy(inout sem_t *sem);
+  int sem_wait(inout sem_t *sem);
+  int sem_trywait(inout sem_t *sem);
+  int sem_post(inout sem_t *sem);
+}
+
+/* The count is what a caller can see: sem_wait takes one away when there is
+ * one to take, sem_post gives one back.  POSIX asks sem_wait to block while
+ * the count is zero; this libc runs one process at a time with no thread that
+ * could hold it, so a wait that would block reports EAGAIN instead, the same
+ * answer sem_trywait gives.  pshared has no meaning in one address space. */
+int sem_init(out sem_t *sem, int pshared, unsigned int value) {
+  unused(pshared);
+  if (value > INT_MAX) {
+    sem->value = 0;
+    errno = EINVAL;
+    return -1;
+  }
+  sem->value = cast<trunc(int)>(value);
+  return 0;
+}
+
+int sem_destroy(inout sem_t *sem) {
+  sem->value = 0;
+  return 0;
+}
+
+int take_one(inout sem_t *sem) {
+  if (sem->value <= 0) {
+    errno = EAGAIN;
+    return -1;
+  }
+  sem->value--;
+  return 0;
+}
+
+int sem_wait(inout sem_t *sem) {
+  return take_one(sem);
+}
+
+int sem_trywait(inout sem_t *sem) {
+  return take_one(sem);
+}
+
+int sem_post(inout sem_t *sem) {
+  sem->value++;
+  return 0;
+}

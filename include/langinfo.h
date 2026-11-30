@@ -1,9 +1,3 @@
-/* Written by `tcc -yasc-c-header` from yasc/langinfo.h: edit that file, not this one.
-   A yasc unit reads the yasc header itself. */
-#ifdef __YASC__
-#include "yasc/langinfo.h"
-#else
-#include <sys/_attrs.h>
 // Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -24,13 +18,14 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#pragma once
-
+/* C header of yasc module langinfo (langinfo.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_LANGINFO_H
+#define YASC_MODULE_LANGINFO_H
+#include <sys/_attrs.h>
 #include <locale.h>
 #include <nl_types.h>
 
-/* nl_langinfo items (POSIX <langinfo.h>). Only the C locale exists, so every
- * item has one fixed answer (langinfo.yc). */
 #define CODESET 1
 #define D_T_FMT 2
 #define D_FMT 3
@@ -86,8 +81,69 @@
 #define ALT_DIGITS 53
 #define ERA_D_T_FMT 54
 #define ERA_T_FMT 55
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr CODESET
+#pragma tcc yasc_constexpr D_T_FMT
+#pragma tcc yasc_constexpr D_FMT
+#pragma tcc yasc_constexpr T_FMT
+#pragma tcc yasc_constexpr T_FMT_AMPM
+#pragma tcc yasc_constexpr AM_STR
+#pragma tcc yasc_constexpr PM_STR
+#pragma tcc yasc_constexpr DAY_1
+#pragma tcc yasc_constexpr DAY_2
+#pragma tcc yasc_constexpr DAY_3
+#pragma tcc yasc_constexpr DAY_4
+#pragma tcc yasc_constexpr DAY_5
+#pragma tcc yasc_constexpr DAY_6
+#pragma tcc yasc_constexpr DAY_7
+#pragma tcc yasc_constexpr ABDAY_1
+#pragma tcc yasc_constexpr ABDAY_2
+#pragma tcc yasc_constexpr ABDAY_3
+#pragma tcc yasc_constexpr ABDAY_4
+#pragma tcc yasc_constexpr ABDAY_5
+#pragma tcc yasc_constexpr ABDAY_6
+#pragma tcc yasc_constexpr ABDAY_7
+#pragma tcc yasc_constexpr MON_1
+#pragma tcc yasc_constexpr MON_2
+#pragma tcc yasc_constexpr MON_3
+#pragma tcc yasc_constexpr MON_4
+#pragma tcc yasc_constexpr MON_5
+#pragma tcc yasc_constexpr MON_6
+#pragma tcc yasc_constexpr MON_7
+#pragma tcc yasc_constexpr MON_8
+#pragma tcc yasc_constexpr MON_9
+#pragma tcc yasc_constexpr MON_10
+#pragma tcc yasc_constexpr MON_11
+#pragma tcc yasc_constexpr MON_12
+#pragma tcc yasc_constexpr ABMON_1
+#pragma tcc yasc_constexpr ABMON_2
+#pragma tcc yasc_constexpr ABMON_3
+#pragma tcc yasc_constexpr ABMON_4
+#pragma tcc yasc_constexpr ABMON_5
+#pragma tcc yasc_constexpr ABMON_6
+#pragma tcc yasc_constexpr ABMON_7
+#pragma tcc yasc_constexpr ABMON_8
+#pragma tcc yasc_constexpr ABMON_9
+#pragma tcc yasc_constexpr ABMON_10
+#pragma tcc yasc_constexpr ABMON_11
+#pragma tcc yasc_constexpr ABMON_12
+#pragma tcc yasc_constexpr RADIXCHAR
+#pragma tcc yasc_constexpr THOUSEP
+#pragma tcc yasc_constexpr YESEXPR
+#pragma tcc yasc_constexpr NOEXPR
+#pragma tcc yasc_constexpr CRNCYSTR
+#pragma tcc yasc_constexpr ERA
+#pragma tcc yasc_constexpr ERA_D_FMT
+#pragma tcc yasc_constexpr ALT_DIGITS
+#pragma tcc yasc_constexpr ERA_D_T_FMT
+#pragma tcc yasc_constexpr ERA_T_FMT
+#endif
 
+#ifdef __YASC__
+#pragma yasc import langinfo
+#else
+char * nl_langinfo(nl_item item);
+char * nl_langinfo_l(nl_item item, locale_t locale);
+#endif
 
-char *nl_langinfo(nl_item item) __yl_c_api(0, const char *);
-char *nl_langinfo_l(nl_item item, locale_t locale) __yl_c_api(0, const char *);
-#endif /* __YASC__ */
+#endif

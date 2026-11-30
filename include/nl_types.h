@@ -18,7 +18,15 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#pragma once
+/* C header of yasc module nl_types (nl_types.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_NL_TYPES_H
+#define YASC_MODULE_NL_TYPES_H
 
-/* POSIX: an int. The item constants are in <langinfo.h>. */
+#ifdef __YASC__
+#pragma yasc import nl_types
+#else
 typedef int nl_item;
+#endif
+
+#endif

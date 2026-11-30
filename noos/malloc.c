@@ -18,9 +18,9 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* The allocator of the no-OS build (YASLIBC_NOOS), in place of malloc.yc.
+/* The allocator of the no-OS build (YASLIBC_NOOS), in place of stdlib/malloc.yc.
  *
- * malloc.yc is built on mmap and a per-process address space; with no kernel
+ * stdlib/malloc.yc is built on mmap and a per-process address space; with no kernel
  * underneath there is only a break to push, so this is the classic design
  * newlib-nano uses: one heap grown through _sbrk, a free list kept sorted by
  * address, first fit, and neighbours merged on free so the list stays short.

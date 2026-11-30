@@ -83,7 +83,7 @@ int fchmodat(int dirfd, const char *pathname, int mode, int flags) {
   return trigger_syscall(sys_chmod, &context);
 }
 
-int chmod(char *file, int mode) {
+int chmod(const char *file, int mode) {
   return fchmodat(AT_FDCWD, file, mode, 0);
 }
 
@@ -103,7 +103,7 @@ int umask(int mask) {
 
 int __yasos_creation_mode(int mode) { return mode & ~file_mode_mask; }
 
-int mkdir(char *path, int mode) {
+int mkdir(const char *path, int mode) {
   mode = __yasos_creation_mode(mode);
   mkdir_context context = {
       .path = (const char *)path,
@@ -114,7 +114,7 @@ int mkdir(char *path, int mode) {
   return trigger_syscall(sys_mkdir, &context);
 }
 
-int mknod(char *path, int mode, int dev) {
+int mknod(const char *path, int mode, int dev) {
   printf("TODO: implement sys/stat mknod\n");
   return 0;
 }
@@ -124,7 +124,7 @@ int mknodat(int dirfd, const char *pathname, mode_t mode, dev_t dev) {
   return 0;
 }
 
-int mkfifo(char *path, int mode) {
+int mkfifo(const char *path, int mode) {
   printf("TODO: implement sys/stat mkfifo\n");
   return 0;
 }
@@ -159,7 +159,7 @@ int mkdirat(int dirfd, const char *pathname, mode_t mode) {
   return trigger_syscall(sys_mkdir, &context);
 }
 
-int utimensat(int dirfd, const char *pathname, const struct timespec times[2],
+int utimensat(int dirfd, const char *pathname, const struct timespec times[],
               int flags) {
   if (pathname == NULL) {
     return -1;
@@ -175,7 +175,7 @@ int utimensat(int dirfd, const char *pathname, const struct timespec times[2],
   return trigger_syscall(sys_utimensat, &context);
 }
 
-int futimens(int fd, const struct timespec times[2]) {
+int futimens(int fd, const struct timespec times[]) {
   /* No path: the kernel takes the open file straight off the descriptor, the
      same shape fstat() uses. */
   utimensat_context context = {
@@ -192,7 +192,7 @@ int futimens(int fd, const struct timespec times[2]) {
    <utime.h> and <sys/time.h> since before this libc had an implementation to
    go with them, so anything that reached for one got a link error; a program
    compiled on the device is as likely to use these as the modern call. */
-int utime(char *path, struct utimbuf *times) {
+int utime(const char *path, const struct utimbuf *times) {
   struct timespec spec[2];
 
   if (times == NULL) {
@@ -206,7 +206,7 @@ int utime(char *path, struct utimbuf *times) {
   return utimensat(AT_FDCWD, path, spec, 0);
 }
 
-int utimes(const char *path, const struct timeval times[2]) {
+int utimes(const char *path, const struct timeval times[]) {
   struct timespec spec[2];
 
   if (times == NULL) {

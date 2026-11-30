@@ -18,6 +18,15 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#pragma once
+/* C header of yasc module sys.file (file.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_SYS_FILE_H
+#define YASC_MODULE_SYS_FILE_H
 
+#ifdef __YASC__
+#pragma yasc import sys.file
+#else
 int flock(int fd, int op);
+#endif
+
+#endif

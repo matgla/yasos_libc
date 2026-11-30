@@ -1,5 +1,3 @@
-/*	$NetBSD: ar.h,v 1.4 1994/10/26 00:55:43 cgd Exp $	*/
-
 /*-
  * Copyright (c) 1991, 1993
  *	The Regents of the University of California.  All rights reserved.
@@ -39,27 +37,38 @@
  *	@(#)ar.h	8.2 (Berkeley) 1/21/94
  */
 
-#ifndef _AR_H_
-#define	_AR_H_
+/* C header of yasc module ar (ar.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_AR_H
+#define YASC_MODULE_AR_H
 
-/* Pre-4BSD archives had these magic numbers in them. */
-#define	OARMAG1	0177555
-#define	OARMAG2	0177545
+#define ARMAG "!<arch>\n"
+#define AR_EFMT1 "#1/"
+#define ARFMAG "`\n"
+#define OARMAG1 0177555
+#define OARMAG2 0177545
+#define SARMAG 8
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr ARMAG
+#pragma tcc yasc_constexpr AR_EFMT1
+#pragma tcc yasc_constexpr ARFMAG
+#pragma tcc yasc_constexpr OARMAG1
+#pragma tcc yasc_constexpr OARMAG2
+#pragma tcc yasc_constexpr SARMAG
+#endif
 
-#define	ARMAG		"!<arch>\n"	/* ar "magic number" */
-#define	SARMAG		8		/* strlen(ARMAG); */
-
-#define	AR_EFMT1	"#1/"		/* extended format #1 */
-
+#ifdef __YASC__
+#pragma yasc import ar
+#else
 struct ar_hdr {
-	char ar_name[16];		/* name */
-	char ar_date[12];		/* modification time */
-	char ar_uid[6];			/* user id */
-	char ar_gid[6];			/* group id */
-	char ar_mode[8];		/* octal file permissions */
-	char ar_size[10];		/* size in bytes */
-#define	ARFMAG	"`\n"
-	char ar_fmag[2];		/* consistency check */
+  char ar_name[16];
+  char ar_date[12];
+  char ar_uid[6];
+  char ar_gid[6];
+  char ar_mode[8];
+  char ar_size[10];
+  char ar_fmag[2];
 };
+#endif
 
-#endif /* !_AR_H_ */
+#endif

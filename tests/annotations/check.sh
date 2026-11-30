@@ -1,5 +1,5 @@
 #!/bin/sh
-# The header annotations (sys/_attrs.h, the yasc/ headers) checked with tcc: every line
+# The header annotations (sys/_attrs.h, the modules' C headers) checked with tcc: every line
 # marked HIT warns and no other line does, in yasc and in regular C.
 #
 #   tests/annotations/check.sh [path/to/armv8m-tcc]   (default: libs/tinycc's)
@@ -13,6 +13,16 @@ tcc=${1:-$libc/../tinycc/armv8m-tcc}
 tinc=$(dirname "$tcc")/include
 [ -d "$tinc" ] || tinc=$libc/../tinycc/include
 inc="-nostdinc -I$libc/include -I$tinc"
+# libc's headers that are modules' (stdio.h, unistd.h, ...) import them under
+# tcc: their interfaces, built here from this tree's sources
+mods=$(mktemp -d)
+trap 'rm -rf "$mods"' EXIT
+if ! make -s -C "$libc" BUILD="$mods" YASC_TCC="$tcc" module-headers >"$mods/log" 2>&1; then
+  echo "FAIL the module interfaces did not build:"
+  cat "$mods/log"
+  exit 1
+fi
+inc="$inc -fmodule-dir=$mods/modules"
 fail=0
 
 check() { # FILE FLAGS...

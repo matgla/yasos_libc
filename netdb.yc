@@ -20,27 +20,114 @@
 
 module netdb;
 
-#include <netdb.h>
-
 #include <stddef.h>
 
-#include <stdio.h>
+/* Nothing is resolved here: there is no resolver and no name service on the
+ * card. The answer is still the one POSIX asks for - a code from <netdb.h>'s
+ * EAI_* set that gai_strerror can name, never text written into the program's
+ * own output - so a caller that checks the code compiles and runs unchanged
+ * against a libc that does resolve names. */
+export public {
+  /* POSIX: <netdb.h> gives socklen_t and struct sockaddr, as <sys/socket.h> does */
+#include <sys/socket.h>
 
-extern int getaddrinfo(char *?node, char *?service,
-                       struct addrinfo *?hints, ?out struct addrinfo *?owned(freeaddrinfo) *res) {
-  unused(node, service, hints, res);
-  printf("TODO: Implement getaddrinfo\n");
-  return -1; // Return an error code for now
+  struct addrinfo {
+    int ai_flags;
+    int ai_family;
+    int ai_socktype;
+    int ai_protocol;
+    socklen_t ai_addrlen;
+    struct sockaddr *ai_addr;
+    char *ai_canonname;
+    struct addrinfo *?ai_next; /* the next result; null ends the list */
+  };
+
+  /* getaddrinfo's hints.ai_flags (POSIX <netdb.h>): bitwise-distinct bits. */
+  constexpr int AI_PASSIVE = 0x01;
+  constexpr int AI_CANONNAME = 0x02;
+  constexpr int AI_NUMERICHOST = 0x04;
+  constexpr int AI_V4MAPPED = 0x08;
+  constexpr int AI_ALL = 0x10;
+  constexpr int AI_ADDRCONFIG = 0x20;
+  constexpr int AI_NUMERICSERV = 0x400;
+
+  /* getnameinfo's flags argument (POSIX <netdb.h>): bitwise-distinct bits. */
+  constexpr int NI_NOFQDN = 0x01;
+  constexpr int NI_NUMERICHOST = 0x02;
+  constexpr int NI_NAMEREQD = 0x04;
+  constexpr int NI_NUMERICSERV = 0x08;
+  constexpr int NI_DGRAM = 0x10;
+  constexpr int NI_NUMERICSCOPE = 0x100;
+
+  /* What getaddrinfo and getnameinfo answer when they do not resolve: a code from
+   * this set, which gai_strerror turns into a message. The numbers are musl's, so
+   * a program written against either libc reads the same names. */
+  constexpr int EAI_BADFLAGS = (-1);
+  constexpr int EAI_NONAME = (-2);
+  constexpr int EAI_AGAIN = (-3);
+  constexpr int EAI_FAIL = (-4);
+  constexpr int EAI_FAMILY = (-6);
+  constexpr int EAI_SOCKTYPE = (-7);
+  constexpr int EAI_SERVICE = (-8);
+  constexpr int EAI_MEMORY = (-10);
+  constexpr int EAI_SYSTEM = (-11);
+  constexpr int EAI_OVERFLOW = (-12);
+
+  int getaddrinfo(char *?node, char *?service,
+                         struct addrinfo *?hints,
+                         out struct addrinfo *?owned(freeaddrinfo) *res);
+  void freeaddrinfo(drop struct addrinfo *?owned res);
+  int getnameinfo(struct sockaddr *?sa, socklen_t salen, char *?node,
+                         socklen_t nodelen, char *?service,
+                         socklen_t servicelen, int flags);
+  const char *borrows(static) gai_strerror(int errcode);
 }
 
-extern void freeaddrinfo(drop struct addrinfo *?owned res) {
+int getaddrinfo(char *?node, char *?service,
+                       struct addrinfo *?hints,
+                       out struct addrinfo *?owned(freeaddrinfo) *res) {
+  unused(node, service, hints);
+  if (res != nullptr)
+    *res = nullptr;
+  return EAI_NONAME;
+}
+
+void freeaddrinfo(drop struct addrinfo *?owned res) {
   unsafe_suppress(leak, res); /* getaddrinfo allocates nothing yet */
-  printf("TODO: Implement freeaddrinfo\n");
 }
 
-/* getaddrinfo resolves nothing yet, so there is one message: never null, as
-   POSIX promises. */
-export const char *borrows(static) gai_strerror(int errcode) {
-  (void)errcode;
-  return "Name resolution is not supported";
+/* getnameinfo translates nothing either; it writes neither buffer. */
+int getnameinfo(struct sockaddr *?sa, socklen_t salen, char *?node,
+                       socklen_t nodelen, char *?service,
+                       socklen_t servicelen, int flags) {
+  unused(sa, salen, node, nodelen, service, servicelen, flags);
+  return EAI_NONAME;
+}
+
+/* A message for every code <netdb.h> defines, and one for anything else:
+ * POSIX asks that the answer is never null. */
+const char *borrows(static) gai_strerror(int errcode) {
+  switch (errcode) {
+  case EAI_BADFLAGS:
+    return "The flags had an invalid value";
+  case EAI_AGAIN:
+    return "The name could not be resolved now, it may be later";
+  case EAI_FAIL:
+    return "The name could not be resolved";
+  case EAI_FAMILY:
+    return "The address family was not recognized";
+  case EAI_MEMORY:
+    return "Resolving the name ran out of memory";
+  case EAI_SERVICE:
+    return "The service is not recognized for that socket type";
+  case EAI_SOCKTYPE:
+    return "The socket type was not recognized";
+  case EAI_SYSTEM:
+    return "A system error occurred while resolving the name";
+  case EAI_OVERFLOW:
+    return "A name buffer overflowed";
+  default:
+    /* EAI_NONAME, and anything a caller makes up */
+    return "The name does not resolve";
+  }
 }

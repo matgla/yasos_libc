@@ -1,0 +1,137 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module fenv;
+
+/* <fenv.h> (C17 7.6, POSIX.1-2024): the floating-point environment.  Not
+ * written yet: userspace floats are soft-float (round to nearest, no
+ * exception flags), and the FPU's FPSCR is not reached from here. */
+
+export public {
+  typedef struct fenv {
+    unsigned int __fpscr;
+  } fenv_t;
+  typedef unsigned int fexcept_t;
+
+  /* exceptions: the FPSCR's cumulative flag bits */
+  constexpr int FE_INVALID = 0x01;
+  constexpr int FE_DIVBYZERO = 0x02;
+  constexpr int FE_OVERFLOW = 0x04;
+  constexpr int FE_UNDERFLOW = 0x08;
+  constexpr int FE_INEXACT = 0x10;
+  constexpr int FE_ALL_EXCEPT = 0x1f;
+
+  /* rounding directions: the FPSCR's RMode field */
+  constexpr int FE_TONEAREST = 0x000000;
+  constexpr int FE_UPWARD = 0x400000;
+  constexpr int FE_DOWNWARD = 0x800000;
+  constexpr int FE_TOWARDZERO = 0xc00000;
+
+  /* FE_DFL_ENV points at it */
+  const fenv_t __fe_dfl_env;
+  /* the environment at program start */
+  constexpr const fenv_t *FE_DFL_ENV = &__fe_dfl_env;
+
+  /* --- exceptions --- */
+  @unimplemented("the floating-point environment is not reached yet")
+  int feclearexcept(int excepts);
+  @unimplemented("the floating-point environment is not reached yet")
+  int fegetexceptflag(?out fexcept_t *flagp, int excepts);
+  @unimplemented("the floating-point environment is not reached yet")
+  int feraiseexcept(int excepts);
+  @unimplemented("the floating-point environment is not reached yet")
+  int fesetexceptflag(fexcept_t *flagp, int excepts);
+  @unimplemented("the floating-point environment is not reached yet")
+  int fetestexcept(int excepts);
+
+  /* --- rounding --- */
+  @unimplemented("the floating-point environment is not reached yet")
+  int fegetround(void);
+  @unimplemented("the floating-point environment is not reached yet")
+  int fesetround(int round);
+
+  /* --- the whole environment --- */
+  @unimplemented("the floating-point environment is not reached yet")
+  int fegetenv(?out fenv_t *envp);
+  @unimplemented("the floating-point environment is not reached yet")
+  int feholdexcept(?out fenv_t *envp);
+  @unimplemented("the floating-point environment is not reached yet")
+  int fesetenv(fenv_t *envp);
+  @unimplemented("the floating-point environment is not reached yet")
+  int feupdateenv(fenv_t *envp);
+}
+
+const fenv_t __fe_dfl_env = {0};
+
+/* Each stub fails (nonzero; fegetround a negative value), and fetestexcept
+   reports no exception raised. */
+int feclearexcept(int excepts) {
+  unused(excepts);
+  return -1;
+}
+
+int fegetexceptflag(?out fexcept_t *flagp, int excepts) {
+  unused(flagp, excepts);
+  return -1;
+}
+
+int feraiseexcept(int excepts) {
+  unused(excepts);
+  return -1;
+}
+
+int fesetexceptflag(fexcept_t *flagp, int excepts) {
+  unused(flagp, excepts);
+  return -1;
+}
+
+int fetestexcept(int excepts) {
+  unused(excepts);
+  return 0;
+}
+
+int fegetround(void) {
+  return -1;
+}
+
+int fesetround(int round) {
+  unused(round);
+  return -1;
+}
+
+int fegetenv(?out fenv_t *envp) {
+  unused(envp);
+  return -1;
+}
+
+int feholdexcept(?out fenv_t *envp) {
+  unused(envp);
+  return -1;
+}
+
+int fesetenv(fenv_t *envp) {
+  unused(envp);
+  return -1;
+}
+
+int feupdateenv(fenv_t *envp) {
+  unused(envp);
+  return -1;
+}

@@ -18,21 +18,27 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#pragma once
+/* C header of yasc module sys.utsname (utsname.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_SYS_UTSNAME_H
+#define YASC_MODULE_SYS_UTSNAME_H
 
-/* Every field is the same width, as on Linux. That is not tidiness: portable
- * code walks this struct in steps of sizeof(sysname) -- toybox's uname does
- * exactly that for -a -- so fields of different sizes print the wrong bytes.
- * The kernel fills it in (sys_uname), NUL-terminated and truncated to fit. */
 #define _UTSNAME_LENGTH 65
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr _UTSNAME_LENGTH
+#endif
 
+#ifdef __YASC__
+#pragma yasc import sys.utsname
+#else
 struct utsname {
-  char sysname[_UTSNAME_LENGTH];  /* Operating system name: "YasOS" */
-  char nodename[_UTSNAME_LENGTH]; /* This machine's name; the board, since
-                                     there is no network to be named on */
-  char release[_UTSNAME_LENGTH];  /* Operating system release */
-  char version[_UTSNAME_LENGTH];  /* When this kernel's image was built */
-  char machine[_UTSNAME_LENGTH];  /* CPU architecture, e.g. "armv8-m" */
+  char sysname[65];
+  char nodename[65];
+  char release[65];
+  char version[65];
+  char machine[65];
 };
+int uname(struct utsname * buf) __attribute__((__nonnull__(1)));
+#endif
 
-int uname(struct utsname *buf);
+#endif

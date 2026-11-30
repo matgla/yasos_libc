@@ -1,0 +1,903 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module pthread;
+
+/* <pthread.h> (POSIX.1-2024): threads.  Not written yet: the kernel runs
+ * one thread per process, so pthread_create fails with EAGAIN and the
+ * synchronisation objects fail with EINVAL (their init with ENOMEM).
+ * pthread_once runs its routine once, pthread_self names the one thread and
+ * pthread_exit ends the process.  The types are <sys/types.h>'s. */
+
+export public {
+#include <sched.h>
+#include <sys/types.h>
+#include <sys/_time.h>
+
+  /* pthread_attr_setdetachstate() */
+  constexpr int PTHREAD_CREATE_JOINABLE = 0;
+  constexpr int PTHREAD_CREATE_DETACHED = 1;
+
+  /* pthread_attr_setinheritsched() */
+  constexpr int PTHREAD_INHERIT_SCHED = 0;
+  constexpr int PTHREAD_EXPLICIT_SCHED = 1;
+
+  /* pthread_attr_setscope() */
+  constexpr int PTHREAD_SCOPE_SYSTEM = 0;
+  constexpr int PTHREAD_SCOPE_PROCESS = 1;
+
+  /* cancellation */
+  constexpr int PTHREAD_CANCEL_ENABLE = 0;
+  constexpr int PTHREAD_CANCEL_DISABLE = 1;
+  constexpr int PTHREAD_CANCEL_DEFERRED = 0;
+  constexpr int PTHREAD_CANCEL_ASYNCHRONOUS = 1;
+  /* the value a cancelled thread exits with */
+  constexpr void *?PTHREAD_CANCELED = unsafe_cast<addr(void *)>(-1);
+
+  /* pthread_mutexattr_settype() */
+  constexpr int PTHREAD_MUTEX_NORMAL = 0;
+  constexpr int PTHREAD_MUTEX_RECURSIVE = 1;
+  constexpr int PTHREAD_MUTEX_ERRORCHECK = 2;
+  constexpr int PTHREAD_MUTEX_DEFAULT = 0;
+
+  /* pthread_mutexattr_setrobust() */
+  constexpr int PTHREAD_MUTEX_STALLED = 0;
+  constexpr int PTHREAD_MUTEX_ROBUST = 1;
+
+  /* pthread_mutexattr_setprotocol() */
+  constexpr int PTHREAD_PRIO_NONE = 0;
+  constexpr int PTHREAD_PRIO_INHERIT = 1;
+  constexpr int PTHREAD_PRIO_PROTECT = 2;
+
+  /* the pshared attributes */
+  constexpr int PTHREAD_PROCESS_PRIVATE = 0;
+  constexpr int PTHREAD_PROCESS_SHARED = 1;
+
+  /* pthread_barrier_wait() in one of the threads */
+  constexpr int PTHREAD_BARRIER_SERIAL_THREAD = -1;
+
+  /* no thread */
+  constexpr pthread_t PTHREAD_NULL = 0;
+
+  /* --- threads --- */
+  @unimplemented("threads are not written yet")
+  int pthread_create(?out pthread_t *thread, pthread_attr_t *?attr,
+                     void *?view (*start_routine)(inout void *?arg),
+                     inout void *?arg);
+  @unimplemented("threads are not written yet")
+  int pthread_join(pthread_t thread, ?out void *?*?value_ptr);
+  @unimplemented("threads are not written yet")
+  int pthread_detach(pthread_t thread);
+  @unimplemented("threads are not written yet")
+  @noreturn void pthread_exit(void *?value_ptr);
+  @unimplemented("threads are not written yet")
+  pthread_t pthread_self(void);
+  @unimplemented("threads are not written yet")
+  int pthread_equal(pthread_t t1, pthread_t t2);
+  @unimplemented("threads are not written yet")
+  int pthread_atfork(void (*?prepare)(void), void (*?parent)(void),
+                     void (*?child)(void));
+  @unimplemented("threads are not written yet")
+  int pthread_getcpuclockid(pthread_t thread, ?out clockid_t *clock_id);
+
+  /* --- thread attributes --- */
+  @unimplemented("threads are not written yet")
+  int pthread_attr_init(?out pthread_attr_t *attr);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_destroy(inout pthread_attr_t *attr);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_getdetachstate(pthread_attr_t *attr, ?out int *detachstate);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_setdetachstate(inout pthread_attr_t *attr, int detachstate);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_getguardsize(pthread_attr_t *attr, ?out size_t *guardsize);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_setguardsize(inout pthread_attr_t *attr, size_t guardsize);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_getinheritsched(pthread_attr_t *attr,
+                                   ?out int *inheritsched);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_setinheritsched(inout pthread_attr_t *attr,
+                                   int inheritsched);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_getschedpolicy(pthread_attr_t *attr, ?out int *schedpolicy);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_setschedpolicy(inout pthread_attr_t *attr, int schedpolicy);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_getscope(pthread_attr_t *attr, ?out int *scope);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_setscope(inout pthread_attr_t *attr, int scope);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_getstacksize(pthread_attr_t *attr, ?out size_t *stacksize);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_setstacksize(inout pthread_attr_t *attr, size_t stacksize);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_getschedparam(pthread_attr_t *attr,
+                                 ?out struct sched_param *param);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_setschedparam(inout pthread_attr_t *attr,
+                                 struct sched_param *param);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_getstack(pthread_attr_t *attr, ?out void *?*stackaddr,
+                            ?out size_t *stacksize);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_setstack(inout pthread_attr_t *attr, void *stackaddr,
+                            size_t stacksize);
+
+  /* --- scheduling --- */
+  @unimplemented("threads are not written yet")
+  int pthread_getschedparam(pthread_t thread, ?out int *policy,
+                            ?out struct sched_param *param);
+  @unimplemented("threads are not written yet")
+  int pthread_setschedparam(pthread_t thread, int policy,
+                            struct sched_param *param);
+  @unimplemented("threads are not written yet")
+  int pthread_setschedprio(pthread_t thread, int prio);
+
+  /* --- once and keys --- */
+  @unimplemented("threads are not written yet")
+  int pthread_once(inout pthread_once_t *once_control,
+                   void (*init_routine)(void));
+  @unimplemented("threads are not written yet")
+  int pthread_key_create(?out pthread_key_t *key,
+                         void (*?destructor)(inout void *?value));
+  @unimplemented("threads are not written yet")
+  int pthread_key_delete(pthread_key_t key);
+  @unimplemented("threads are not written yet")
+  void *?borrows(static) pthread_getspecific(pthread_key_t key);
+  @unimplemented("threads are not written yet")
+  int pthread_setspecific(pthread_key_t key, void *?value);
+
+  /* --- cancellation --- */
+  @unimplemented("threads are not written yet")
+  int pthread_cancel(pthread_t thread);
+  @unimplemented("threads are not written yet")
+  int pthread_setcancelstate(int state, ?out int *?oldstate);
+  @unimplemented("threads are not written yet")
+  int pthread_setcanceltype(int type, ?out int *?oldtype);
+  @unimplemented("threads are not written yet")
+  void pthread_testcancel(void);
+  @unimplemented("threads are not written yet")
+  void pthread_cleanup_push(void (*routine)(inout void *?arg),
+                            inout void *?arg);
+  @unimplemented("threads are not written yet")
+  void pthread_cleanup_pop(int execute);
+
+  /* --- mutexes --- */
+  @unimplemented("threads are not written yet")
+  int pthread_mutex_init(?out pthread_mutex_t *mutex,
+                         pthread_mutexattr_t *?attr);
+  @unimplemented("threads are not written yet")
+  int pthread_mutex_destroy(inout pthread_mutex_t *mutex);
+  @unimplemented("threads are not written yet")
+  int pthread_mutex_lock(inout pthread_mutex_t *mutex);
+  @unimplemented("threads are not written yet")
+  int pthread_mutex_trylock(inout pthread_mutex_t *mutex);
+  @unimplemented("threads are not written yet")
+  int pthread_mutex_unlock(inout pthread_mutex_t *mutex);
+  @unimplemented("threads are not written yet")
+  int pthread_mutex_consistent(inout pthread_mutex_t *mutex);
+  @unimplemented("threads are not written yet")
+  int pthread_mutex_timedlock(inout pthread_mutex_t *mutex,
+                              struct timespec *abstime);
+  @unimplemented("threads are not written yet")
+  int pthread_mutex_clocklock(inout pthread_mutex_t *mutex, clockid_t clock_id,
+                              struct timespec *abstime);
+  @unimplemented("threads are not written yet")
+  int pthread_mutex_getprioceiling(pthread_mutex_t *mutex,
+                                   ?out int *prioceiling);
+  @unimplemented("threads are not written yet")
+  int pthread_mutex_setprioceiling(inout pthread_mutex_t *mutex,
+                                   int prioceiling, ?out int *?old_ceiling);
+
+  /* --- mutex attributes --- */
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_init(?out pthread_mutexattr_t *attr);
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_destroy(inout pthread_mutexattr_t *attr);
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_getprioceiling(pthread_mutexattr_t *attr,
+                                       ?out int *prioceiling);
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_setprioceiling(inout pthread_mutexattr_t *attr,
+                                       int prioceiling);
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_getprotocol(pthread_mutexattr_t *attr,
+                                    ?out int *protocol);
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_setprotocol(inout pthread_mutexattr_t *attr,
+                                    int protocol);
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_getpshared(pthread_mutexattr_t *attr,
+                                   ?out int *pshared);
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_setpshared(inout pthread_mutexattr_t *attr,
+                                   int pshared);
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_getrobust(pthread_mutexattr_t *attr, ?out int *robust);
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_setrobust(inout pthread_mutexattr_t *attr, int robust);
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_gettype(pthread_mutexattr_t *attr, ?out int *type);
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_settype(inout pthread_mutexattr_t *attr, int type);
+
+  /* --- condition variables --- */
+  @unimplemented("threads are not written yet")
+  int pthread_cond_init(?out pthread_cond_t *cond, pthread_condattr_t *?attr);
+  @unimplemented("threads are not written yet")
+  int pthread_cond_destroy(inout pthread_cond_t *cond);
+  @unimplemented("threads are not written yet")
+  int pthread_cond_signal(inout pthread_cond_t *cond);
+  @unimplemented("threads are not written yet")
+  int pthread_cond_broadcast(inout pthread_cond_t *cond);
+  @unimplemented("threads are not written yet")
+  int pthread_cond_wait(inout pthread_cond_t *cond,
+                        inout pthread_mutex_t *mutex);
+  @unimplemented("threads are not written yet")
+  int pthread_cond_timedwait(inout pthread_cond_t *cond,
+                             inout pthread_mutex_t *mutex,
+                             struct timespec *abstime);
+  @unimplemented("threads are not written yet")
+  int pthread_cond_clockwait(inout pthread_cond_t *cond,
+                             inout pthread_mutex_t *mutex, clockid_t clock_id,
+                             struct timespec *abstime);
+
+  /* --- condition attributes --- */
+  @unimplemented("threads are not written yet")
+  int pthread_condattr_init(?out pthread_condattr_t *attr);
+  @unimplemented("threads are not written yet")
+  int pthread_condattr_destroy(inout pthread_condattr_t *attr);
+  @unimplemented("threads are not written yet")
+  int pthread_condattr_getclock(pthread_condattr_t *attr,
+                                ?out clockid_t *clock_id);
+  @unimplemented("threads are not written yet")
+  int pthread_condattr_setclock(inout pthread_condattr_t *attr,
+                                clockid_t clock_id);
+  @unimplemented("threads are not written yet")
+  int pthread_condattr_getpshared(pthread_condattr_t *attr, ?out int *pshared);
+  @unimplemented("threads are not written yet")
+  int pthread_condattr_setpshared(inout pthread_condattr_t *attr, int pshared);
+
+  /* --- read-write locks --- */
+  @unimplemented("threads are not written yet")
+  int pthread_rwlock_init(?out pthread_rwlock_t *rwlock,
+                          pthread_rwlockattr_t *?attr);
+  @unimplemented("threads are not written yet")
+  int pthread_rwlock_destroy(inout pthread_rwlock_t *rwlock);
+  @unimplemented("threads are not written yet")
+  int pthread_rwlock_rdlock(inout pthread_rwlock_t *rwlock);
+  @unimplemented("threads are not written yet")
+  int pthread_rwlock_tryrdlock(inout pthread_rwlock_t *rwlock);
+  @unimplemented("threads are not written yet")
+  int pthread_rwlock_wrlock(inout pthread_rwlock_t *rwlock);
+  @unimplemented("threads are not written yet")
+  int pthread_rwlock_trywrlock(inout pthread_rwlock_t *rwlock);
+  @unimplemented("threads are not written yet")
+  int pthread_rwlock_unlock(inout pthread_rwlock_t *rwlock);
+  @unimplemented("threads are not written yet")
+  int pthread_rwlock_timedrdlock(inout pthread_rwlock_t *rwlock,
+                                 struct timespec *abstime);
+  @unimplemented("threads are not written yet")
+  int pthread_rwlock_clockrdlock(inout pthread_rwlock_t *rwlock,
+                                 clockid_t clock_id, struct timespec *abstime);
+  @unimplemented("threads are not written yet")
+  int pthread_rwlock_timedwrlock(inout pthread_rwlock_t *rwlock,
+                                 struct timespec *abstime);
+  @unimplemented("threads are not written yet")
+  int pthread_rwlock_clockwrlock(inout pthread_rwlock_t *rwlock,
+                                 clockid_t clock_id, struct timespec *abstime);
+
+  /* --- read-write lock attributes --- */
+  @unimplemented("threads are not written yet")
+  int pthread_rwlockattr_init(?out pthread_rwlockattr_t *attr);
+  @unimplemented("threads are not written yet")
+  int pthread_rwlockattr_destroy(inout pthread_rwlockattr_t *attr);
+  @unimplemented("threads are not written yet")
+  int pthread_rwlockattr_getpshared(pthread_rwlockattr_t *attr,
+                                    ?out int *pshared);
+  @unimplemented("threads are not written yet")
+  int pthread_rwlockattr_setpshared(inout pthread_rwlockattr_t *attr,
+                                    int pshared);
+
+  /* --- barriers --- */
+  @unimplemented("threads are not written yet")
+  int pthread_barrier_init(?out pthread_barrier_t *barrier,
+                           pthread_barrierattr_t *?attr, unsigned count);
+  @unimplemented("threads are not written yet")
+  int pthread_barrier_destroy(inout pthread_barrier_t *barrier);
+  @unimplemented("threads are not written yet")
+  int pthread_barrier_wait(inout pthread_barrier_t *barrier);
+  @unimplemented("threads are not written yet")
+  int pthread_barrierattr_init(?out pthread_barrierattr_t *attr);
+  @unimplemented("threads are not written yet")
+  int pthread_barrierattr_destroy(inout pthread_barrierattr_t *attr);
+  @unimplemented("threads are not written yet")
+  int pthread_barrierattr_getpshared(pthread_barrierattr_t *attr,
+                                     ?out int *pshared);
+  @unimplemented("threads are not written yet")
+  int pthread_barrierattr_setpshared(inout pthread_barrierattr_t *attr,
+                                     int pshared);
+
+  /* --- spin locks --- */
+  @unimplemented("threads are not written yet")
+  int pthread_spin_init(?out pthread_spinlock_t *lock, int pshared);
+  @unimplemented("threads are not written yet")
+  int pthread_spin_destroy(inout pthread_spinlock_t *lock);
+  @unimplemented("threads are not written yet")
+  int pthread_spin_lock(inout pthread_spinlock_t *lock);
+  @unimplemented("threads are not written yet")
+  int pthread_spin_trylock(inout pthread_spinlock_t *lock);
+  @unimplemented("threads are not written yet")
+  int pthread_spin_unlock(inout pthread_spinlock_t *lock);
+
+  constexpr pthread_once_t PTHREAD_ONCE_INIT = {0};
+  constexpr pthread_mutex_t PTHREAD_MUTEX_INITIALIZER = {{0}};
+  constexpr pthread_cond_t PTHREAD_COND_INITIALIZER = {{0}};
+  constexpr pthread_rwlock_t PTHREAD_RWLOCK_INITIALIZER = {{0}};
+}
+
+import errno *;
+import stdlib.process: exit;
+
+int pthread_create(?out pthread_t *thread, pthread_attr_t *?attr,
+                   void *?view (*start_routine)(inout void *?arg),
+                   inout void *?arg) {
+  unused(thread, attr, start_routine, arg);
+  return EAGAIN;
+}
+
+int pthread_join(pthread_t thread, ?out void *?*?value_ptr) {
+  unused(thread, value_ptr);
+  return ESRCH;
+}
+
+int pthread_detach(pthread_t thread) {
+  unused(thread);
+  return ESRCH;
+}
+
+@noreturn void pthread_exit(void *?value_ptr) {
+  unused(value_ptr);
+  exit(0); /* the only thread: the process ends */
+}
+
+pthread_t pthread_self(void) {
+  return 1; /* the one thread there is */
+}
+
+int pthread_equal(pthread_t t1, pthread_t t2) {
+  return t1 == t2;
+}
+
+int pthread_atfork(void (*?prepare)(void), void (*?parent)(void),
+                   void (*?child)(void)) {
+  unused(prepare, parent, child);
+  return ENOMEM;
+}
+
+int pthread_getcpuclockid(pthread_t thread, ?out clockid_t *clock_id) {
+  unused(thread, clock_id);
+  return ENOSYS;
+}
+
+int pthread_attr_init(?out pthread_attr_t *attr) {
+  unused(attr);
+  return ENOMEM;
+}
+
+int pthread_attr_destroy(inout pthread_attr_t *attr) {
+  unused(attr);
+  return ENOSYS;
+}
+
+int pthread_attr_getdetachstate(pthread_attr_t *attr, ?out int *detachstate) {
+  unused(attr, detachstate);
+  return ENOSYS;
+}
+
+int pthread_attr_setdetachstate(inout pthread_attr_t *attr, int detachstate) {
+  unused(attr, detachstate);
+  return ENOSYS;
+}
+
+int pthread_attr_getguardsize(pthread_attr_t *attr, ?out size_t *guardsize) {
+  unused(attr, guardsize);
+  return ENOSYS;
+}
+
+int pthread_attr_setguardsize(inout pthread_attr_t *attr, size_t guardsize) {
+  unused(attr, guardsize);
+  return ENOSYS;
+}
+
+int pthread_attr_getinheritsched(pthread_attr_t *attr, ?out int *inheritsched) {
+  unused(attr, inheritsched);
+  return ENOSYS;
+}
+
+int pthread_attr_setinheritsched(inout pthread_attr_t *attr, int inheritsched) {
+  unused(attr, inheritsched);
+  return ENOSYS;
+}
+
+int pthread_attr_getschedpolicy(pthread_attr_t *attr, ?out int *schedpolicy) {
+  unused(attr, schedpolicy);
+  return ENOSYS;
+}
+
+int pthread_attr_setschedpolicy(inout pthread_attr_t *attr, int schedpolicy) {
+  unused(attr, schedpolicy);
+  return ENOSYS;
+}
+
+int pthread_attr_getscope(pthread_attr_t *attr, ?out int *scope) {
+  unused(attr, scope);
+  return ENOSYS;
+}
+
+int pthread_attr_setscope(inout pthread_attr_t *attr, int scope) {
+  unused(attr, scope);
+  return ENOSYS;
+}
+
+int pthread_attr_getstacksize(pthread_attr_t *attr, ?out size_t *stacksize) {
+  unused(attr, stacksize);
+  return ENOSYS;
+}
+
+int pthread_attr_setstacksize(inout pthread_attr_t *attr, size_t stacksize) {
+  unused(attr, stacksize);
+  return ENOSYS;
+}
+
+int pthread_attr_getschedparam(pthread_attr_t *attr,
+                               ?out struct sched_param *param) {
+  unused(attr, param);
+  return ENOSYS;
+}
+
+int pthread_attr_setschedparam(inout pthread_attr_t *attr,
+                               struct sched_param *param) {
+  unused(attr, param);
+  return ENOSYS;
+}
+
+int pthread_attr_getstack(pthread_attr_t *attr, ?out void *?*stackaddr,
+                          ?out size_t *stacksize) {
+  unused(attr, stackaddr, stacksize);
+  return ENOSYS;
+}
+
+int pthread_attr_setstack(inout pthread_attr_t *attr, void *stackaddr,
+                          size_t stacksize) {
+  unused(attr, stackaddr, stacksize);
+  return ENOSYS;
+}
+
+int pthread_getschedparam(pthread_t thread, ?out int *policy,
+                          ?out struct sched_param *param) {
+  unused(thread, policy, param);
+  return ENOSYS;
+}
+
+int pthread_setschedparam(pthread_t thread, int policy,
+                          struct sched_param *param) {
+  unused(thread, policy, param);
+  return ENOSYS;
+}
+
+int pthread_setschedprio(pthread_t thread, int prio) {
+  unused(thread, prio);
+  return ENOSYS;
+}
+
+int pthread_once(inout pthread_once_t *once_control,
+                 void (*init_routine)(void)) {
+  /* one thread: the first call runs init_routine */
+  if (!once_control->__done) {
+    once_control->__done = 1;
+    init_routine();
+  }
+  return 0;
+}
+
+int pthread_key_create(?out pthread_key_t *key,
+                       void (*?destructor)(inout void *?value)) {
+  unused(key, destructor);
+  return EAGAIN;
+}
+
+int pthread_key_delete(pthread_key_t key) {
+  unused(key);
+  return EINVAL;
+}
+
+void *?borrows(static) pthread_getspecific(pthread_key_t key) {
+  unused(key);
+  return nullptr;
+}
+
+int pthread_setspecific(pthread_key_t key, void *?value) {
+  unused(key, value);
+  return EINVAL;
+}
+
+int pthread_cancel(pthread_t thread) {
+  unused(thread);
+  return ESRCH;
+}
+
+int pthread_setcancelstate(int state, ?out int *?oldstate) {
+  unused(state, oldstate);
+  return ENOSYS;
+}
+
+int pthread_setcanceltype(int type, ?out int *?oldtype) {
+  unused(type, oldtype);
+  return ENOSYS;
+}
+
+void pthread_testcancel(void) {
+}
+
+void pthread_cleanup_push(void (*routine)(inout void *?arg), inout void *?arg) {
+  unused(routine, arg);
+}
+
+void pthread_cleanup_pop(int execute) {
+  unused(execute);
+}
+
+int pthread_mutex_init(?out pthread_mutex_t *mutex,
+                       pthread_mutexattr_t *?attr) {
+  unused(mutex, attr);
+  return ENOMEM;
+}
+
+int pthread_mutex_destroy(inout pthread_mutex_t *mutex) {
+  unused(mutex);
+  return EINVAL;
+}
+
+int pthread_mutex_lock(inout pthread_mutex_t *mutex) {
+  unused(mutex);
+  return EINVAL;
+}
+
+int pthread_mutex_trylock(inout pthread_mutex_t *mutex) {
+  unused(mutex);
+  return EINVAL;
+}
+
+int pthread_mutex_unlock(inout pthread_mutex_t *mutex) {
+  unused(mutex);
+  return EINVAL;
+}
+
+int pthread_mutex_consistent(inout pthread_mutex_t *mutex) {
+  unused(mutex);
+  return EINVAL;
+}
+
+int pthread_mutex_timedlock(inout pthread_mutex_t *mutex,
+                            struct timespec *abstime) {
+  unused(mutex, abstime);
+  return EINVAL;
+}
+
+int pthread_mutex_clocklock(inout pthread_mutex_t *mutex, clockid_t clock_id,
+                            struct timespec *abstime) {
+  unused(mutex, clock_id, abstime);
+  return EINVAL;
+}
+
+int pthread_mutex_getprioceiling(pthread_mutex_t *mutex,
+                                 ?out int *prioceiling) {
+  unused(mutex, prioceiling);
+  return EINVAL;
+}
+
+int pthread_mutex_setprioceiling(inout pthread_mutex_t *mutex, int prioceiling,
+                                 ?out int *?old_ceiling) {
+  unused(mutex, prioceiling, old_ceiling);
+  return EINVAL;
+}
+
+int pthread_mutexattr_init(?out pthread_mutexattr_t *attr) {
+  unused(attr);
+  return ENOMEM;
+}
+
+int pthread_mutexattr_destroy(inout pthread_mutexattr_t *attr) {
+  unused(attr);
+  return EINVAL;
+}
+
+int pthread_mutexattr_getprioceiling(pthread_mutexattr_t *attr,
+                                     ?out int *prioceiling) {
+  unused(attr, prioceiling);
+  return EINVAL;
+}
+
+int pthread_mutexattr_setprioceiling(inout pthread_mutexattr_t *attr,
+                                     int prioceiling) {
+  unused(attr, prioceiling);
+  return EINVAL;
+}
+
+int pthread_mutexattr_getprotocol(pthread_mutexattr_t *attr,
+                                  ?out int *protocol) {
+  unused(attr, protocol);
+  return EINVAL;
+}
+
+int pthread_mutexattr_setprotocol(inout pthread_mutexattr_t *attr,
+                                  int protocol) {
+  unused(attr, protocol);
+  return EINVAL;
+}
+
+int pthread_mutexattr_getpshared(pthread_mutexattr_t *attr, ?out int *pshared) {
+  unused(attr, pshared);
+  return EINVAL;
+}
+
+int pthread_mutexattr_setpshared(inout pthread_mutexattr_t *attr, int pshared) {
+  unused(attr, pshared);
+  return EINVAL;
+}
+
+int pthread_mutexattr_getrobust(pthread_mutexattr_t *attr, ?out int *robust) {
+  unused(attr, robust);
+  return EINVAL;
+}
+
+int pthread_mutexattr_setrobust(inout pthread_mutexattr_t *attr, int robust) {
+  unused(attr, robust);
+  return EINVAL;
+}
+
+int pthread_mutexattr_gettype(pthread_mutexattr_t *attr, ?out int *type) {
+  unused(attr, type);
+  return EINVAL;
+}
+
+int pthread_mutexattr_settype(inout pthread_mutexattr_t *attr, int type) {
+  unused(attr, type);
+  return EINVAL;
+}
+
+int pthread_cond_init(?out pthread_cond_t *cond, pthread_condattr_t *?attr) {
+  unused(cond, attr);
+  return ENOMEM;
+}
+
+int pthread_cond_destroy(inout pthread_cond_t *cond) {
+  unused(cond);
+  return EINVAL;
+}
+
+int pthread_cond_signal(inout pthread_cond_t *cond) {
+  unused(cond);
+  return EINVAL;
+}
+
+int pthread_cond_broadcast(inout pthread_cond_t *cond) {
+  unused(cond);
+  return EINVAL;
+}
+
+int pthread_cond_wait(inout pthread_cond_t *cond,
+                      inout pthread_mutex_t *mutex) {
+  unused(cond, mutex);
+  return EINVAL;
+}
+
+int pthread_cond_timedwait(inout pthread_cond_t *cond,
+                           inout pthread_mutex_t *mutex,
+                           struct timespec *abstime) {
+  unused(cond, mutex, abstime);
+  return EINVAL;
+}
+
+int pthread_cond_clockwait(inout pthread_cond_t *cond,
+                           inout pthread_mutex_t *mutex, clockid_t clock_id,
+                           struct timespec *abstime) {
+  unused(cond, mutex, clock_id, abstime);
+  return EINVAL;
+}
+
+int pthread_condattr_init(?out pthread_condattr_t *attr) {
+  unused(attr);
+  return ENOMEM;
+}
+
+int pthread_condattr_destroy(inout pthread_condattr_t *attr) {
+  unused(attr);
+  return EINVAL;
+}
+
+int pthread_condattr_getclock(pthread_condattr_t *attr,
+                              ?out clockid_t *clock_id) {
+  unused(attr, clock_id);
+  return EINVAL;
+}
+
+int pthread_condattr_setclock(inout pthread_condattr_t *attr,
+                              clockid_t clock_id) {
+  unused(attr, clock_id);
+  return EINVAL;
+}
+
+int pthread_condattr_getpshared(pthread_condattr_t *attr, ?out int *pshared) {
+  unused(attr, pshared);
+  return EINVAL;
+}
+
+int pthread_condattr_setpshared(inout pthread_condattr_t *attr, int pshared) {
+  unused(attr, pshared);
+  return EINVAL;
+}
+
+int pthread_rwlock_init(?out pthread_rwlock_t *rwlock,
+                        pthread_rwlockattr_t *?attr) {
+  unused(rwlock, attr);
+  return ENOMEM;
+}
+
+int pthread_rwlock_destroy(inout pthread_rwlock_t *rwlock) {
+  unused(rwlock);
+  return EINVAL;
+}
+
+int pthread_rwlock_rdlock(inout pthread_rwlock_t *rwlock) {
+  unused(rwlock);
+  return EINVAL;
+}
+
+int pthread_rwlock_tryrdlock(inout pthread_rwlock_t *rwlock) {
+  unused(rwlock);
+  return EINVAL;
+}
+
+int pthread_rwlock_wrlock(inout pthread_rwlock_t *rwlock) {
+  unused(rwlock);
+  return EINVAL;
+}
+
+int pthread_rwlock_trywrlock(inout pthread_rwlock_t *rwlock) {
+  unused(rwlock);
+  return EINVAL;
+}
+
+int pthread_rwlock_unlock(inout pthread_rwlock_t *rwlock) {
+  unused(rwlock);
+  return EINVAL;
+}
+
+int pthread_rwlock_timedrdlock(inout pthread_rwlock_t *rwlock,
+                               struct timespec *abstime) {
+  unused(rwlock, abstime);
+  return EINVAL;
+}
+
+int pthread_rwlock_clockrdlock(inout pthread_rwlock_t *rwlock,
+                               clockid_t clock_id, struct timespec *abstime) {
+  unused(rwlock, clock_id, abstime);
+  return EINVAL;
+}
+
+int pthread_rwlock_timedwrlock(inout pthread_rwlock_t *rwlock,
+                               struct timespec *abstime) {
+  unused(rwlock, abstime);
+  return EINVAL;
+}
+
+int pthread_rwlock_clockwrlock(inout pthread_rwlock_t *rwlock,
+                               clockid_t clock_id, struct timespec *abstime) {
+  unused(rwlock, clock_id, abstime);
+  return EINVAL;
+}
+
+int pthread_rwlockattr_init(?out pthread_rwlockattr_t *attr) {
+  unused(attr);
+  return ENOMEM;
+}
+
+int pthread_rwlockattr_destroy(inout pthread_rwlockattr_t *attr) {
+  unused(attr);
+  return EINVAL;
+}
+
+int pthread_rwlockattr_getpshared(pthread_rwlockattr_t *attr,
+                                  ?out int *pshared) {
+  unused(attr, pshared);
+  return EINVAL;
+}
+
+int pthread_rwlockattr_setpshared(inout pthread_rwlockattr_t *attr,
+                                  int pshared) {
+  unused(attr, pshared);
+  return EINVAL;
+}
+
+int pthread_barrier_init(?out pthread_barrier_t *barrier,
+                         pthread_barrierattr_t *?attr, unsigned count) {
+  unused(barrier, attr, count);
+  return ENOMEM;
+}
+
+int pthread_barrier_destroy(inout pthread_barrier_t *barrier) {
+  unused(barrier);
+  return EINVAL;
+}
+
+int pthread_barrier_wait(inout pthread_barrier_t *barrier) {
+  unused(barrier);
+  return EINVAL;
+}
+
+int pthread_barrierattr_init(?out pthread_barrierattr_t *attr) {
+  unused(attr);
+  return ENOMEM;
+}
+
+int pthread_barrierattr_destroy(inout pthread_barrierattr_t *attr) {
+  unused(attr);
+  return EINVAL;
+}
+
+int pthread_barrierattr_getpshared(pthread_barrierattr_t *attr,
+                                   ?out int *pshared) {
+  unused(attr, pshared);
+  return EINVAL;
+}
+
+int pthread_barrierattr_setpshared(inout pthread_barrierattr_t *attr,
+                                   int pshared) {
+  unused(attr, pshared);
+  return EINVAL;
+}
+
+int pthread_spin_init(?out pthread_spinlock_t *lock, int pshared) {
+  unused(lock, pshared);
+  return ENOMEM;
+}
+
+int pthread_spin_destroy(inout pthread_spinlock_t *lock) {
+  unused(lock);
+  return EINVAL;
+}
+
+int pthread_spin_lock(inout pthread_spinlock_t *lock) {
+  unused(lock);
+  return EINVAL;
+}
+
+int pthread_spin_trylock(inout pthread_spinlock_t *lock) {
+  unused(lock);
+  return EINVAL;
+}
+
+int pthread_spin_unlock(inout pthread_spinlock_t *lock) {
+  unused(lock);
+  return EINVAL;
+}

@@ -45,7 +45,7 @@ Rules:
 ## Already there
 
 - [x] `noreturn` on `exit`, `abort`, `_exit`, `longjmp`, `siglongjmp`.
-- [x] `calloc` checks `n * m` for overflow (`malloc.yc`).
+- [x] `calloc` checks `n * m` for overflow (`stdlib/malloc.yc`).
 - [x] `MALLOC_DEBUG` (compile-time only): poisons freed blocks with 0xDE and
   reports a poison violation when a block is reused.
 - [x] `__chk_fail()` (libtcc1's, weak, beside `chk_calls`). `fortify.c`, `sys/_fortify.h` and the header macros are gone: tcc checks the calls itself (`-ffortify`: the `[n]` / `[:0]` parameters, strcpy / strcat / sprintf by name).
@@ -215,7 +215,7 @@ only as far as its attributes or its `yasc/` declaration say.
   view res`) with `freeaddrinfo` its drop.  tcc follows `&v` passed to such a
   parameter and reads a status result's test (0 / >= 0 success).
   - Done later the same day: `regcomp`/`regexec`/`regfree` (`regex_t
-    owned(regfree)`, an object owned as a whole: yasc/regex.h) and
+    owned(regfree)`, an object owned as a whole: now regex.yc) and
     `pipe`/`pipe2` (`out int ?owned(close) *view fds`: both written on
     0, followed in a local `int ?owned(close) p[2]`).
   - Still to do: `asprintf`/`vasprintf` and `scandir` do not exist here;
@@ -241,7 +241,10 @@ only as far as its attributes or its `yasc/` declaration say.
   -O2 the same). yasc: `void *?borrows(s)`, `s` a ?view.
 - [x] `reallocarray` (2026-11-20): null with ENOMEM when `n * m` overflows,
   `p` untouched. C: `malloc(free, 1)` as realloc; yasc:
-  `void *?@(owned(free), takes(p))`.
+  `void *?@(owned(free), takes(p))`. Its tests moved to `tests/reallocarray_tests.c`
+  (2026-11-28, with the `.c` → `.yc` port): a yasc source's function has no
+  `sut_` symbol in the host's gcc build, so the suite is QEMU-only (`HOST_SKIP`)
+  and covers the POSIX.1-2024 clauses, not just the overflow.
 - [ ] `asprintf` / `vasprintf` (POSIX 2024) -- with owned out-parameters.
 - [x] `ckd_add` / `ckd_sub` / `ckd_mul` in `<stdckdint.h>` (2026-11-20): on
   `__builtin_{add,sub,mul}_overflow`. tcc implements them but its
@@ -279,8 +282,10 @@ where it returns a pointer that may be null) when it is added; host tests in
   Done 2026-11-21 (`ubsan.c`): clang's ABI and messages for add/sub/mul/
   negate/divrem overflow, shift_out_of_bounds, type_mismatch_v1,
   vla_bound_not_positive, out_of_bounds; each place reported once by the
-  plain (recovering) handlers, the `_abort` variants abort. Tested through
-  tinycc's copy (`tests/ir_tests/ubsan_runtime.c`, test_sanitize.py on QEMU).
+  plain (recovering) handlers, the `_abort` variants abort. Moved
+  2026-11-30 to tinycc's `lib/ubsan.c` (libtcc1.a, beside `ssp.c`): the
+  compiler's half of its checks, linked whatever libc a program uses; tested
+  there (test_sanitize.py on QEMU).
 - [ ] **`bcheck` hooks**: if tcc's `-b` is ported, libc must route
   `malloc`/`free`/`mem*`/`str*` through it.
 

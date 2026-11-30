@@ -23,20 +23,40 @@
    corrupted heap, and abort()s: the shell reports the signal, a debugger
    stops there. */
 
-#pragma yasc
-#include <assert.h>
-#include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
+module assert;
 
-static void put(char *s)
-{
-  if (s)
-    write(2, s, strlen(s));
+export public {
+#include <stdbool.h>
+
+  /* C11 spells it _Static_assert and leaves the short name to this header; C23
+     and C++ make static_assert a keyword of their own. */
+  constexpr if (!__cplusplus && !defined(static_assert) &&
+                __STDC_VERSION__ < 202311L) {
+    alias static_assert = _Static_assert;
+  }
+
+  /* Prints "FILE:LINE: FUNC: Assertion `EXPR' failed." to the standard error
+     and abort()s. */
+  @noreturn void __assert_fail(char *expr, char *file, unsigned int line,
+                               char *?func);
+
+  /* assert(EXPR): yasc's @assert -- EXPR's text as written, the NDEBUG in
+     force where the call is written (C 7.2).  The C header gets C's macro
+     instead, after its include guard, so every #include defines it again. */
+  alias void assert(bool e) = @assert;
 }
 
-void __assert_fail(char *expr, char *file, unsigned int line, char *func)
-{
+import stdlib.process: abort;
+import string: strlen;
+import unistd: write;
+
+void put(char *s) {
+  if (s)
+    @discard(write(2, s, strlen(s)));
+}
+
+@noreturn void __assert_fail(char *expr, char *file, unsigned int line,
+                             char *?func) {
   char num[12] = undefined;
   char *p = num + sizeof(num);
   *--p = '\0';

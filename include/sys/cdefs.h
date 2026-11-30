@@ -18,13 +18,10 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* The BSD <sys/cdefs.h> shorthands that newlib and glibc both provide and
- * code written against either takes for granted -- the pico-sdk's compiler.h
- * includes it for __packed, __unused, __aligned and friends. Definitions match
- * newlib's, so code that used to see those sees the same text here. */
-
-#ifndef _SYS_CDEFS_H
-#define _SYS_CDEFS_H
+/* C header of yasc module sys.cdefs (cdefs.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_SYS_CDEFS_H
+#define YASC_MODULE_SYS_CDEFS_H
 
 #ifdef __cplusplus
 #define __BEGIN_DECLS extern "C" {
@@ -44,7 +41,6 @@
 #define __CONCAT(x, y) __CONCAT1(x, y)
 #define __STRING(x) #x
 #define __XSTRING(x) __STRING(x)
-
 #define __aligned(x) __attribute__((__aligned__(x)))
 #define __packed __attribute__((__packed__))
 #define __section(x) __attribute__((__section__(x)))
@@ -54,26 +50,32 @@
 #define __noinline __attribute__((__noinline__))
 #define __dead2 __attribute__((__noreturn__))
 #define __pure2 __attribute__((__const__))
-/* Only where the compiler checks formats: tcc does not yet, says so
- * (-Wignored-attributes) for a format attribute it meets, and answers
- * __has_attribute only for what it implements. */
-#if defined(__has_attribute)
-#if __has_attribute(__format__)
-#define __yl_has_format 1
-#endif
-#endif
-#ifdef __yl_has_format
-#define __printflike(fmtarg, firstvararg)                                      \
-  __attribute__((__format__(__printf__, fmtarg, firstvararg)))
-#define __scanflike(fmtarg, firstvararg)                                       \
-  __attribute__((__format__(__scanf__, fmtarg, firstvararg)))
+#if __has_attribute ( __format__ )
+#define __printflike(fmtarg, firstvararg) __attribute__((__format__(__printf__, fmtarg, firstvararg)))
+#define __scanflike(fmtarg, firstvararg) __attribute__((__format__(__scanf__, fmtarg, firstvararg)))
 #else
-#define __printflike(fmtarg, firstvararg)
-#define __scanflike(fmtarg, firstvararg)
+#define __printflike(fmtarg, firstvararg) 
+#define __scanflike(fmtarg, firstvararg) 
 #endif
-#undef __yl_has_format
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr __aligned
+#pragma tcc yasc_constexpr __packed
+#pragma tcc yasc_constexpr __section
+#pragma tcc yasc_constexpr __unused
+#pragma tcc yasc_constexpr __used
+#pragma tcc yasc_constexpr __always_inline
+#pragma tcc yasc_constexpr __noinline
+#pragma tcc yasc_constexpr __dead2
+#pragma tcc yasc_constexpr __pure2
+#pragma tcc yasc_constexpr __printflike
+#pragma tcc yasc_constexpr __scanflike
+#endif
 
-#define __predict_true(exp) __builtin_expect(!!(exp), 1)
-#define __predict_false(exp) __builtin_expect(!!(exp), 0)
+#ifdef __YASC__
+#pragma yasc import sys.cdefs
+#else
+#define __predict_true(exp) ((__builtin_expect(!!((exp) + 0L), 1)) + 0L)
+#define __predict_false(exp) ((__builtin_expect(!!((exp) + 0L), 0)) + 0L)
+#endif
 
-#endif /* _SYS_CDEFS_H */
+#endif

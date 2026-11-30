@@ -1,0 +1,144 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// *printf formatting: Copyright (C) 2020 Marcel Rodrigues (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module stdio;
+
+/* <stdio.h>, an umbrella module (docs/porting_headers_to_modules.md): its
+ * parts stdio.file (FILE, the standard streams, the stream macros) and
+ * stdio.scanf (the read side) are re-exported (imported in the export
+ * block), and its C header, include/stdio.h, written by `make headers`, holds
+ * them -- the parts have no header of their own.  What is still written in C (stdio/stream.c) is
+ * declared here: in a `#pragma tcc c_begin` region as the C declarations they
+ * have always been, yasc ones where they have been ported. */
+
+/* the headers the exports need come first (the interface names the #include
+   that first declared each name they use) */
+#include <stdarg.h>
+#include <stddef.h>
+#include <sys/types.h>
+#include <sys/_attrs.h>
+
+export public {
+  import stdio.file *;
+  import stdio.scanf *;
+
+  /* tmpnam() and tmpfile() */
+  constexpr char P_tmpdir[] = "/tmp";
+  constexpr int L_tmpnam = 32;
+  constexpr int TMP_MAX = 16384;
+
+  /* renameat2 flags, same values as Linux. Only NOREPLACE is honoured. */
+  constexpr int RENAME_NOREPLACE = (1 << 0);
+  constexpr int RENAME_EXCHANGE = (1 << 1);
+  constexpr int RENAME_WHITEOUT = (1 << 2);
+
+#pragma tcc c_begin
+  /* fclose first: fopen names it as its deallocator (sys/_attrs.h) */
+  int fclose(FILE *fp);
+  FILE *fopen(const char *path, const char *mode) __yl_dealloc(fclose, 1) __yl_nonnull(1, 2);
+  /* not an allocator: it hands back FP itself (or NULL, FP closed), and the usual
+   freopen(path, mode, stdin) ignores the result */
+  FILE *freopen(const char *path, const char *mode, FILE *fp) __yl_nonnull(2, 3);
+  int fflush(FILE *fp);
+  FILE *tmpfile(void) __yl_dealloc(fclose, 1);
+  int fputc(int c, FILE *fp) __yl_nonnull(2) __yl_discard;
+  int putchar(int c) __yl_discard;
+  int printf(const char *fmt, ...) __yl_nonnull(1) __yl_discard;
+  int vprintf(const char *fmt, va_list ap) __yl_nonnull(1) __yl_discard;
+  int fprintf(FILE *fp, const char *fmt, ...) __yl_nonnull(1, 2) __yl_discard;
+  int sprintf(char *dst, const char *fmt, ...) __yl_nonnull(1, 2) __yl_unsafe("nothing bounds the output");
+  int vsprintf(char *dst, const char *fmt, va_list ap) __yl_nonnull(1, 2) __yl_unsafe("nothing bounds the output");
+  int vfprintf(FILE *fp, const char *fmt, va_list ap) __yl_nonnull(1, 2) __yl_discard;
+  int fputs(const char *s, FILE *fp) __yl_nonnull(1, 2) __yl_discard;
+  int ferror(FILE *stream) __yl_nonnull(1);
+  int puts(const char *s) __yl_nonnull(1) __yl_discard;
+  int pclose(FILE *stream);
+  int fseek(FILE *fp, long offset, int whence) __yl_nonnull(1);
+  long ftell(FILE *fp) __yl_nonnull(1);
+  void rewind(FILE *fp) __yl_nonnull(1);
+  int fgetpos(FILE *fp, fpos_t *pos) __yl_nonnull(1, 2);
+  int fsetpos(FILE *fp, const fpos_t *pos) __yl_nonnull(1, 2);
+  FILE *popen(const char *command, const char *type) __yl_dealloc(pclose, 1) __yl_nonnull(1, 2);
+  long fwrite(void *s, long sz, long n, FILE *fp) __yl_nonnull(4);
+  void perror(const char *s);
+  int setvbuf(FILE *fp, char *buf, int mode, size_t size) __yl_nonnull(1);
+  int fileno(FILE *fp) __yl_nonnull(1);
+  int rename(const char *oldpath, const char *newpath) __yl_nonnull(1, 2);
+  FILE *fmemopen(void *buf, size_t size, const char *mode) __yl_dealloc(fclose, 1) __yl_nonnull(3);
+  void clearerr(FILE *fp) __yl_nonnull(1);
+#pragma tcc c_end
+
+  /* BUFFER or a static one; null when no name is left */
+  char *?borrows(static, buffer) tmpnam(?out char *?buffer);
+  /* C allows putc to be a macro (it was one here): fputc by another name */
+  alias int putc(int c, inout FILE *fp) = fputc;
+  /* at most SZ bytes of DST, the NUL included; DST may be null with SZ 0 */
+  int snprintf(out char dst[?sz], size_t sz, char *fmt, ...);
+  int vsnprintf(out char dst[?sz], size_t sz, char *fmt, va_list ap);
+  int dprintf(int view fildes, char *format, ...) __yl_discard;
+  int vdprintf(int view fildes, char *format, va_list ap);
+  int renameat(int ?view olddirfd, char *oldpath, int ?view newdirfd, char *newpath);
+  int renameat2(int ?view olddirfd, char *oldpath, int ?view newdirfd, char *newpath,
+                unsigned int flags);
+  /* the stream takes the descriptor over; null: fd is still the caller's */
+  FILE *?@(owned(fclose), takes(fd)) fdopen(int owned(close) fd, char *mode);
+  /* a file, or else an empty directory */
+  int remove(char *pathname);
+}
+
+import errno *;
+import sys.syscall *;
+import fcntl: AT_FDCWD;
+import unistd: rmdir, access, getpid, F_OK;
+
+/* remove(3): a file, or else an empty directory. */
+int remove(char *pathname) {
+  unlink_context context = {
+      .dirfd = AT_FDCWD,
+      .pathname = pathname,
+      .flags = 0,
+  };
+  int rc = trigger_syscall(sys_unlink, &context);
+  if (rc != 0 && errno == EISDIR)
+    return rmdir(pathname);
+  return rc;
+}
+
+/* --- tmpnam ------------------------------------------------------------- */
+
+unsigned int tmpnam_counter;
+
+/* VALUE as 8 lowercase hex digits at OUT */
+void append_hex(out char out[8], unsigned int value) {
+  const char hex_digits[] = "0123456789abcdef";
+  for (int index = 0; index < 8; ++index) {
+    out[7 - index] = hex_digits[value & 0x0f];
+    value >>= 4;
+  }
+}
+
+/* "/tmp/tmp_" and 8 hex digits of the pid mixed with a counter: the first
+   such name that does not exist yet. */
+char *?borrows(static, buffer) tmpnam(?out char *?buffer) {
+  static char internal_buffer[L_tmpnam];
+  char *result = buffer ? buffer : internal_buffer;
+  const unsigned int sequence = tmpnam_counter;
+
+  for (int attempt = 0; attempt < TMP_MAX; ++attempt) {
+    const unsigned int token = cast<bits(unsigned int)>(getpid()) ^ (sequence + cast<int(unsigned int)>(attempt));
+    const char prefix[] = "/tmp/tmp_";
+    for (int i = 0; i < 9; i++)
+      result[i] = prefix[i];
+    append_hex(result + 9, token);
+    result[17] = '\0';
+
+    if (access(result, F_OK) != 0) {
+      tmpnam_counter = sequence + cast<int(unsigned int)>(attempt) + 1;
+      return result;
+    }
+  }
+  return nullptr;
+}

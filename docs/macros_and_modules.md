@@ -33,14 +33,24 @@ module-side answer:
 
 | Kind | Shape | Examples in the tree | Crosses a boundary? | Module-side home |
 |---|---|---|---|---|
-| **1. Constant value** | `#define NAME <constant>` | `O_RDONLY 00000` (fcntl.h), `SIGINT 2` (signal.h), `INT32_MAX 2147483647` (stdint.h), `B9600` (termios.h) | **Yes** | `enum` / `static const` export |
-| **2. Constant-expression generator** | `#define NAME(args) <expr, often token-pasted>` | `UINT64_C(c) c##ULL` (stdint.h), `ELF32_ST_INFO(bind,type)` (elf.h), `ckd_add(R,A,B)` (stdckdint.h) | **No** | a **generic** (below); until then, the hand-written header |
+| **1. Constant value** | `#define NAME <constant>` | `O_RDONLY 00000` (fcntl.h), `SIGINT 2` (signal.h), `INT32_MAX 2147483647` (stdint.h), `B9600` (termios.h) | **Yes** | `constexpr` export (below, 2026-11-29); `enum` only for tagged groups |
+| **2. Constant-expression generator** | `#define NAME(args) <expr, often token-pasted>` | `UINT64_C(c) c##ULL` (stdint.h), `ELF32_ST_INFO(bind,type)` (elf.h), `ckd_add(R,A,B)` (stdckdint.h) | **Yes**, since 2026-11-30 | a **constexpr function** (`constexpr int WEXITSTATUS(int s) { return (s & 0xff00) >> 8; }`, tinycc docs/yasc_modules.md); token-pasting generators of N functions: a generic (below) |
 | **3. Shim / alias** | `#define NAME(args) other(args)` | `isdigit(c) __yas_isdigit(c)` (ctype.h), `putc(c,fp) fputc(c,fp)` (stdio.h), `alloca(sz) __builtin_alloca(sz)` (stdlib.h) | **Yes** | `export inline` |
 
 - **Kind 1** names a constant *value*. It becomes an `enum`/`static const` export
   and crosses the boundary. Caveat: if the header *also* has Kind 2 macros, the
   Kind 1 constants usually stay in the hand-written header too, to avoid splitting
   one header's constants across two places (the `stdint` choice).
+- **Status 2026-11-30:** Kind 2 has a yasc form, the constexpr function: a call
+  folds to a constant, and the C header gets a macro that `#if` reads (integer
+  conversions without casts: `#define UINT64_C(c) ((c) + 0ULL)`).  Attribute
+  macros are attribute aliases (sys/_attrs, sys/cdefs, stdalign's pre-C11
+  keywords); stdlib's const-keeping strto* are `const?` parameters, whose
+  _Generic twin tcc writes; <iso646.h> is tinycc's own header (operator words
+  in yasc).  c_header blocks remain only for what has no yasc form: sys/cdefs'
+  `__BEGIN_DECLS` (C++ linkage), `__CONCAT`/`__STRING` (pasting) and a host
+  libc's `__THROW`; sys/stat's `st_atime` members; sys/syscall/core's C
+  prototypes.
 - **Kind 2** *generates* a constant expression: it takes an argument and yields a
   constant, frequently by token-pasting a suffix (`c##ULL`). It **cannot** be a
   function — a function call is not a constant expression, so it could not appear
@@ -222,6 +232,105 @@ expression. `cexpr` is the home for `UINT64_C`, `INT32_C`, `ELF32_ST_INFO`,
 - **Value parameters.** A generic constant (`U64C(c)` → a `static const` of value
   `c`) is really the `cexpr` case; keep it out of the generic.
 
+## Kind 1 without `#define`: `constexpr` constants
+
+Status: decided 2026-11-29 — reuse the word `constexpr` (not a new `comptime`
+word); the name is **dual**: a checked constant and preprocessor-visible. Not
+yet implemented in tinycc.
+
+**Today's stand-in is textual.** Kind 1 constants sit inside `#pragma yasc c_header`
+blocks — `errno.yc:22` opens one, and the `#define EPERM 1 …` lines are replayed
+verbatim into the generated header (`pp_yasc_c_header`, tccpp.c; the header writer
+in module.c). Checked by nothing. Exported `enum`s already cross both interfaces
+(`test_yasc_modules.py`), but an enum is not preprocessor-visible, and these uses
+in the tree need exactly that:
+
+| Use | Where | Why an enum cannot serve |
+|---|---|---|
+| `#ifndef SEEK_SET` | `stdio/file.yc:20` | a guard asks "is this a macro yet" |
+| `#ifndef POLLIN` | `tests/poll_tests.yc:17` | same |
+| `#ifndef FP_ILOGB0` / `FP_ILOGBNAN` | `math_runtime.yc:29/33` | C *requires* these to be macros in `math.h` |
+| `#if MALLOC_DEBUG`, `#if PUNCH_MIN_PAGES` | `stdlib/malloc.yc` | constant-expression conditionals |
+| `"%ld" PRId64` | `inttypes.h` (100 K1) | string-literal juxtaposition is textual |
+
+**Verified current state of the word** (cross, `-x yc`, 2026-11-29): in yasc mode
+`constexpr` is a **no-op keyword** — it parses, `X` still gets storage (`r X` in
+the object), a missing initializer is accepted; nothing consumes `TOK_constexpr`
+in the parser. It is already lexed as a keyword because `TCC_C23(s)` includes
+`(s)->yasc` (`tcc.h:1136`). No `.yc` file uses it, so redefining it changes no
+existing code. Note this meaning is *stronger* than C23's `constexpr` (a const
+object with static initialization): ours has **no storage** and is macro-backed.
+
+### The declaration
+
+```c
+module errno;
+
+export constexpr int EPERM = 1;            /* Operation not permitted */
+export constexpr long _POSIX_VERSION = 200112L;
+export constexpr int EWOULDBLOCK = EAGAIN;  /* alias to another constexpr */
+```
+
+**Rules.**
+- The initializer must be a compile-time constant expression over literals and
+  earlier `constexpr` names — the evaluator already used for `enum` values and
+  `case` labels. The declared type is checked at the definition
+  (`constexpr short X = 100000;` is an error): this is the safety gain over a
+  bare `#define`, in line with "aim towards safety".
+- **No storage, no symbol**: erased from output. Usable wherever yasc wants a
+  constant expression (array bounds, case labels, static initializers).
+- **Dual nature.** At the declaration the compiler registers the name as a macro
+  whose body is the literal *as spelled with its type suffix* (`200112L`). That
+  single choice keeps every `#ifndef`/`#if` use above working unchanged inside
+  modules and importers, and keeps `sizeof`/conversion behaviour identical to C
+  macros — "compatible with legacy defines" is the implementation, not a wish.
+  The checker *additionally* knows the name as a typed constant, so diagnostics
+  name the declaration, not an expansion — the exact complaint this doc makes
+  about opaque macros.
+- `#undef` or re-`#define` of a `constexpr` name: an error (it would break the
+  typed-constant invariant). Plain `-D` build knobs (`MALLOC_DEBUG`, `YASLIBC_*`)
+  stay plain macros — they are command-line configuration, not module exports.
+- Not an `enum`: related-value groups with a tag keep enums. Not Kind 2: `UINT64_C`
+  stays the separate `cexpr` feature (a generator the *caller* uses). Not Kind 3:
+  shims stay `export inline`.
+
+### The translation is mechanical
+
+- `-fmodule-header=` writes `#define NAME <spelling>` in the slot the c_header
+  blocks occupy (before the declarations). module.c already re-serializes
+  numeric constants *with their type suffix* (`yasc_c_token`, the "numbers keep
+  their type" rule) — emitting the body is existing machinery. For an alias,
+  emit the resolved value: C-visible either way, and `#ifdef` still sees the
+  name.
+- The `.ymi` carries (name, type, literal spelling); an importer gets the same
+  dual nature. Like the generic design above, the interface carries the
+  concrete thing — no import-time machinery.
+- Implementation sketch: at the declaration, desugar to exactly what exists
+  today — a macro-table entry with the literal token (as `#define` does) plus a
+  typed constant for the checker (`IS_ENUM_VAL`-style). The legacy C header and
+  the host gcc/clang build see only the `#define`, so compatibility is by
+  construction.
+
+### What it retires
+
+The c_header `#define` blocks across the migration table (`errno.h`, `signal.h`,
+`fcntl.h`, `langinfo.h`, `limits.h`, `termios.h`, `unistd.h`'s `R_OK`/`SEEK_*`):
+those headers become fully generated *and* still hand C the macros legacy code
+and the host build expect. `MODULE_KEEP_HEADERS` shrinks to headers with real
+Kind 2 or per-target arms.
+
+**Open (resolve before implementing).**
+- **Strings.** `#define _CS_PATH "/bin"` and the `PRId*` family emit fine as
+  `#define`, but `"%" PRId64` juxtaposition on the yasc side needs a rule —
+  allow literal juxtaposition for `constexpr` strings, or keep those in c_header
+  blocks until defined. The array-vs-macro type change (`inttypes.h` row) argues
+  for keeping string K1 textual for now.
+- **Comments.** errno's per-line `/* Operation not permitted */` survive today
+  because the block is replayed verbatim; synthesized `#define`s need a rule for
+  carrying a declaration's comment — likely as a trailing comment on the emitted
+  line.
+- Exact error wording for `#undef` of a `constexpr`.
+
 ## The worked examples already in the tree
 
 - **`byteswap.yc`** — the clean case. Pure functions + `import stdint`, no macros.
@@ -271,8 +380,8 @@ its `.h` to `MODULE_KEEP_HEADERS` if it has K2 macros or serves the host build.
 ### Migration steps, one header at a time
 
 1. Write `<h>.yc`: `module <h>;`, `export` the types and functions, K1 constants as
-   `enum`/`static const`, K3 shims as `export inline`, K2 as a `generic` (or leave
-   to the header).
+   `constexpr` exports (until that lands: `enum`/c_header block), K3 shims as
+   `export inline`, K2 as a `generic` (or leave to the header).
 2. Decide the header: **generated** (no K2, target-independent) or **kept** (K2
    present, or host build needs it). Add to `MODULE_SRCS` (+ `MODULE_KEEP_HEADERS`
    if kept).

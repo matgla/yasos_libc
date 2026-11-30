@@ -1,34 +1,13 @@
-// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
-//
-// Permission is hereby granted, free of charge, to any person obtaining a copy
-// of this software and associated documentation files (the "Software"), to deal
-// in the Software without restriction, including without limitation the rights
-// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-// copies of the Software, and to permit persons to whom the Software is
-// furnished to do so, subject to the following conditions:
-//
-// The above copyright notice and this permission notice shall be included in
-// all copies or substantial portions of the Software.
-//
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-// SOFTWARE.
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
 
-
-/* Written by `tcc -yasc-c-header` from yasc/dirent.h: edit that file, not this one.
-   A yasc unit reads the yasc header itself. */
-#ifdef __YASC__
-#include "yasc/dirent.h"
-#else
-#pragma once
-
+/* C header of yasc module dirent (dirent.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_DIRENT_H
+#define YASC_MODULE_DIRENT_H
 #include <sys/_attrs.h>
-
-typedef struct __dirent_dir DIR;
 
 #define DT_BLK 1
 #define DT_CHR 2
@@ -38,7 +17,20 @@ typedef struct __dirent_dir DIR;
 #define DT_REG 6
 #define DT_SOCK 7
 #define DT_UNKNOWN 0
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr DT_BLK
+#pragma tcc yasc_constexpr DT_CHR
+#pragma tcc yasc_constexpr DT_DIR
+#pragma tcc yasc_constexpr DT_FIFO
+#pragma tcc yasc_constexpr DT_LNK
+#pragma tcc yasc_constexpr DT_REG
+#pragma tcc yasc_constexpr DT_SOCK
+#pragma tcc yasc_constexpr DT_UNKNOWN
+#endif
 
+#ifdef __YASC__
+#pragma yasc import dirent
+#else
 struct dirent {
   unsigned long d_ino;
   unsigned long d_off;
@@ -46,12 +38,11 @@ struct dirent {
   unsigned char d_type;
   char d_name[256];
 };
+typedef struct __dirent_dir DIR;
+int closedir(DIR * dir);
+DIR * opendir(char const * path) __attribute__((__nonnull__(1)));
+DIR * fdopendir(int fd);
+struct dirent * readdir(DIR * dir) __attribute__((__nonnull__(1)));
+#endif
 
-/* closedir first: opendir names it as its deallocator */
-int closedir(DIR *dir);
-DIR *opendir(const char *path) __yl_dealloc(closedir, 1);
-/* on success the DIR took FD over (closedir closes it); on null FD is still the caller's */
-DIR *fdopendir(int fd) __yl_dealloc(closedir, 1);
-/* null at the end of the directory or on an error */
-struct dirent *readdir(DIR *dir);
-#endif /* __YASC__ */
+#endif

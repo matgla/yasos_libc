@@ -18,7 +18,10 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#pragma once
+/* C header of yasc module poll (poll.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_POLL_H
+#define YASC_MODULE_POLL_H
 
 #define POLLIN 0x0001
 #define POLLPRI 0x0002
@@ -32,13 +35,31 @@
 #define POLLWRBAND 0x0200
 #define POLLMSG 0x0400
 #define POLLREMOVE 0x1000
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr POLLIN
+#pragma tcc yasc_constexpr POLLPRI
+#pragma tcc yasc_constexpr POLLOUT
+#pragma tcc yasc_constexpr POLLERR
+#pragma tcc yasc_constexpr POLLHUP
+#pragma tcc yasc_constexpr POLLNVAL
+#pragma tcc yasc_constexpr POLLRDNORM
+#pragma tcc yasc_constexpr POLLRDBAND
+#pragma tcc yasc_constexpr POLLWRNORM
+#pragma tcc yasc_constexpr POLLWRBAND
+#pragma tcc yasc_constexpr POLLMSG
+#pragma tcc yasc_constexpr POLLREMOVE
+#endif
 
+#ifdef __YASC__
+#pragma yasc import poll
+#else
 struct pollfd {
   int fd;
   short events;
   short revents;
 };
-
 typedef unsigned int nfds_t;
+int poll(struct pollfd * ufds, nfds_t nfds, int timeout);
+#endif
 
-extern int poll(struct pollfd *ufds, nfds_t nfds, int timeout);
+#endif

@@ -37,10 +37,11 @@
 
 int sut_atoi(char *s);
 long sut_atol(char *s);
-long sut_strtol(char *s, out char *view *?endptr, int base);
-unsigned long sut_strtoul(char *s, out char *view *?endptr, int base);
-long long sut_strtoll(char *s, out char *view *?endptr, int base);
-unsigned long long sut_strtoull(char *s, out char *view *?endptr, int base);
+long sut_strtol(char *s, out const? char *view *?endptr, int base);
+unsigned long sut_strtoul(char *s, out const? char *view *?endptr, int base);
+long long sut_strtoll(char *s, out const? char *view *?endptr, int base);
+unsigned long long sut_strtoull(char *s, out const? char *view *?endptr,
+                                int base);
 
 /* The library under test carries its own errno (rename_symbols.sh / the QEMU
  * suite rename every libc symbol): `errno` here would never see what it set. */
@@ -59,8 +60,8 @@ static int same(char *what, struct strto_golden *g, int eq, long end, int range,
                 int want_end, int want_range) {
   if (eq && end == want_end && range == want_range)
     return 1;
-  printf("%s(\"%s\", base %d): end %ld range %d, want end %d range %d%s\n", what, g->input, g->base, end, range,
-         want_end, want_range, eq ? "" : " (value differs)");
+  @discard(printf("%s(\"%s\", base %d): end %ld range %d, want end %d range %d%s\n", what, g->input, g->base, end, range,
+                  want_end, want_range, eq ? "" : " (value differs)"));
   return 0;
 }
 
@@ -70,7 +71,8 @@ UTEST(atoi, strtoll_matches_glibc) {
     char *end = nullptr;
     sut_errno = 0;
     long long v = sut_strtoll(g->input, &end, g->base);
-    ASSERT_TRUE(same("strtoll", g, v == g->ll, end - g->input, sut_errno == ERANGE, g->ll_end, g->ll_range));
+    ASSERT_TRUE(same("strtoll", g, v == g->ll, end - g->input,
+                     sut_errno == ERANGE, g->ll_end, g->ll_range));
   }
 }
 
@@ -80,7 +82,8 @@ UTEST(atoi, strtoull_matches_glibc) {
     char *end = nullptr;
     sut_errno = 0;
     unsigned long long v = sut_strtoull(g->input, &end, g->base);
-    ASSERT_TRUE(same("strtoull", g, v == g->ull, end - g->input, sut_errno == ERANGE, g->ull_end, g->ull_range));
+    ASSERT_TRUE(same("strtoull", g, v == g->ull, end - g->input,
+                     sut_errno == ERANGE, g->ull_end, g->ull_range));
   }
 }
 
@@ -92,7 +95,8 @@ UTEST(atoi, strtol_matches_glibc_32) {
     char *end = nullptr;
     sut_errno = 0;
     long v = sut_strtol(g->input, &end, g->base);
-    ASSERT_TRUE(same("strtol", g, v == g->l, end - g->input, sut_errno == ERANGE, g->l_end, g->l_range));
+    ASSERT_TRUE(same("strtol", g, v == g->l, end - g->input,
+                     sut_errno == ERANGE, g->l_end, g->l_range));
   }
 }
 
@@ -102,7 +106,8 @@ UTEST(atoi, strtoul_matches_glibc_32) {
     char *?end = nullptr;
     sut_errno = 0;
     unsigned long v = sut_strtoul(g->input, &end, g->base);
-    ASSERT_TRUE(same("strtoul", g, v == g->ul, end - g->input, sut_errno == ERANGE, g->ul_end, g->ul_range));
+    ASSERT_TRUE(same("strtoul", g, v == g->ul, end - g->input,
+                     sut_errno == ERANGE, g->ul_end, g->ul_range));
   }
 }
 
@@ -114,7 +119,7 @@ UTEST(atoi, atoi_atol_match_glibc_in_range) {
     if (g->base != 10 || g->l_range || g->l < INT_MIN || g->l > INT_MAX)
       continue;
     if (sut_atoi(g->input) != g->l || sut_atol(g->input) != g->l)
-      printf("atoi/atol(\"%s\"): %d / %ld, want %ld\n", g->input, sut_atoi(g->input), sut_atol(g->input), g->l);
+      @discard(printf("atoi/atol(\"%s\"): %d / %ld, want %ld\n", g->input, sut_atoi(g->input), sut_atol(g->input), g->l));
     ASSERT_EQ((int)g->l, sut_atoi(g->input));
     ASSERT_EQ(g->l, sut_atol(g->input));
   }
@@ -166,9 +171,11 @@ UTEST(atoi, binary_prefix) {
   ASSERT_EQ(0xb101ULL, sut_strtoull("0b101", &end, 16));
   ASSERT_EQ('\0', (int)*end);
   /* 32 binary digits: the whole unsigned long, and one past strtol's range */
-  ASSERT_EQ(0xffffffffUL, sut_strtoul("0b11111111111111111111111111111111", &end, 0));
+  ASSERT_EQ(0xffffffffUL,
+            sut_strtoul("0b11111111111111111111111111111111", &end, 0));
   sut_errno = 0;
-  ASSERT_EQ(LONG_MAX, sut_strtol("0b10000000000000000000000000000000", &end, 0));
+  ASSERT_EQ(LONG_MAX,
+            sut_strtol("0b10000000000000000000000000000000", &end, 0));
   ASSERT_EQ(ERANGE, sut_errno);
 }
 
@@ -281,4 +288,21 @@ UTEST(atoi, atoi_atol_limits_leave_errno_alone) {
   (void)sut_atol("-99999999999999999999999");
   (void)sut_atoi("junk");
   ASSERT_EQ(1234, sut_errno);
+}
+
+/* `const?` endptr (stdlib/conv.yc): a `const char *` end, with no cast at
+   the call, as C23 keeps the caller's const -- and a `char *` one still */
+UTEST(atoi, endptr_keeps_the_callers_const) {
+  const char *text = "12 34";
+  const char *cend = nullptr;
+  ASSERT_EQ(12ULL, sut_strtoull("12 34", &cend, 10));
+  ASSERT_TRUE(*cend == ' ');
+  ASSERT_EQ(34L, sut_strtol(cend, &cend, 10));
+  ASSERT_TRUE(*cend == '\0');
+  unused(text);
+
+  char buf[] = "-7x";
+  char *end = nullptr;
+  ASSERT_EQ(-7LL, sut_strtoll(buf, &end, 10));
+  ASSERT_TRUE(*end == 'x');
 }

@@ -132,7 +132,7 @@ static void fake_syscall(int number, void *args, inout syscall_result *result) {
       n = k.chunk;
     void *?buf = ctx->buf;
     if (buf)
-      memcpy(buf, content + k.pos, n);
+      @discard(memcpy(buf, content + k.pos, n));
     k.pos += n;
     *ctx->result = cast<int(ssize_t)>(n);
   } else if (number == sys_close) {
@@ -159,7 +159,7 @@ static int I(uid_t id) {
 static void reset(void) {
   RESET_FAKE(trigger_supervisor_call);
   trigger_supervisor_call_fake.custom_fake = fake_syscall;
-  memset(&k, 0, sizeof k);
+  @discard(memset(&k, 0, sizeof k));
   k.open_err = ENOENT;
   k.id_err = LIBC_ENOSYS;
   sut_endpwent(); /* what an earlier test left open */
@@ -270,10 +270,10 @@ UTEST(pwd, reads_of_a_few_bytes_give_the_same_entries) {
 
 UTEST(pwd, a_line_longer_than_every_buffer_is_read_whole) {
   static char big[800] = {};
-  strcpy(big, "first:x:5:5::/:/bin/sh\nbig:x:500:500:");
+  @discard(strcpy(big, "first:x:5:5::/:/bin/sh\nbig:x:500:500:"));
   for (int i = 0; i < 60; ++i)
-    strcat(big, "0123456789");
-  strcat(big, ":/home/big:/bin/sh\nafter:x:501:501:A:/:/bin/sh\n");
+    @discard(strcat(big, "0123456789"));
+  @discard(strcat(big, ":/home/big:/bin/sh\nafter:x:501:501:A:/:/bin/sh\n"));
   reset();
   k.content = big;
   k.chunk = 50;

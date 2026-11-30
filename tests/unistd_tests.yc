@@ -1,0 +1,137 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* <unistd.h> (unistd.yc and its parts, yasc: `make qemu` runs this on QEMU)
+ * against POSIX.1-2024 XSH getopt(), confstr(), sysconf(), swab() and
+ * getlogin_r(). */
+
+#include "utest.h"
+
+#include <string.h>
+
+extern char *?sut_optarg;
+extern int sut_optind, sut_opterr, sut_optopt;
+int sut_getopt(int argc, char *?@(c_api(char *const)) argv[], char *optstring);
+size_t sut_confstr(int name, ?out char buf[?len], size_t len);
+long sut_sysconf(int name);
+void sut_swab(void *src, out void *dest, ssize_t nbytes);
+int sut_getlogin_r(?out char name[size], size_t size);
+
+/* <unistd.h>'s numbers (unistd/conf.yc) */
+#define CS_PATH 1
+#define SC_PAGESIZE 2
+
+static void restart(void) {
+  sut_optind = 1;
+  sut_opterr = 0;
+  sut_optarg = nullptr;
+}
+
+UTEST(unistd, getopt_flags_and_arguments) {
+  const char *argv[] = {"prog", "-ab", "-c", "value", "-dX", "file"};
+  restart();
+  ASSERT_EQ('a', sut_getopt(6, argv, "abc:d:"));
+  ASSERT_EQ('b', sut_getopt(6, argv, "abc:d:"));
+  ASSERT_EQ('c', sut_getopt(6, argv, "abc:d:"));
+  ASSERT_STREQ("value", sut_optarg);
+  ASSERT_EQ('d', sut_getopt(6, argv, "abc:d:"));
+  ASSERT_STREQ("X", sut_optarg);
+  ASSERT_EQ(-1, sut_getopt(6, argv, "abc:d:"));
+  ASSERT_EQ(5, sut_optind); /* the first operand */
+}
+
+/* argv as main gets it: argv[argc] is a null, so its elements are '?' */
+UTEST(unistd, getopt_null_terminated_argv) {
+  const char *?argv[] = {"prog", "-a", "file", nullptr};
+  restart();
+  ASSERT_EQ('a', sut_getopt(3, argv, "a"));
+  ASSERT_EQ(-1, sut_getopt(3, argv, "a"));
+  ASSERT_EQ(2, sut_optind);
+}
+
+UTEST(unistd, getopt_double_dash_and_lone_dash) {
+  const char *argv[] = {"prog", "-a", "--", "-b"};
+  restart();
+  ASSERT_EQ('a', sut_getopt(4, argv, "ab"));
+  ASSERT_EQ(-1, sut_getopt(4, argv, "ab"));
+  ASSERT_EQ(3, sut_optind); /* past "--" */
+
+  const char *argv2[] = {"prog", "-", "-a"};
+  restart();
+  ASSERT_EQ(-1, sut_getopt(3, argv2, "a"));
+  ASSERT_EQ(1, sut_optind); /* "-" is an operand */
+}
+
+UTEST(unistd, getopt_unknown_and_missing) {
+  const char *argv[] = {"prog", "-x", "-c"};
+  restart();
+  ASSERT_EQ('?', sut_getopt(3, argv, "c:"));
+  ASSERT_EQ('x', sut_optopt);
+  ASSERT_EQ('?', sut_getopt(3, argv, "c:"));
+  ASSERT_EQ('c', sut_optopt);
+  ASSERT_EQ(3, sut_optind);
+
+  restart();
+  ASSERT_EQ('?', sut_getopt(3, argv, ":c:"));
+  ASSERT_EQ(':', sut_getopt(3, argv, ":c:")); /* leading ':': missing is ':' */
+}
+
+UTEST(unistd, getopt_starts_over_at_zero) {
+  const char *argv[] = {"prog", "-ab"};
+  restart();
+  ASSERT_EQ('a', sut_getopt(2, argv, "ab"));
+  sut_optind = 0; /* GNU: start over, mid-element too */
+  ASSERT_EQ('a', sut_getopt(2, argv, "ab"));
+  ASSERT_EQ('b', sut_getopt(2, argv, "ab"));
+  ASSERT_EQ(-1, sut_getopt(2, argv, "ab"));
+}
+
+UTEST(unistd, confstr_path) {
+  char buf[32] = undefined;
+  const size_t need = sut_confstr(CS_PATH, buf, sizeof buf);
+  ASSERT_EQ(strlen("/bin:/usr/bin") + 1, need);
+  ASSERT_STREQ("/bin:/usr/bin", buf);
+  char small[5] = undefined;
+  ASSERT_EQ(need, sut_confstr(CS_PATH, small, sizeof small));
+  ASSERT_STREQ("/bin", small); /* truncated, still terminated */
+  ASSERT_EQ(need, sut_confstr(CS_PATH, nullptr, 0));
+  ASSERT_EQ(0u, sut_confstr(-5, buf, sizeof buf));
+}
+
+UTEST(unistd, sysconf_answers) {
+  ASSERT_EQ(4096, sut_sysconf(SC_PAGESIZE));
+  ASSERT_EQ(-1, sut_sysconf(100000)); /* not a name: EINVAL */
+}
+
+UTEST(unistd, swab_pairs) {
+  char src[] = "abcdefg";
+  char dst[8] = {0};
+  sut_swab(src, dst, 7); /* the odd byte is left alone */
+  ASSERT_EQ(0, memcmp(dst, "badcfe", 6));
+  ASSERT_TRUE(dst[6] == 0);
+}
+
+UTEST(unistd, getlogin_r_range) {
+  char name[16] = undefined;
+  ASSERT_EQ(0, sut_getlogin_r(name, sizeof name));
+  ASSERT_STREQ("root", name);
+  char tiny[4] = undefined;
+  ASSERT_EQ(34, sut_getlogin_r(tiny, sizeof tiny)); /* ERANGE */
+}

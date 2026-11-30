@@ -1,0 +1,130 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE
+
+module sys.mman;
+
+/* <sys/mman.h>: mappings.  The kernel reads it too (source/libc_imports.h):
+ * the MAP_ and PROT_ numbers and mmap_context are what sys_mmap takes. */
+
+#include <stddef.h>
+
+export public {
+  constexpr int PROT_NONE = 0x0;
+  constexpr int PROT_READ = 0x1;
+  constexpr int PROT_WRITE = 0x2;
+  constexpr int PROT_EXEC = 0x4;
+
+  constexpr int MAP_SHARED = 0x01;
+  constexpr int MAP_PRIVATE = 0x02;
+
+  constexpr int MAP_FIXED = 0x10;        /* Interpret addr exactly */
+  constexpr int MAP_ANONYMOUS = 0x20;    /* don't use a file */
+  constexpr int MAP_GROWSDOWN = 0x0100;  /* stack-like segment */
+  constexpr int MAP_DENYWRITE = 0x0800;  /* ETXTBSY */
+  constexpr int MAP_EXECUTABLE = 0x1000; /* mark it as an executable */
+  constexpr int MAP_LOCKED = 0x2000;     /* pages are locked */
+  constexpr int MAP_NORESERVE = 0x4000;  /* don't check for reservations */
+  constexpr int MAP_POPULATE = 0x8000;
+  /* Need not be zero, only not another process's data. */
+  constexpr int MAP_UNINITIALIZED = 0x4000000;
+  /* YasOS: a program with data it knows is hot keeps its heap out of the way with
+   * MAP_SLOW (prefer the slowest memory with room) and places that data with
+   * MAP_FAST (the fastest memory, or MAP_FAILED). */
+  constexpr int MAP_SLOW = 0x100000;
+  constexpr int MAP_FAST = 0x200000;
+  /* YasOS: short-lived blocks -- the highest free run of the slowest memory, apart
+   * from what grows up from the bottom and stays (a compiler's tables), which
+   * without an MMU would otherwise be left in pieces between them. */
+  constexpr int MAP_TOP = 0x400000;
+  constexpr int MAP_ANON = MAP_ANONYMOUS;
+  constexpr int MAP_FILE = 0;
+
+  constexpr void *MAP_FAILED = unsafe_cast<addr(void *)>(-1);
+  typedef struct mmap_context {
+    void *?addr; /* a hint, or null: anywhere */
+    int length;
+    int prot;
+    int flags;
+    int fd;
+    int offset;
+    void **result;
+  } mmap_context;
+  /* the pages are the caller's to write: inout */
+  inout void *borrows(static) mmap(inout void *?addr, int len, int prot,
+                                   int flags, int fd, int offset);
+  int munmap(inout void *?addr, int len);
+  inout void *borrows(static) mremap(inout void *?addr, int old_len,
+                                     int new_len, int flags);
+  int mprotect(inout void *addr, size_t len, int prot);
+}
+
+import syscalls;
+#include <sys/syscall.h>
+
+/* A mapping's address is not an object: it is a page-aligned hint in or out of
+ * the kernel's own address space, and <sys/mman.h> declares these in C too. */
+inout void *borrows(static) mmap(inout void *?addr, int len, int prot,
+                                 int flags, int fd, int offset) {
+  void *result = nullptr;
+  const mmap_context context = {
+      .addr = addr,
+      .length = len,
+      .prot = prot,
+      .flags = flags,
+      .fd = fd,
+      .offset = offset,
+      .result = &result,
+  };
+  @discard(trigger_syscall(sys_mmap, &context));
+  return result;
+}
+
+int munmap(inout void *?addr, int len) {
+  const munmap_context context = {
+      .addr = addr,
+      .length = len,
+  };
+  return trigger_syscall(sys_munmap, &context);
+}
+
+inout void *borrows(static) mremap(inout void *?addr, int old_len, int new_len,
+                                   int flags) {
+  void *result = nullptr;
+  const mremap_context context = {
+      .addr = addr,
+      .old_length = old_len,
+      .new_length = new_len,
+      .flags = flags,
+      .result = &result,
+  };
+  @discard(trigger_syscall(sys_mremap, &context));
+  return result;
+}
+
+int mprotect(inout void *addr, size_t len, int prot) {
+  int result;
+  const mprotect_context context = {
+      .addr = addr,
+      .length = len,
+      .prot = prot,
+  };
+  result = trigger_syscall(sys_mprotect, &context);
+  return result;
+}

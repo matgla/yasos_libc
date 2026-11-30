@@ -20,10 +20,15 @@
  SOFTWARE.
  */
 
-#pragma once
+/* C header of yasc module sys.klog (klog.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_SYS_KLOG_H
+#define YASC_MODULE_SYS_KLOG_H
 
-/* Control kernel log output on the console UART.
-   enable=1: allow kernel log output (default).
-   enable=0: suppress kernel log output.
-   Returns 0 on success. */
+#ifdef __YASC__
+#pragma yasc import sys.klog
+#else
 int klog_ctl(int enable);
+#endif
+
+#endif

@@ -1,0 +1,55 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+
+module linux.vt;
+
+export public {
+  constexpr int VT_OPENQRY = 0x5600;
+  constexpr int VT_GETMODE = 0x5601;
+  constexpr int VT_SETMODE = 0x5602;
+  constexpr int VT_GETSTATE = 0x5603;
+  constexpr int VT_SENDSIG = 0x5604;
+  constexpr int VT_RELDISP = 0x5605;
+  constexpr int VT_ACTIVATE = 0x5606;
+  constexpr int VT_WAITACTIVE = 0x5607;
+  constexpr int VT_DISALLOCATE = 0x5608;
+  constexpr int VT_RESIZE = 0x5609;
+  constexpr int VT_RESIZEX = 0x560A;
+  constexpr int VT_LOCKSWITCH = 0x560B;
+  constexpr int VT_UNLOCKSWITCH = 0x560C;
+
+  constexpr int VT_AUTO = 0x00;
+  constexpr int VT_PROCESS = 0x01;
+  constexpr int VT_ACKACQ = 0x02;
+
+  struct vt_mode {
+  	char mode;
+  	char waitv;
+  	short relsig;
+  	short acqsig;
+  	short frsig;
+  };
+
+  struct vt_stat {
+  	unsigned short v_active;
+  	unsigned short v_signal;
+  	unsigned short v_state;
+  };
+
+  struct vt_sizes {
+  	unsigned short v_rows;
+  	unsigned short v_cols;
+  	unsigned short v_scrollsize;
+  };
+
+  struct vt_consize {
+  	unsigned short v_rows;
+  	unsigned short v_cols;
+  	unsigned short v_vlin;
+  	unsigned short v_clin;
+  	unsigned short v_vcol;
+  	unsigned short v_ccol;
+  };
+}

@@ -1,0 +1,185 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module stdlib.process;
+
+/* Process termination and commands of <stdlib.h> (C 7.24.4, POSIX): exit and
+ * its handlers, quick_exit, _Exit, abort, system.  A part of the `stdlib`
+ * umbrella (stdlib.yc), whose C header holds the public block. */
+
+export public {
+  constexpr int EXIT_SUCCESS = 0;
+  constexpr int EXIT_FAILURE = 1;
+  /* POSIX: <stdlib.h> gives WEXITSTATUS .. WUNTRACED as <sys/wait.h> does */
+#include <sys/wait.h>
+
+  /* atexit handlers, stdio flushed, then _Exit */
+  @noreturn void exit(int status);
+  /* no handlers, no flushing */
+  @noreturn void _Exit(int status);
+  /* SIGABRT; the process ends even when a handler returns */
+  @noreturn void abort(void);
+  /* 0, or nonzero when ATEXIT_MAX handlers are registered already; they run
+     last registered first */
+  int atexit(void (*func)(void));
+  /* quick_exit runs only the at_quick_exit handlers (last first), then _Exit */
+  @noreturn void quick_exit(int status);
+  int at_quick_exit(void (*func)(void));
+#ifndef YASLIBC_NOOS
+  /* the command's exit status, 128 + the signal that stopped the shell, or -1 */
+  int system(char *?cmd);
+#endif
+}
+
+export private {
+  /* SunOS/glibc: a handler that also gets the exit status and ARG; shares
+     atexit's table and order */
+  int on_exit(void (*func)(int, void *), void *arg);
+  /* the exit path past the handlers' registration (destructors, handlers,
+     stdio flushed, _exit): exit() and the no-OS start code */
+  @noreturn void __libc_finalize_and_exit(int status);
+  /* crt1.c sets them: the program's destructor table and the GOT it runs with */
+  void *?__yasos_fini_table;
+  void *?__yasos_fini_got;
+}
+
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <signal.h>
+
+import stdio *;
+import unistd: execv, _exit;
+import signal: raise;
+
+/* C and POSIX's ATEXIT_MAX ask for at least 32 handlers; each slot is a
+ * function pointer + an arg pointer in per-process .bss. */
+#define ATEXIT_MAX 32
+#define QUICK_EXIT_MAX 32
+
+// suppress noreturn that returns
+extern @noreturn void __libc_finalize_and_exit(int status);
+
+@noreturn void exit(int status) {
+  __libc_finalize_and_exit(status);
+}
+
+/* The no-OS build has no processes to run a shell in. */
+#ifndef YASLIBC_NOOS
+/* arm/vfork.S: the child runs in the parent's memory until it execs */
+pid_t vfork(void);
+int system(char *?cmd) {
+  const char *?argv[] = {"/bin/sh", "-c", cmd, nullptr};
+  pid_t pid;
+  int ret = undefined;
+  pid = vfork();
+  if (pid < 0)
+    return -1;
+  if (!pid) {
+    /* argv is this call's list of borrowed names: execv only reads it. */
+    @discard(execv(argv[0], unsafe_cast<qual(char *view *)>(argv)));
+    exit(1);
+  }
+  if (waitpid(pid, &ret, 0) != pid)
+    return -1;
+  /* POSIX asks for the command's exit status, not the raw wait status: a shell
+   * that stopped for a signal answers 128+signal, the way /bin/sh does. */
+  if ((ret & 0x7f) == 0)
+    return (ret >> 8) & 0xff;
+  return 128 + (ret & 0x7f);
+}
+#endif
+
+/* ISO C forbids direct conversion between function pointers and void *.
+ * Use a union to store arbitrary handler types without violating pedantic. */
+typedef union {
+  void (*as_void)(void);
+  void (*as_exit)(int, void *);
+  void *as_ptr;
+} atexit_handler;
+
+atexit_handler atexit_func[ATEXIT_MAX];
+const void *?atexit_arg[ATEXIT_MAX];
+int atexit_cnt;
+void *?__yasos_fini_table;
+void *?__yasos_fini_got;
+
+extern void __call_with_got(void (*func)(void), void *got_base);
+
+int on_exit(void (*func)(int, void *), void *arg) {
+  if (atexit_cnt >= ATEXIT_MAX)
+    return -1;
+  atexit_func[atexit_cnt].as_exit = func;
+  atexit_arg[atexit_cnt] = arg;
+  atexit_cnt++;
+  return 0;
+}
+
+int atexit(void (*func)(void)) {
+  if (atexit_cnt >= ATEXIT_MAX)
+    return -1;
+  atexit_func[atexit_cnt].as_void = func;
+  atexit_arg[atexit_cnt] = nullptr;
+  atexit_cnt++;
+  return 0;
+}
+
+@noreturn void _Exit(int status) {
+  _exit(status);
+}
+
+@noreturn void abort(void) {
+  @discard(raise(SIGABRT));
+  /* a handler returned: the process ends all the same, as a SIGABRT would */
+  _exit(128 + SIGABRT);
+}
+
+void (*quick_exit_func[QUICK_EXIT_MAX])(void);
+int quick_exit_cnt;
+
+int at_quick_exit(void (*func)(void)) {
+  if (quick_exit_cnt >= QUICK_EXIT_MAX)
+    return -1;
+  quick_exit_func[quick_exit_cnt++] = func;
+  return 0;
+}
+
+@noreturn void quick_exit(int status) {
+  while (quick_exit_cnt > 0)
+    quick_exit_func[--quick_exit_cnt]();
+  _exit(status);
+}
+
+void __libc_finalize_and_exit(int status) {
+#ifndef YASLIBC_NOOS
+  /* Run destructors from the YAFF initfini table.
+   * These are raw code addresses (not thunked), so we call them
+   * via __call_with_got which switches R9 to the originating
+   * module's GOT base. The table is raw memory: its entries are not
+   * yasc values, so the walk stays in one unsafe boundary. */
+  unsafe {
+    void *ft = __yasos_fini_table;
+    __yasos_fini_table = nullptr;
+    if (ft && __yasos_fini_got) {
+      unsigned int *tbl = cast<ptr(unsigned int *)>(ft);
+      unsigned int init_count = tbl[0];
+      unsigned int fini_count = tbl[1];
+      for (unsigned int i = fini_count; i > 0;) {
+        --i;
+        void (*fn)(void) =
+            unsafe_cast<fn(void (*)(void))>(&tbl[2 + init_count + i]);
+        __call_with_got(fn, __yasos_fini_got);
+      }
+    }
+  }
+#endif
+  /* Run atexit/on_exit handlers (LIFO) */
+  while (atexit_cnt > 0) {
+    --atexit_cnt;
+    (atexit_func[atexit_cnt].as_exit)(status, atexit_arg[atexit_cnt]);
+  }
+  @discard(fflush(stdout));
+  @discard(fflush(stderr));
+  _exit(status);
+}

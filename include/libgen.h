@@ -1,9 +1,4 @@
-/* Written by `tcc -yasc-c-header` from yasc/libgen.h: edit that file, not this one.
-   A yasc unit reads the yasc header itself. */
-#ifdef __YASC__
-#include "yasc/libgen.h"
-#else
-// Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -23,14 +18,16 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#pragma once
+/* C header of yasc module libgen (libgen.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_LIBGEN_H
+#define YASC_MODULE_LIBGEN_H
 
+#ifdef __YASC__
+#pragma yasc import libgen
+#else
+char * dirname(char path[]);
+char * basename(char path[]);
+#endif
 
-/* PATH is read up to its NUL, however long (POSIX).  tcc checks each call
-   (sys/_attrs.h): a buffer the caller names with no NUL inside it ends the
-   program instead of being read past its end. */
-/* never null: "." for a null or empty PATH; PATH's NUL is inside the buffer
-   the caller names (tcc checks each call) */
-char *dirname(char path[]) __yl_cstr(1);
-char *basename(char path[]) __yl_cstr(1);
-#endif /* __YASC__ */
+#endif

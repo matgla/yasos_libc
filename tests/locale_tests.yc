@@ -1,0 +1,143 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* <locale.h> (locale.yc) against the POSIX.1-2024 pages of setlocale,
+ * localeconv, newlocale, duplocale, freelocale, uselocale and
+ * getlocalename_l, for a system whose one locale is "C".  The types and
+ * constants are libc's, named through the module (lc.): newlib's <time.h>,
+ * which utest.h brings, has another locale_t. */
+
+#include <errno.h>
+#include <limits.h>
+#include <string.h>
+
+#include "utest.h"
+
+import locale as lc;
+
+/* libc's number (errno.yc); newlib's differs */
+#define LIBC_ENOSYS 38
+
+extern int sut_errno;
+
+char *?borrows(static) sut_setlocale(int category, char *?locale);
+struct lc.lconv *borrows(static) sut_localeconv(void);
+lc.locale_t sut_newlocale(int category_mask, char *locale, lc.locale_t base);
+lc.locale_t sut_duplocale(lc.locale_t locale);
+void sut_freelocale(lc.locale_t locale);
+lc.locale_t sut_uselocale(lc.locale_t locale);
+const char *?borrows(static) sut_getlocalename_l(int category, lc.locale_t locale);
+
+/* utest cannot print a plain char */
+static int number(char c) {
+  return c;
+}
+
+static int is_c(char *?name) {
+  return name != nullptr && strcmp(name, "C") == 0;
+}
+
+UTEST(locale, setlocale_queries_and_sets_the_c_locale) {
+  for (int category = lc.LC_NUMERIC; category <= lc.LC_ALL; category++) {
+    ASSERT_TRUE(is_c(sut_setlocale(category, nullptr)));
+    ASSERT_TRUE(is_c(sut_setlocale(category, "C")));
+    ASSERT_TRUE(is_c(sut_setlocale(category, "POSIX")));
+    ASSERT_TRUE(is_c(sut_setlocale(category, "C.UTF-8")));
+    ASSERT_TRUE(is_c(sut_setlocale(category, "")));
+  }
+}
+
+UTEST(locale, setlocale_refuses_what_it_does_not_have) {
+  ASSERT_TRUE(sut_setlocale(lc.LC_ALL, "en_US.UTF-8") == nullptr);
+  ASSERT_TRUE(sut_setlocale(lc.LC_CTYPE, "c") == nullptr);
+  ASSERT_TRUE(sut_setlocale(lc.LC_CTYPE, "C ") == nullptr);
+  ASSERT_TRUE(sut_setlocale(-1, "C") == nullptr);
+  ASSERT_TRUE(sut_setlocale(lc.LC_ALL + 1, nullptr) == nullptr);
+  ASSERT_TRUE(is_c(sut_setlocale(lc.LC_ALL, nullptr)));
+}
+
+UTEST(locale, localeconv_gives_the_c_locale_values) {
+  const struct lc.lconv * c = sut_localeconv();
+  ASSERT_STREQ(".", c->decimal_point);
+  ASSERT_STREQ("", c->thousands_sep);
+  ASSERT_STREQ("", c->grouping);
+  ASSERT_STREQ("", c->int_curr_symbol);
+  ASSERT_STREQ("", c->currency_symbol);
+  ASSERT_STREQ("", c->mon_decimal_point);
+  ASSERT_STREQ("", c->mon_thousands_sep);
+  ASSERT_STREQ("", c->mon_grouping);
+  ASSERT_STREQ("", c->positive_sign);
+  ASSERT_STREQ("", c->negative_sign);
+  ASSERT_EQ(CHAR_MAX, number(c->int_frac_digits));
+  ASSERT_EQ(CHAR_MAX, number(c->frac_digits));
+  ASSERT_EQ(CHAR_MAX, number(c->p_cs_precedes));
+  ASSERT_EQ(CHAR_MAX, number(c->p_sep_by_space));
+  ASSERT_EQ(CHAR_MAX, number(c->n_cs_precedes));
+  ASSERT_EQ(CHAR_MAX, number(c->n_sep_by_space));
+  ASSERT_EQ(CHAR_MAX, number(c->p_sign_posn));
+  ASSERT_EQ(CHAR_MAX, number(c->n_sign_posn));
+  ASSERT_EQ(CHAR_MAX, number(c->int_p_cs_precedes));
+  ASSERT_EQ(CHAR_MAX, number(c->int_p_sep_by_space));
+  ASSERT_EQ(CHAR_MAX, number(c->int_n_cs_precedes));
+  ASSERT_EQ(CHAR_MAX, number(c->int_n_sep_by_space));
+  ASSERT_EQ(CHAR_MAX, number(c->int_p_sign_posn));
+  ASSERT_EQ(CHAR_MAX, number(c->int_n_sign_posn));
+}
+
+UTEST(locale, the_masks_are_one_bit_per_category) {
+  ASSERT_EQ(1 << lc.LC_CTYPE, lc.LC_CTYPE_MASK);
+  ASSERT_EQ(lc.LC_CTYPE_MASK | lc.LC_NUMERIC_MASK | lc.LC_TIME_MASK | lc.LC_COLLATE_MASK |
+            lc.LC_MONETARY_MASK | lc.LC_MESSAGES_MASK,
+            lc.LC_ALL_MASK);
+}
+
+/* the stubs: each fails with ENOSYS and hands out no locale */
+UTEST(locale, newlocale_is_not_implemented) {
+  sut_errno = 0;
+  ASSERT_EQ(0, sut_newlocale(lc.LC_ALL_MASK, "C", 0));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+}
+
+UTEST(locale, duplocale_is_not_implemented) {
+  sut_errno = 0;
+  ASSERT_EQ(0, sut_duplocale(lc.LC_GLOBAL_LOCALE));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+}
+
+UTEST(locale, uselocale_is_not_implemented) {
+  sut_errno = 0;
+  ASSERT_EQ(0, sut_uselocale(0));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+}
+
+UTEST(locale, freelocale_does_nothing) {
+  sut_errno = 1234;
+  sut_freelocale(0);
+  ASSERT_EQ(1234, sut_errno);
+}
+
+UTEST(locale, getlocalename_l_names_every_category) {
+  for (int category = lc.LC_NUMERIC; category <= lc.LC_ALL; category++)
+    ASSERT_TRUE(
+        is_c(sut_getlocalename_l(category, lc.LC_GLOBAL_LOCALE)));
+  ASSERT_TRUE(sut_getlocalename_l(-1, lc.LC_GLOBAL_LOCALE) == nullptr);
+  ASSERT_TRUE(sut_getlocalename_l(lc.LC_ALL + 1, lc.LC_GLOBAL_LOCALE) ==
+              nullptr);
+}

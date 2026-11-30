@@ -18,8 +18,76 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+module langinfo;
+
+export public {
+#include <sys/_attrs.h>
+#include <locale.h>
+#include <nl_types.h>
+
+  /* nl_langinfo items (POSIX <langinfo.h>). Only the C locale exists, so every
+   * item has one fixed answer (langinfo.yc). */
+  constexpr int CODESET = 1;
+  constexpr int D_T_FMT = 2;
+  constexpr int D_FMT = 3;
+  constexpr int T_FMT = 4;
+  constexpr int T_FMT_AMPM = 5;
+  constexpr int AM_STR = 6;
+  constexpr int PM_STR = 7;
+  constexpr int DAY_1 = 8;
+  constexpr int DAY_2 = 9;
+  constexpr int DAY_3 = 10;
+  constexpr int DAY_4 = 11;
+  constexpr int DAY_5 = 12;
+  constexpr int DAY_6 = 13;
+  constexpr int DAY_7 = 14;
+  constexpr int ABDAY_1 = 15;
+  constexpr int ABDAY_2 = 16;
+  constexpr int ABDAY_3 = 17;
+  constexpr int ABDAY_4 = 18;
+  constexpr int ABDAY_5 = 19;
+  constexpr int ABDAY_6 = 20;
+  constexpr int ABDAY_7 = 21;
+  constexpr int MON_1 = 22;
+  constexpr int MON_2 = 23;
+  constexpr int MON_3 = 24;
+  constexpr int MON_4 = 25;
+  constexpr int MON_5 = 26;
+  constexpr int MON_6 = 27;
+  constexpr int MON_7 = 28;
+  constexpr int MON_8 = 29;
+  constexpr int MON_9 = 30;
+  constexpr int MON_10 = 31;
+  constexpr int MON_11 = 32;
+  constexpr int MON_12 = 33;
+  constexpr int ABMON_1 = 34;
+  constexpr int ABMON_2 = 35;
+  constexpr int ABMON_3 = 36;
+  constexpr int ABMON_4 = 37;
+  constexpr int ABMON_5 = 38;
+  constexpr int ABMON_6 = 39;
+  constexpr int ABMON_7 = 40;
+  constexpr int ABMON_8 = 41;
+  constexpr int ABMON_9 = 42;
+  constexpr int ABMON_10 = 43;
+  constexpr int ABMON_11 = 44;
+  constexpr int ABMON_12 = 45;
+  constexpr int RADIXCHAR = 46;
+  constexpr int THOUSEP = 47;
+  constexpr int YESEXPR = 48;
+  constexpr int NOEXPR = 49;
+  constexpr int CRNCYSTR = 50;
+  constexpr int ERA = 51;
+  constexpr int ERA_D_FMT = 52;
+  constexpr int ALT_DIGITS = 53;
+  constexpr int ERA_D_T_FMT = 54;
+  constexpr int ERA_T_FMT = 55;
+
+  const char *@(borrows(static), c_api(char *)) nl_langinfo(nl_item item);
+  const char *@(borrows(static), c_api(char *)) nl_langinfo_l(nl_item item, locale_t locale);
+}
+
 #include "internal/rorel.h"
-#include <langinfo.h>
 
 #include <stddef.h>
 
@@ -27,7 +95,7 @@
 
 /* The C locale's answer for each item (POSIX, XBD 7.3); "" for the items the
  * C locale leaves empty and for anything unknown. */
-static const char *ROREL const c_locale_items[] = {
+const char *ROREL const c_locale_items[] = {
     [CODESET] = "UTF-8",
     [D_T_FMT] = "%a %b %e %H:%M:%S %Y",
     [D_FMT] = "%m/%d/%y",

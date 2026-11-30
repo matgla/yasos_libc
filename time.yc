@@ -1,0 +1,28 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module time;
+
+/* <time.h>, an umbrella module (docs/porting_headers_to_modules.md): it
+ * re-exports, by name, what C and POSIX.1-2024 put in <time.h> from the
+ * parts that define it -- time.clock (clock, clock_gettime), time.zone (struct
+ * tm, the zone, broken-down time), time.format (strftime, strptime) -- and
+ * from syscalls (time, nanosleep: one syscall each, which libc's lower layers
+ * need without the rest).  Its C header, include/time.h, written by `make
+ * headers`, declares exactly those.
+ *
+ * A module below <time.h> -- syscalls, unistd.proc -- imports what it needs
+ * from syscalls instead of the umbrella. */
+
+export public {
+  /* gettimeofday and its kin, which <time.h> has always brought */
+#include <sys/time.h>
+  import syscalls: time, nanosleep;
+  import time.clock: clock_t, clock, clock_gettime;
+  import time.zone: tm, timezone, daylight, tzname, tzset, localtime,
+                    localtime_r, gmtime, gmtime_r, mktime, timegm, asctime,
+                    asctime_r, ctime, ctime_r;
+  import time.format: strftime, strptime;
+}

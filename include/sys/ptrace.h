@@ -20,66 +20,31 @@
  SOFTWARE.
  */
 
-/* ptrace(2), with Linux's request numbers and register layouts.
- *
- * A tracee stops, and its tracer's waitpid reports WIFSTOPPED with:
- *   SIGTRAP  at exec (before the first instruction) and at a breakpoint, which
- *            is the Thumb instruction UDF #1 (0xde01, YASOS_PTRACE_BREAKPOINT);
- *            pc is the breakpoint's address
- *   SIGILL, SIGSEGV, SIGBUS, SIGFPE  at a fault, instead of being killed
- *   SIGSTOP  after PTRACE_ATTACH or PTRACE_INTERRUPT
- *
- * A traced process runs its executable from RAM, even from the XIP romfs, so
- * POKETEXT can plant breakpoints in it; code still in flash (its shared
- * libraries) cannot be written.  PTRACE_ATTACH is limited to descendants of
- * the caller.  There are no signal handlers: a signal passed to PTRACE_CONT or
- * PTRACE_DETACH kills the tracee with it, and PTRACE_KILL is SIGKILL.
- * PTRACE_SINGLESTEP is not there (ENOSYS); a debugger steps with breakpoints.
- * A tracee blocked in a system call stops for PTRACE_ATTACH/INTERRUPT only
- * once that call returns. */
-
-#pragma once
-
+/* C header of yasc module sys.ptrace (ptrace.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_SYS_PTRACE_H
+#define YASC_MODULE_SYS_PTRACE_H
 #include <sys/types.h>
 
-enum __ptrace_request {
-  PTRACE_TRACEME = 0,
-  PTRACE_PEEKTEXT = 1,
-  PTRACE_PEEKDATA = 2,
-  PTRACE_PEEKUSER = 3,
-  PTRACE_POKETEXT = 4,
-  PTRACE_POKEDATA = 5,
-  PTRACE_POKEUSER = 6,
-  PTRACE_CONT = 7,
-  PTRACE_KILL = 8,
-  PTRACE_SINGLESTEP = 9,
-  PTRACE_GETREGS = 12,
-  PTRACE_SETREGS = 13,
-  PTRACE_ATTACH = 16,
-  PTRACE_DETACH = 17,
-  PTRACE_GETVFPREGS = 27,
-  PTRACE_SETVFPREGS = 28,
-  PTRACE_INTERRUPT = 0x4207,
-};
-
-/* The breakpoint instruction: UDF #1, a 16-bit Thumb encoding. */
 #define YASOS_PTRACE_BREAKPOINT 0xde01
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr YASOS_PTRACE_BREAKPOINT
+#endif
 
-/* PTRACE_GETREGS / SETREGS, and PEEKUSER / POKEUSER at byte offsets into it:
- * r0-r12, sp, lr, pc, xpsr and orig_r0 (always 0 here), as on Linux/ARM.
- * Writing pc keeps the Thumb state; writing sp moves the stopped frame. */
+#ifdef __YASC__
+#pragma yasc import sys.ptrace
+#else
+enum __ptrace_request {
+  PTRACE_TRACEME = 0, PTRACE_PEEKTEXT = 1, PTRACE_PEEKDATA = 2, PTRACE_PEEKUSER = 3, PTRACE_POKETEXT = 4, PTRACE_POKEDATA = 5, PTRACE_POKEUSER = 6, PTRACE_CONT = 7, PTRACE_KILL = 8, PTRACE_SINGLESTEP = 9, PTRACE_GETREGS = 12, PTRACE_SETREGS = 13, PTRACE_ATTACH = 16, PTRACE_DETACH = 17, PTRACE_GETVFPREGS = 27, PTRACE_SETVFPREGS = 28, PTRACE_INTERRUPT = 16903,
+};
 struct user_regs {
   unsigned long uregs[18];
 };
-
-/* PTRACE_GETVFPREGS / SETVFPREGS: d0-d15 (s0-s31) of the FPv5 single
- * precision unit, d16-d31 always 0, and FPSCR.  A process with no FP context
- * reads all zeros, and SETVFPREGS on it fails with EIO. */
 struct user_vfp {
   unsigned long long fpregs[32];
   unsigned long fpscr;
 };
-
-/* PEEKTEXT, PEEKDATA and PEEKUSER return the word read: clear errno first to
- * tell a word of -1 from an error, as on Linux. */
 long ptrace(int request, ...);
+#endif
+
+#endif

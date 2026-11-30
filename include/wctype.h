@@ -1,4 +1,4 @@
-// Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -18,14 +18,29 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#pragma once
-
+/* C header of yasc module wctype (wctype.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_WCTYPE_H
+#define YASC_MODULE_WCTYPE_H
+#include <stddef.h>
 #include <locale.h>
-#include <wchar.h>
 
+#define WEOF 0xffffffffU
+#define WINT_WIDTH 32
+#define WINT_MAX 0xffffffffU
+#define WINT_MIN 0U
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr WEOF
+#pragma tcc yasc_constexpr WINT_WIDTH
+#pragma tcc yasc_constexpr WINT_MAX
+#pragma tcc yasc_constexpr WINT_MIN
+#endif
+
+#ifdef __YASC__
+#pragma yasc import wctype
+#else
 typedef unsigned long wctype_t;
 typedef unsigned long wctrans_t;
-
 int iswalnum(wint_t wc);
 int iswalpha(wint_t wc);
 int iswblank(wint_t wc);
@@ -38,11 +53,14 @@ int iswpunct(wint_t wc);
 int iswspace(wint_t wc);
 int iswupper(wint_t wc);
 int iswxdigit(wint_t wc);
-wctype_t wctype(const char *name);
+wctype_t wctype(char const * name) __attribute__((__nonnull__(1)));
 int iswctype(wint_t wc, wctype_t desc);
 wint_t towlower(wint_t wc);
 wint_t towlower_l(wint_t wc, locale_t locale);
 wint_t towupper(wint_t wc);
 wint_t towupper_l(wint_t wc, locale_t locale);
-wctrans_t wctrans(const char *name);
+wctrans_t wctrans(char const * name) __attribute__((__nonnull__(1)));
 wint_t towctrans(wint_t wc, wctrans_t desc);
+#endif
+
+#endif

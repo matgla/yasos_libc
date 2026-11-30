@@ -1,0 +1,70 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* C header of yasc module sys.msg (msg.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_SYS_MSG_H
+#define YASC_MODULE_SYS_MSG_H
+#include <sys/ipc.h>
+#include <sys/types.h>
+
+/* attributes C compilers other than tcc may not know */
+#ifndef __yasc_unimplemented
+#if defined(__TINYC__) && defined(__has_attribute)
+#if __has_attribute(__yasc_unimplemented__)
+#define __yasc_unimplemented(why) __attribute__((__yasc_unimplemented__(why)))
+#endif
+#endif
+#ifndef __yasc_unimplemented
+#if defined(__GNUC__) || defined(__clang__) || defined(__TINYC__)
+#define __yasc_unimplemented(why) __attribute__((__deprecated__("unimplemented: " why)))
+#else
+#define __yasc_unimplemented(why)
+#endif
+#endif
+#endif
+
+#define MSG_NOERROR 010000
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr MSG_NOERROR
+#endif
+
+#ifdef __YASC__
+#pragma yasc import sys.msg
+#else
+typedef unsigned short msgqnum_t;
+typedef unsigned short msglen_t;
+struct msqid_ds {
+  struct ipc_perm msg_perm;
+  msgqnum_t msg_qnum;
+  msglen_t msg_qbytes;
+  pid_t msg_lspid;
+  pid_t msg_lrpid;
+  time_t msg_stime;
+  time_t msg_rtime;
+  time_t msg_ctime;
+};
+__yasc_unimplemented("the kernel has no System V IPC") int msgget(key_t key, int msgflg);
+__yasc_unimplemented("the kernel has no System V IPC") int msgctl(int msqid, int cmd, struct msqid_ds * buf);
+__yasc_unimplemented("the kernel has no System V IPC") int msgsnd(int msqid, void const * msgp, size_t msgsz, int msgflg) __attribute__((__nonnull__(2)));
+__yasc_unimplemented("the kernel has no System V IPC") ssize_t msgrcv(int msqid, void * msgp, size_t msgsz, long msgtyp, int msgflg) __attribute__((__nonnull__(2)));
+#endif
+
+#endif

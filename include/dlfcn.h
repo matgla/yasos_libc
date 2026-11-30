@@ -1,28 +1,27 @@
-/* Written by `tcc -yasc-c-header` from yasc/dlfcn.h: edit that file, not this one.
-   A yasc unit reads the yasc header itself. */
-#ifdef __YASC__
-#include "yasc/dlfcn.h"
-#else
-/**
- * dlfcn.h
- *
- * Copyright (C) 2025 Mateusz Stadnik <matgla@live.com>
- *
- * This program is free software: you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * as published by the Free Software Foundation, either version
- * 3 of the License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be
- * useful, but WITHOUT ANY WARRANTY; without even the implied
- * warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
- * PURPOSE. See the GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General
- * Public License along with this program. If not, see
- * <https://www.gnu.org/licenses/>.
- */
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
 
+/* C header of yasc module dlfcn (dlfcn.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_DLFCN_H
+#define YASC_MODULE_DLFCN_H
 #include <sys/_attrs.h>
 
 #define RTLD_GLOBAL 0x00100
@@ -30,16 +29,21 @@
 #define RTLD_LAZY 0x00001
 #define RTLD_NOW 0x00002
 #define RTLD_DEFAULT ((void *)0)
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr RTLD_GLOBAL
+#pragma tcc yasc_constexpr RTLD_LOCAL
+#pragma tcc yasc_constexpr RTLD_LAZY
+#pragma tcc yasc_constexpr RTLD_NOW
+#pragma tcc yasc_constexpr RTLD_DEFAULT
+#endif
 
+#ifdef __YASC__
+#pragma yasc import dlfcn
+#else
+int dlclose(void * handle) __attribute__((__nonnull__(1)));
+void * dlopen(char const * path, int mode);
+void * dlsym(void const * handle, char const * name) __attribute__((__nonnull__(2)));
+char * dlerror(void);
+#endif
 
-/* dlclose first: dlopen names it as its deallocator (sys/_attrs.h); every
-   handle dlopen returns is given back with one dlclose. */
-int dlclose(void *handle);
-void *dlopen(const char *path, int mode) __yl_dealloc(dlclose, 1);
-
-/* null when the symbol is not found; HANDLE may be RTLD_DEFAULT (null) */
-void *dlsym(const void *handle, const char *name) __yl_nonnull(2);
-/* null when no error happened since the last call; the text is libc's: C
-   sees POSIX's `char *`, which it must not write through either */
-char *dlerror(void) __yl_c_api(0, const char *);
-#endif /* __YASC__ */
+#endif

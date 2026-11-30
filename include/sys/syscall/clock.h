@@ -18,38 +18,34 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* Written by `tcc -yasc-c-header` from yasc/sys/syscall/clock.h: edit that file, not this one.
-   A yasc unit reads the yasc header itself. */
+/* C header of yasc module sys.syscall.clock (clock.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_SYS_SYSCALL_CLOCK_H
+#define YASC_MODULE_SYS_SYSCALL_CLOCK_H
+#include <sys/syscall/core.h>
+
 #ifdef __YASC__
-#include "../../yasc/sys/syscall/clock.h"
+#pragma yasc import sys.syscall.clock
 #else
-#pragma once
-
-/* Time of day, the clock and sleeping. */
-
-#include "core.h" /* SystemCall, trigger_syscall, sys/_attrs.h */
-
 struct timeval;
 struct timezone;
 struct timespec;
-
 typedef struct gettimeofday_context {
-  struct timeval *tv __yl_view_maybe;
-  struct timezone *tz __yl_view_maybe;
+  struct timeval * tv;
+  struct timezone * tz;
 } gettimeofday_context;
-
 typedef struct settimeofday_context {
-  const struct timeval *tv __yl_view_maybe;
-  const struct timezone *tz __yl_view_maybe;
+  const struct timeval * tv;
+  const struct timezone * tz;
 } settimeofday_context;
-
 typedef struct nanosleep_context {
-  const struct timespec *req __yl_view_maybe;
-  struct timespec *rem __yl_view_maybe;
+  const struct timespec * req;
+  struct timespec * rem;
 } nanosleep_context;
-
 typedef struct time_context {
-  time_t *timep __yl_view_maybe;
-  time_t *result __yl_view;
+  time_t * timep;
+  time_t * result;
 } time_context;
-#endif /* __YASC__ */
+#endif
+
+#endif

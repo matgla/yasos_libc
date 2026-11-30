@@ -1,3 +1,23 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
 /*
  * fnmatch(3) -- shell wildcards against a string.
  *
@@ -5,15 +25,66 @@
  * stack use is constant and the worst case is O(n*m).
  */
 
-#include <ctype.h>
-#include <fnmatch.h>
-#include <stddef.h>
+module fnmatch;
 
-static int same(char a, char b, int flags) {
+export public {
+  /* Flag values are glibc's, deliberately: toybox's lib/portability.h defines
+   * FNM_LEADING_DIR and FNM_CASEFOLD itself when a libc does not, and it uses
+   * 8 and 16 -- so anything else here would disagree with a header that has
+   * already made its mind up. */
+  constexpr int FNM_PATHNAME = (1 << 0);    /* a slash is matched only by a slash */
+  constexpr int FNM_NOESCAPE = (1 << 1);    /* backslash is an ordinary character */
+  constexpr int FNM_PERIOD = (1 << 2);      /* a leading dot must be matched literally */
+  constexpr int FNM_LEADING_DIR = (1 << 3); /* the pattern may end at a slash */
+  constexpr int FNM_CASEFOLD = (1 << 4);    /* compare without regard to case */
+
+  constexpr int FNM_NOMATCH = 1;
+
+  int fnmatch(char *pattern, char *string, int flags);
+  constexpr int FNM_FILE_NAME = FNM_PATHNAME;
+}
+
+#include <ctype.h>
+#include <stddef.h>
+#include <string.h>
+
+int same(char a, char b, int flags) {
   if (flags & FNM_CASEFOLD) {
-    return tolower((unsigned char)a) == tolower((unsigned char)b);
+    return tolower(
+        cast<as(unsigned char)>(a)) == tolower(cast<as(unsigned char)>(b));
   }
   return a == b;
+}
+
+/* A POSIX character class between `[:` and `:]` inside a bracket expression:
+ * the C locale's answer is <ctype.h>'s, so this is exactly what the classes
+ * mean there. An unknown name matches nothing. */
+int class_hit(char *name, int len, unsigned char c) {
+  if (len == 5 && !memcmp(name, "alnum", 5))
+    return isalnum(c) != 0;
+  if (len == 5 && !memcmp(name, "alpha", 5))
+    return isalpha(c) != 0;
+  if (len == 5 && !memcmp(name, "blank", 5))
+    return isblank(c) != 0;
+  if (len == 5 && !memcmp(name, "cntrl", 5))
+    return iscntrl(c) != 0;
+  if (len == 5 && !memcmp(name, "digit", 5))
+    return isdigit(c) != 0;
+  if (len == 5 && !memcmp(name, "graph", 5))
+    return isgraph(c) != 0;
+  if (len == 5 && !memcmp(name, "lower", 5))
+    return islower(c) != 0;
+  if (len == 5 && !memcmp(name, "print", 5))
+    return isprint(c) != 0;
+  if (len == 5 && !memcmp(name, "punct", 5))
+    return ispunct(c) != 0;
+  if (len == 5 && !memcmp(name, "space", 5))
+    return isspace(c) != 0;
+  if (len == 5 && !memcmp(name, "upper", 5))
+    return isupper(c) != 0;
+  if (len == 6 && !memcmp(name, "xdigit", 6))
+    return isxdigit(c) != 0;
+  return 0;
 }
 
 /*
@@ -21,7 +92,8 @@ static int same(char a, char b, int flags) {
  * Returns the pattern just past the `]`, or null when the `[` is
  * unterminated (it is then an ordinary character).
  */
-static const char *?borrows(pattern) bracket(char *pattern, char c, int flags, out int *hit) {
+const char *?borrows(pattern) bracket(char *pattern, char c, int flags,
+                                      out int *hit) {
   const char *p = pattern + 1; /* past the '[' */
   int negated = 0;
   int matched = 0;
@@ -32,7 +104,8 @@ static const char *?borrows(pattern) bracket(char *pattern, char c, int flags, o
   }
   /* A leading ']' is a literal. */
   if (*p == ']') {
-    if (same(*p, c, flags)) matched = 1;
+    if (same(*p, c, flags))
+      matched = 1;
     p++;
   }
 
@@ -42,6 +115,22 @@ static const char *?borrows(pattern) bracket(char *pattern, char c, int flags, o
     if (lo == '\\' && !(flags & FNM_NOESCAPE) && p[1]) {
       lo = *++p;
     }
+    if (lo == '[' && p[1] == ':') {
+      const char *?close = nullptr;
+      for (const char *q = p + 2; *q; q++) {
+        if (q[0] == ':' && q[1] == ']') {
+          close = q;
+          break;
+        }
+      }
+      if (close) {
+        if (class_hit(p + 2, cast<int(int)>(close - (p + 2)),
+                      cast<trunc(unsigned char)>(c)))
+          matched = 1;
+        p = close + 1; /* the loop's p++ lands past the ":]" */
+        continue;
+      }
+    }
     if (p[1] == '-' && p[2] && p[2] != ']') {
       char hi = p[2];
       p += 2;
@@ -49,9 +138,9 @@ static const char *?borrows(pattern) bracket(char *pattern, char c, int flags, o
         hi = *++p;
       }
       if (flags & FNM_CASEFOLD) {
-        int want = tolower((unsigned char)c);
-        if ((want >= tolower((unsigned char)lo) &&
-             want <= tolower((unsigned char)hi)) ||
+        int want = tolower(cast<as(unsigned char)>(c));
+        if ((want >= tolower(cast<as(unsigned char)>(lo)) &&
+             want <= tolower(cast<as(unsigned char)>(hi))) ||
             (c >= lo && c <= hi)) {
           matched = 1;
         }
@@ -77,7 +166,7 @@ int fnmatch(char *pattern, char *string, int flags) {
   const char *s = string;
   const char *?star_p = nullptr; /* the pattern just after the last '*' */
   const char *?star_s = nullptr; /* what that '*' was standing at */
-  int leading = 1;           /* the next character begins a path segment */
+  int leading = 1;               /* the next character begins a path segment */
 
   while (*s) {
     /* FNM_LEADING_DIR: the pattern ran out at a '/' in the string. */
@@ -91,12 +180,15 @@ int fnmatch(char *pattern, char *string, int flags) {
     }
 
     if (*p == '*') {
-      while (*p == '*') p++;
+      while (*p == '*')
+        p++;
       if (!*p) {
         /* Trailing '*' takes the rest, but not across '/' under FNM_PATHNAME. */
         if (flags & FNM_PATHNAME) {
-          while (*s && *s != '/') s++;
-          if (!*s) return 0;
+          while (*s && *s != '/')
+            s++;
+          if (!*s)
+            return 0;
           return (flags & FNM_LEADING_DIR) ? 0 : FNM_NOMATCH;
         }
         return 0;
@@ -113,14 +205,17 @@ int fnmatch(char *pattern, char *string, int flags) {
       if (*p == '[') {
         const char *?end = bracket(p, *s, flags, &hit);
         if (end) {
-          if (hit) p = end;
+          if (hit)
+            p = end;
         } else {
           hit = same('[', *s, flags); /* unterminated: literal '[' */
-          if (hit) p++;
+          if (hit)
+            p++;
         }
       } else if (*p == '?') {
         hit = !((flags & FNM_PATHNAME) && *s == '/');
-        if (hit) p++;
+        if (hit)
+          p++;
       } else {
         char want = *p;
         if (want == '\\' && !(flags & FNM_NOESCAPE) && p[1]) {
@@ -157,6 +252,7 @@ int fnmatch(char *pattern, char *string, int flags) {
     p = star_p;
   }
 
-  while (*p == '*') p++;
+  while (*p == '*')
+    p++;
   return *p ? FNM_NOMATCH : 0;
 }

@@ -21,21 +21,49 @@
 /* <grp.h> over /etc/group (name:password:gid:member,...); without the file,
  * root is the only group.  setgroups is the kernel's (ENOSYS for now). */
 
-#include <grp.h>
+module grp;
 
-#include <errno.h>
-#include <limits.h>
-#include <stdint.h>
-#include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
+export public {
+import sys.types *;
 
-#include <sys/syscall/proc.h>
+  struct group {
+    const char *c_api(char *) gr_name;   /* group name */
+    const char *c_api(char *) gr_passwd; /* group password */
+    gid_t gr_gid;                        /* group ID */
+    /* NULL-terminated array of pointers to names of group members */
+    const char *?const *?c_api(char **) gr_mem;
+  };
 
-#include "internal/dbfile.h"
+  /* Not found: 0 and *result null (_r), or null with errno unchanged. */
+  struct group *?borrows(static) getgrgid(gid_t gid);
+  struct group *?borrows(static) getgrnam(char *name);
+  /* ERANGE: buf too small.  inout, not out buf[size]: tinycc
+   * docs/bugs/yasc-c-header-forward-bound.md */
+  int getgrgid_r(gid_t gid, out struct group *grp, inout char *buf, size_t size,
+                 out struct group *?borrows(grp) *result);
+  int getgrnam_r(char *name, out struct group *grp, inout char *buf, size_t size,
+                 out struct group *?borrows(grp) *result);
 
-static const char group_path[] = "/etc/group";
-static const char builtin_groups[] = "root:x:0:\n";
+  struct group *?borrows(static) getgrent(void);
+  void setgrent(void);
+  void endgrent(void);
+
+  /* not POSIX (BSD, glibc) */
+  int getgrouplist(char *user, gid_t group, inout gid_t *?groups, inout int *ngroups);
+  int setgroups(size_t size, gid_t list[?size]);
+  int initgroups(char *user, gid_t group);
+}
+
+import internal.dbfile *;
+import errno *;
+import stdint: uintptr_t;
+import stdlib.malloc: realloc, free;
+import string: memcpy, strcmp, strlen, strncmp;
+import sys.syscall.core: sys_setgroups;
+import sys.syscall.proc: setgroups_context;
+
+const char group_path[] = "/etc/group";
+const char builtin_groups[] = "root:x:0:\n";
 
 /* field offsets in a line split in place */
 struct fields {
@@ -43,11 +71,11 @@ struct fields {
   gid_t gid;
 };
 
-static int gf_open(out struct db_file *gf) {
+int gf_open(out struct db_file *gf) {
   return __db_open(gf, group_path, builtin_groups);
 }
 
-static bool parse(inout char *line, out struct fields *f) {
+bool parse(inout char *line, out struct fields *f) {
   *f = (struct fields){};
   size_t at[4] = {};
   size_t end = 0;
@@ -62,7 +90,7 @@ static bool parse(inout char *line, out struct fields *f) {
 }
 
 /* "a,b,,c" has three */
-static size_t count_members(char *s) {
+size_t count_members(char *s) {
   size_t n = 0;
   bool in = false;
   for (; *s; ++s) {
@@ -77,12 +105,12 @@ static size_t count_members(char *s) {
 }
 
 /* worst case, buffer misaligned */
-static size_t entry_size(char *line, struct fields *f) {
+size_t entry_size(char *line, struct fields *f) {
   return alignof(char *view) - 1 + (count_members(line + f->members) + 1) * sizeof(char *view) + f->end + 1;
 }
 
 /* gr_mem array, then the strings: 0, or ERANGE */
-static int fill(char *line, struct fields *f, out struct group *grp, inout char buf[size], size_t size) {
+int fill(char *line, struct fields *f, out struct group *grp, inout char buf[size], size_t size) {
   const size_t nmem = count_members(line + f->members);
   const size_t misalign = cast<addr(uintptr_t)>(buf) % alignof(char *view);
   const size_t pad = misalign ? alignof(char *view) - misalign : 0;
@@ -92,7 +120,7 @@ static int fill(char *line, struct fields *f, out struct group *grp, inout char 
     return ERANGE;
   }
   char *strs = buf + pad + ptrs;
-  memcpy(strs, line, f->end + 1);
+  @discard(memcpy(strs, line, f->end + 1));
   const char *?view *mem = cast<ptr(const char *?view *), align>(buf + pad);
   size_t n = 0;
   bool in = false;
@@ -117,7 +145,7 @@ static int fill(char *line, struct fields *f, out struct group *grp, inout char 
 }
 
 /* by NAME, or by GID when NAME is null: 1, 0 not found, or -errno */
-static int find(inout struct db_file *gf, char *?name, gid_t gid, out struct fields *f) {
+int find(inout struct db_file *gf, char *?name, gid_t gid, out struct fields *f) {
   *f = (struct fields){};
   for (;;) {
     const int r = __db_next_line(gf);
@@ -131,7 +159,7 @@ static int find(inout struct db_file *gf, char *?name, gid_t gid, out struct fie
   }
 }
 
-static int lookup_r(char *?name, gid_t gid, out struct group *grp, inout char *buf, size_t size,
+int lookup_r(char *?name, gid_t gid, out struct group *grp, inout char *buf, size_t size,
                     out struct group *?borrows(grp) *result) {
   *result = nullptr;
   *grp = (struct group){};
@@ -168,12 +196,12 @@ int getgrgid_r(gid_t gid, out struct group *grp, inout char *buf, size_t size,
 }
 
 /* the entry getgrnam, getgrgid and getgrent return */
-static const char *?no_members[] = {nullptr};
-static struct group static_group = {.gr_name = "", .gr_passwd = "", .gr_gid = 0, .gr_mem = no_members};
-static char *?owned(free) static_buf;
-static size_t static_size;
+const char *?no_members[] = {nullptr};
+struct group static_group = {.gr_name = "", .gr_passwd = "", .gr_gid = 0, .gr_mem = no_members};
+char *?owned(free) static_buf;
+size_t static_size;
 
-static struct group *?borrows(static) keep(char *line, struct fields *f) {
+struct group *?borrows(static) keep(char *line, struct fields *f) {
   const size_t need = entry_size(line, f);
   if (need > static_size || !static_buf) {
     char *?owned(free) old = move(static_buf);
@@ -195,7 +223,7 @@ static struct group *?borrows(static) keep(char *line, struct fields *f) {
   return &static_group;
 }
 
-static struct group *?borrows(static) lookup(char *?name, gid_t gid) {
+struct group *?borrows(static) lookup(char *?name, gid_t gid) {
   const int saved = errno;
   struct db_file gf = undefined;
   int err = gf_open(&gf);
@@ -226,8 +254,8 @@ struct group *?borrows(static) getgrgid(gid_t gid) {
   return lookup(nullptr, gid);
 }
 
-static struct db_file ent_file = {.fd = -1};
-static bool ent_open;
+struct db_file ent_file = {.fd = -1};
+bool ent_open;
 
 void endgrent(void) {
   if (!ent_open)

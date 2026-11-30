@@ -18,12 +18,10 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#pragma once
-
-/* mount(2) / umount2(2), with Linux's flag values so ported tools (toybox
- * mount, umount, df) need no translation. The yasos kernel honours MS_RDONLY,
- * MS_BIND and MS_REMOUNT's absence; the rest are accepted and recorded in
- * /proc/mounts' option column where they mean something. */
+/* C header of yasc module sys.mount (mount.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_SYS_MOUNT_H
+#define YASC_MODULE_SYS_MOUNT_H
 
 #define MS_RDONLY 1
 #define MS_NOSUID 2
@@ -54,30 +52,80 @@
 #define MS_NOSEC (1 << 28)
 #define MS_BORN (1 << 29)
 #define MS_ACTIVE (1 << 30)
-#define MS_NOUSER (1U << 31)
-#define MS_MGC_VAL 0xC0ED0000
-#define MS_MGC_MSK 0xffff0000
-
 #define MNT_FORCE 1
 #define MNT_DETACH 2
 #define MNT_EXPIRE 4
 #define UMOUNT_NOFOLLOW 8
-
-/* Block device ioctls, Linux numbering (_IO(0x12, n) / _IOR(0x12, n, size_t)
- * on a 32-bit target). */
 #define BLKROSET 0x125d
 #define BLKROGET 0x125e
-#define BLKRRPART 0x125f     /* re-read the partition table */
-#define BLKGETSIZE 0x1260    /* size in 512-byte sectors, unsigned long */
+#define BLKRRPART 0x125f
+#define BLKGETSIZE 0x1260
 #define BLKFLSBUF 0x1261
 #define BLKRASET 0x1262
 #define BLKRAGET 0x1263
-#define BLKSSZGET 0x1268     /* logical sector size, int */
-#define BLKBSZGET 0x80041270
+#define BLKSSZGET 0x1268
 #define BLKBSZSET 0x40041271
-#define BLKGETSIZE64 0x80041272 /* size in bytes, uint64_t */
+#define MS_NOUSER (1U << 31)
+#define MS_MGC_VAL 0xC0ED0000
+#define MS_MGC_MSK 0xffff0000
+#define BLKBSZGET 0x80041270
+#define BLKGETSIZE64 0x80041272
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr MS_RDONLY
+#pragma tcc yasc_constexpr MS_NOSUID
+#pragma tcc yasc_constexpr MS_NODEV
+#pragma tcc yasc_constexpr MS_NOEXEC
+#pragma tcc yasc_constexpr MS_SYNCHRONOUS
+#pragma tcc yasc_constexpr MS_REMOUNT
+#pragma tcc yasc_constexpr MS_MANDLOCK
+#pragma tcc yasc_constexpr MS_DIRSYNC
+#pragma tcc yasc_constexpr MS_NOSYMFOLLOW
+#pragma tcc yasc_constexpr MS_NOATIME
+#pragma tcc yasc_constexpr MS_NODIRATIME
+#pragma tcc yasc_constexpr MS_BIND
+#pragma tcc yasc_constexpr MS_MOVE
+#pragma tcc yasc_constexpr MS_REC
+#pragma tcc yasc_constexpr MS_SILENT
+#pragma tcc yasc_constexpr MS_POSIXACL
+#pragma tcc yasc_constexpr MS_UNBINDABLE
+#pragma tcc yasc_constexpr MS_PRIVATE
+#pragma tcc yasc_constexpr MS_SLAVE
+#pragma tcc yasc_constexpr MS_SHARED
+#pragma tcc yasc_constexpr MS_RELATIME
+#pragma tcc yasc_constexpr MS_KERNMOUNT
+#pragma tcc yasc_constexpr MS_I_VERSION
+#pragma tcc yasc_constexpr MS_STRICTATIME
+#pragma tcc yasc_constexpr MS_LAZYTIME
+#pragma tcc yasc_constexpr MS_NOREMOTELOCK
+#pragma tcc yasc_constexpr MS_NOSEC
+#pragma tcc yasc_constexpr MS_BORN
+#pragma tcc yasc_constexpr MS_ACTIVE
+#pragma tcc yasc_constexpr MNT_FORCE
+#pragma tcc yasc_constexpr MNT_DETACH
+#pragma tcc yasc_constexpr MNT_EXPIRE
+#pragma tcc yasc_constexpr UMOUNT_NOFOLLOW
+#pragma tcc yasc_constexpr BLKROSET
+#pragma tcc yasc_constexpr BLKROGET
+#pragma tcc yasc_constexpr BLKRRPART
+#pragma tcc yasc_constexpr BLKGETSIZE
+#pragma tcc yasc_constexpr BLKFLSBUF
+#pragma tcc yasc_constexpr BLKRASET
+#pragma tcc yasc_constexpr BLKRAGET
+#pragma tcc yasc_constexpr BLKSSZGET
+#pragma tcc yasc_constexpr BLKBSZSET
+#pragma tcc yasc_constexpr MS_NOUSER
+#pragma tcc yasc_constexpr MS_MGC_VAL
+#pragma tcc yasc_constexpr MS_MGC_MSK
+#pragma tcc yasc_constexpr BLKBSZGET
+#pragma tcc yasc_constexpr BLKGETSIZE64
+#endif
 
-int mount(const char *source, const char *target, const char *filesystemtype,
-          unsigned long mountflags, const void *data);
-int umount(const char *target);
-int umount2(const char *target, int flags);
+#ifdef __YASC__
+#pragma yasc import sys.mount
+#else
+int mount(char const * source, char const * target, char const * filesystemtype, unsigned long mountflags, void const * data) __attribute__((__nonnull__(2)));
+int umount(char const * target) __attribute__((__nonnull__(1)));
+int umount2(char const * target, int flags) __attribute__((__nonnull__(1)));
+#endif
+
+#endif

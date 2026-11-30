@@ -40,7 +40,6 @@ const portable_sources = [_][]const u8{
     // pointer), and the kernel calls none of it: the image dropped every
     // function in it at --gc-sections (stdlib.c's atoll, which calls
     // strtoll, with them).
-    "bitops.c",
     // byteswap.yc, ctype.yc and fcntl.yc are yasc as well (Makefile: YASC_SRCS;
     // cast<...>), which clang cannot build.  <byteswap.h> and <ctype.h> give
     // their callers inline versions, and nothing without an OS opens a file.
@@ -59,8 +58,8 @@ const portable_sources = [_][]const u8{
     "string.c",
     "stringc.c",
     "strings.c",
-    "wchar.c",
-    "wctype.c",
+    // wchar.yc and wctype.yc are yasc modules, and the kernel calls no wide
+    // character function.
 };
 
 const noos_sources = [_][]const u8{

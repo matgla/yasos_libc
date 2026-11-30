@@ -58,7 +58,24 @@ static char freopen_open_path[64];
 
 static void capture_write(int number, const void *args,
                           syscall_result *result) {
-  (void)number;
+  /* The standard streams allocate their buffers at first use
+     (stdio/stream.c, stdio_lazy_obuf): the allocator's mmap/munmap come
+     before the first write.  Serve them with host memory, capture the rest. */
+  if (number == sys_mmap) {
+    const mmap_context *mctx = (const mmap_context *)args;
+    *mctx->result = mmap(NULL, (size_t)mctx->length, PROT_READ | PROT_WRITE,
+                         MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    result->result = 0;
+    result->err = -1;
+    return;
+  }
+  if (number == sys_munmap) {
+    const munmap_context *mctx = (const munmap_context *)args;
+    munmap(mctx->addr, (size_t)mctx->length);
+    result->result = 0;
+    result->err = -1;
+    return;
+  }
   const write_context *ctx = (const write_context *)args;
   int to_copy = (int)ctx->count;
   if (capture_len + to_copy > (int)sizeof(capture_buf))
@@ -154,6 +171,7 @@ UTEST(stdio_tests, puts_returns_char_count) {
   /* "hello" + '\n' = 6 */
   ASSERT_EQ(ret, 6);
   ASSERT_EQ(capture_len, 6);
+
   ASSERT_EQ(0, memcmp(capture_buf, "hello\n", 6));
 
   reset_capture();

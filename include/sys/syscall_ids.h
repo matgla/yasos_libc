@@ -18,11 +18,19 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#pragma once
+/* C header of yasc module sys.syscall_ids (syscall_ids.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_SYS_SYSCALL_IDS_H
+#define YASC_MODULE_SYS_SYSCALL_IDS_H
 
-/* Number of system calls -- the SystemCall enum's trailing SYSCALL_COUNT in
- * sys/syscall/core.h, spelled out here because the ARMv8-M SVCall stub
- * bounds-checks against it and the assembler cannot see a C enum.
- * sys/syscall/core.h checks the two against each other at compile time. */
 #define YASOS_SYSCALL_COUNT 84
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr YASOS_SYSCALL_COUNT
+#endif
 
+#ifdef __YASC__
+#pragma yasc import sys.syscall_ids
+#else
+#endif
+
+#endif

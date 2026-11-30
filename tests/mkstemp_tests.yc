@@ -71,8 +71,8 @@ static void keep(char *?path) {
   if (path == nullptr)
     return;
   if (seen.creates < KEPT_PATHS)
-    strncpy(seen.path[seen.creates], path, sizeof(seen.last) - 1);
-  strncpy(seen.last, path, sizeof(seen.last) - 1);
+    @discard(strncpy(seen.path[seen.creates], path, sizeof(seen.last) - 1));
+  @discard(strncpy(seen.last, path, sizeof(seen.last) - 1));
 }
 
 static void fake_syscall(int number, void *args, inout syscall_result *result) {
@@ -114,12 +114,12 @@ static void fake_syscall(int number, void *args, inout syscall_result *result) {
 #define DEFAULT_UMASK 022
 
 static void reset(int already_taken, int result, int err) {
-  memset(&seen, 0, sizeof(seen));
+  @discard(memset(&seen, 0, sizeof(seen)));
   seen.mode = -1;
   taken = already_taken;
   answer_result = result;
   answer_err = err;
-  sut_umask(DEFAULT_UMASK);
+  @discard(sut_umask(DEFAULT_UMASK));
   sut_errno = 0;
   RESET_FAKE(trigger_supervisor_call);
   trigger_supervisor_call_fake.custom_fake = fake_syscall;
@@ -158,16 +158,16 @@ UTEST(mkstemp, mode_follows_umask) {
   char t[] = "aXXXXXX";
 
   reset(0, 3, 0);
-  sut_umask(0077);
+  @discard(sut_umask(0077));
   ASSERT_EQ(3, sut_mkstemp(t));
   ASSERT_EQ(0600, seen.mode);
 
   reset(0, 3, 0);
-  sut_umask(0277);
-  memcpy(t + 1, "XXXXXX", 6);
+  @discard(sut_umask(0277));
+  @discard(memcpy(t + 1, "XXXXXX", 6));
   ASSERT_EQ(3, sut_mkstemp(t));
   ASSERT_EQ(0400, seen.mode);
-  sut_umask(DEFAULT_UMASK);
+  @discard(sut_umask(DEFAULT_UMASK));
 }
 
 UTEST(mkstemp, only_the_last_six_x_are_replaced) {

@@ -1,0 +1,12 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+
+module linux.types;
+
+export public {
+  typedef unsigned int __u32;
+  typedef unsigned short __u16;
+  typedef unsigned char __u8;
+}

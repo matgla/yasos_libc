@@ -18,31 +18,37 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#pragma once
-
+/* C header of yasc module sys.statvfs (statvfs.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_SYS_STATVFS_H
+#define YASC_MODULE_SYS_STATVFS_H
 #include <sys/types.h>
 
-struct statvfs;
-
-int statvfs(const char *path, struct statvfs *buf);
-int fstatvfs(int fd, struct statvfs *buf);
-
-struct statvfs {
-  unsigned long f_bsize;   /* Filesystem block size */
-  unsigned long f_frsize;  /* Fragment size */
-  fsblkcnt_t f_blocks;     /* Size of fs in f_frsize units */
-  fsblkcnt_t f_bfree;      /* Number of free blocks */
-  fsblkcnt_t f_bavail;     /* Number of free blocks for
-                              unprivileged users */
-  fsfilcnt_t f_files;      /* Number of inodes */
-  fsfilcnt_t f_ffree;      /* Number of free inodes */
-  fsfilcnt_t f_favail;     /* Number of free inodes for
-                              unprivileged users */
-  unsigned long f_fsid;    /* Filesystem ID */
-  unsigned long f_flag;    /* Mount flags */
-  unsigned long f_namemax; /* Maximum filename length */
-};
-
-/* f_flag bits */
 #define ST_RDONLY 1
 #define ST_NOSUID 2
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr ST_RDONLY
+#pragma tcc yasc_constexpr ST_NOSUID
+#endif
+
+#ifdef __YASC__
+#pragma yasc import sys.statvfs
+#else
+struct statvfs {
+  unsigned long f_bsize;
+  unsigned long f_frsize;
+  fsblkcnt_t f_blocks;
+  fsblkcnt_t f_bfree;
+  fsblkcnt_t f_bavail;
+  fsfilcnt_t f_files;
+  fsfilcnt_t f_ffree;
+  fsfilcnt_t f_favail;
+  unsigned long f_fsid;
+  unsigned long f_flag;
+  unsigned long f_namemax;
+};
+int statvfs(char const * path, struct statvfs * buf) __attribute__((__nonnull__(1, 2)));
+int fstatvfs(int fd, struct statvfs * buf) __attribute__((__nonnull__(2)));
+#endif
+
+#endif

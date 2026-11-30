@@ -18,7 +18,155 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#include <complex.h>
+module complex;
+
+/* <complex.h> (C23 7.3): complex arithmetic.  No _Imaginary types, so
+ * imaginary, _Imaginary_I and I as _Imaginary_I are left out (7.3.1p5). */
+
+export public {
+  alias complex = _Complex;
+  constexpr float _Complex _Complex_I = (0.0f + 1.0fi);
+  constexpr float _Complex I = _Complex_I;
+  /* the parts as they are: x + y * I would turn an infinite or NaN y into
+     a NaN real part */
+  alias double _Complex CMPLX(double x, double y) = __builtin_complex(x, y);
+  alias float _Complex CMPLXF(float x, float y) = __builtin_complex(x, y);
+  alias long double _Complex CMPLXL(long double x,
+                                    long double y) = __builtin_complex(x, y);
+
+  /* --- trigonometric --- */
+  @unimplemented("only creal, cimag and conj are written")
+  double _Complex cacos(double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  float _Complex cacosf(float _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  long double _Complex cacosl(long double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  double _Complex casin(double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  float _Complex casinf(float _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  long double _Complex casinl(long double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  double _Complex catan(double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  float _Complex catanf(float _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  long double _Complex catanl(long double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  double _Complex ccos(double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  float _Complex ccosf(float _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  long double _Complex ccosl(long double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  double _Complex csin(double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  float _Complex csinf(float _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  long double _Complex csinl(long double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  double _Complex ctan(double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  float _Complex ctanf(float _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  long double _Complex ctanl(long double _Complex z);
+
+  /* --- hyperbolic --- */
+  @unimplemented("only creal, cimag and conj are written")
+  double _Complex cacosh(double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  float _Complex cacoshf(float _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  long double _Complex cacoshl(long double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  double _Complex casinh(double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  float _Complex casinhf(float _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  long double _Complex casinhl(long double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  double _Complex catanh(double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  float _Complex catanhf(float _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  long double _Complex catanhl(long double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  double _Complex ccosh(double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  float _Complex ccoshf(float _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  long double _Complex ccoshl(long double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  double _Complex csinh(double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  float _Complex csinhf(float _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  long double _Complex csinhl(long double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  double _Complex ctanh(double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  float _Complex ctanhf(float _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  long double _Complex ctanhl(long double _Complex z);
+
+  /* --- exponential and logarithmic --- */
+  @unimplemented("only creal, cimag and conj are written")
+  double _Complex cexp(double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  float _Complex cexpf(float _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  long double _Complex cexpl(long double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  double _Complex clog(double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  float _Complex clogf(float _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  long double _Complex clogl(long double _Complex z);
+
+  /* --- power and absolute value --- */
+  @unimplemented("only creal, cimag and conj are written")
+  double cabs(double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  float cabsf(float _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  long double cabsl(long double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  double _Complex cpow(double _Complex x, double _Complex y);
+  @unimplemented("only creal, cimag and conj are written")
+  float _Complex cpowf(float _Complex x, float _Complex y);
+  @unimplemented("only creal, cimag and conj are written")
+  long double _Complex cpowl(long double _Complex x, long double _Complex y);
+  @unimplemented("only creal, cimag and conj are written")
+  double _Complex csqrt(double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  float _Complex csqrtf(float _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  long double _Complex csqrtl(long double _Complex z);
+
+  /* --- manipulation --- */
+  @unimplemented("only creal, cimag and conj are written")
+  double carg(double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  float cargf(float _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  long double cargl(long double _Complex z);
+  double cimag(double _Complex z);
+  float cimagf(float _Complex z);
+  long double cimagl(long double _Complex z);
+  double _Complex conj(double _Complex z);
+  float _Complex conjf(float _Complex z);
+  long double _Complex conjl(long double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  double _Complex cproj(double _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  float _Complex cprojf(float _Complex z);
+  @unimplemented("only creal, cimag and conj are written")
+  long double _Complex cprojl(long double _Complex z);
+  double creal(double _Complex z);
+  float crealf(float _Complex z);
+  long double creall(long double _Complex z);
+}
 
 typedef union {
   float _Complex value;
@@ -45,8 +193,8 @@ typedef union {
 } long_double_complex_parts;
 
 float _Complex conjf(float _Complex value) {
-  float_complex_parts result = { 
-    .value = value, 
+  float_complex_parts result = {
+      .value = value,
   };
   result.parts.imag = -result.parts.imag;
   return result.value;
@@ -54,16 +202,16 @@ float _Complex conjf(float _Complex value) {
 
 double _Complex conj(double _Complex value) {
   double_complex_parts result = {
-    .value = value
+      .value = value
   };
-  
+
   result.parts.imag = -result.parts.imag;
   return result.value;
 }
 
 long double _Complex conjl(long double _Complex value) {
   long_double_complex_parts result = {
-    .value = value
+      .value = value
   };
 
   result.parts.imag = -result.parts.imag;
@@ -71,31 +219,335 @@ long double _Complex conjl(long double _Complex value) {
 }
 
 float crealf(float _Complex value) {
-  float_complex_parts parts = { .value = value };
+  float_complex_parts parts = {.value = value};
   return parts.parts.real;
 }
 
 double creal(double _Complex value) {
-  double_complex_parts parts = { .value = value };
+  double_complex_parts parts = {.value = value};
   return parts.parts.real;
 }
 
 long double creall(long double _Complex value) {
-  long_double_complex_parts parts = { .value = value };
+  long_double_complex_parts parts = {.value = value};
   return parts.parts.real;
 }
 
 float cimagf(float _Complex value) {
-  float_complex_parts parts = { .value = value };
+  float_complex_parts parts = {.value = value};
   return parts.parts.imag;
 }
 
 double cimag(double _Complex value) {
-  double_complex_parts parts = { .value = value };
+  double_complex_parts parts = {.value = value};
   return parts.parts.imag;
 }
 
 long double cimagl(long double _Complex value) {
-  long_double_complex_parts parts = { .value = value };
+  long_double_complex_parts parts = {.value = value};
   return parts.parts.imag;
+}
+
+/* The stubs answer NaN in every part. */
+double _Complex nan_complex(void) {
+  double nan = __builtin_nan("");
+  double_complex_parts result = {.parts = {nan, nan}};
+  return result.value;
+}
+
+float _Complex nan_complexf(void) {
+  float nan = __builtin_nanf("");
+  float_complex_parts result = {.parts = {nan, nan}};
+  return result.value;
+}
+
+long double _Complex nan_complexl(void) {
+  long double nan = __builtin_nanl("");
+  long_double_complex_parts result = {.parts = {nan, nan}};
+  return result.value;
+}
+
+double _Complex cacos(double _Complex z) {
+  unused(z);
+  return nan_complex();
+}
+
+float _Complex cacosf(float _Complex z) {
+  unused(z);
+  return nan_complexf();
+}
+
+long double _Complex cacosl(long double _Complex z) {
+  unused(z);
+  return nan_complexl();
+}
+
+double _Complex casin(double _Complex z) {
+  unused(z);
+  return nan_complex();
+}
+
+float _Complex casinf(float _Complex z) {
+  unused(z);
+  return nan_complexf();
+}
+
+long double _Complex casinl(long double _Complex z) {
+  unused(z);
+  return nan_complexl();
+}
+
+double _Complex catan(double _Complex z) {
+  unused(z);
+  return nan_complex();
+}
+
+float _Complex catanf(float _Complex z) {
+  unused(z);
+  return nan_complexf();
+}
+
+long double _Complex catanl(long double _Complex z) {
+  unused(z);
+  return nan_complexl();
+}
+
+double _Complex ccos(double _Complex z) {
+  unused(z);
+  return nan_complex();
+}
+
+float _Complex ccosf(float _Complex z) {
+  unused(z);
+  return nan_complexf();
+}
+
+long double _Complex ccosl(long double _Complex z) {
+  unused(z);
+  return nan_complexl();
+}
+
+double _Complex csin(double _Complex z) {
+  unused(z);
+  return nan_complex();
+}
+
+float _Complex csinf(float _Complex z) {
+  unused(z);
+  return nan_complexf();
+}
+
+long double _Complex csinl(long double _Complex z) {
+  unused(z);
+  return nan_complexl();
+}
+
+double _Complex ctan(double _Complex z) {
+  unused(z);
+  return nan_complex();
+}
+
+float _Complex ctanf(float _Complex z) {
+  unused(z);
+  return nan_complexf();
+}
+
+long double _Complex ctanl(long double _Complex z) {
+  unused(z);
+  return nan_complexl();
+}
+
+double _Complex cacosh(double _Complex z) {
+  unused(z);
+  return nan_complex();
+}
+
+float _Complex cacoshf(float _Complex z) {
+  unused(z);
+  return nan_complexf();
+}
+
+long double _Complex cacoshl(long double _Complex z) {
+  unused(z);
+  return nan_complexl();
+}
+
+double _Complex casinh(double _Complex z) {
+  unused(z);
+  return nan_complex();
+}
+
+float _Complex casinhf(float _Complex z) {
+  unused(z);
+  return nan_complexf();
+}
+
+long double _Complex casinhl(long double _Complex z) {
+  unused(z);
+  return nan_complexl();
+}
+
+double _Complex catanh(double _Complex z) {
+  unused(z);
+  return nan_complex();
+}
+
+float _Complex catanhf(float _Complex z) {
+  unused(z);
+  return nan_complexf();
+}
+
+long double _Complex catanhl(long double _Complex z) {
+  unused(z);
+  return nan_complexl();
+}
+
+double _Complex ccosh(double _Complex z) {
+  unused(z);
+  return nan_complex();
+}
+
+float _Complex ccoshf(float _Complex z) {
+  unused(z);
+  return nan_complexf();
+}
+
+long double _Complex ccoshl(long double _Complex z) {
+  unused(z);
+  return nan_complexl();
+}
+
+double _Complex csinh(double _Complex z) {
+  unused(z);
+  return nan_complex();
+}
+
+float _Complex csinhf(float _Complex z) {
+  unused(z);
+  return nan_complexf();
+}
+
+long double _Complex csinhl(long double _Complex z) {
+  unused(z);
+  return nan_complexl();
+}
+
+double _Complex ctanh(double _Complex z) {
+  unused(z);
+  return nan_complex();
+}
+
+float _Complex ctanhf(float _Complex z) {
+  unused(z);
+  return nan_complexf();
+}
+
+long double _Complex ctanhl(long double _Complex z) {
+  unused(z);
+  return nan_complexl();
+}
+
+double _Complex cexp(double _Complex z) {
+  unused(z);
+  return nan_complex();
+}
+
+float _Complex cexpf(float _Complex z) {
+  unused(z);
+  return nan_complexf();
+}
+
+long double _Complex cexpl(long double _Complex z) {
+  unused(z);
+  return nan_complexl();
+}
+
+double _Complex clog(double _Complex z) {
+  unused(z);
+  return nan_complex();
+}
+
+float _Complex clogf(float _Complex z) {
+  unused(z);
+  return nan_complexf();
+}
+
+long double _Complex clogl(long double _Complex z) {
+  unused(z);
+  return nan_complexl();
+}
+
+double cabs(double _Complex z) {
+  unused(z);
+  return __builtin_nan("");
+}
+
+float cabsf(float _Complex z) {
+  unused(z);
+  return __builtin_nanf("");
+}
+
+long double cabsl(long double _Complex z) {
+  unused(z);
+  return __builtin_nanl("");
+}
+
+double _Complex cpow(double _Complex x, double _Complex y) {
+  unused(x, y);
+  return nan_complex();
+}
+
+float _Complex cpowf(float _Complex x, float _Complex y) {
+  unused(x, y);
+  return nan_complexf();
+}
+
+long double _Complex cpowl(long double _Complex x, long double _Complex y) {
+  unused(x, y);
+  return nan_complexl();
+}
+
+double _Complex csqrt(double _Complex z) {
+  unused(z);
+  return nan_complex();
+}
+
+float _Complex csqrtf(float _Complex z) {
+  unused(z);
+  return nan_complexf();
+}
+
+long double _Complex csqrtl(long double _Complex z) {
+  unused(z);
+  return nan_complexl();
+}
+
+double carg(double _Complex z) {
+  unused(z);
+  return __builtin_nan("");
+}
+
+float cargf(float _Complex z) {
+  unused(z);
+  return __builtin_nanf("");
+}
+
+long double cargl(long double _Complex z) {
+  unused(z);
+  return __builtin_nanl("");
+}
+
+double _Complex cproj(double _Complex z) {
+  unused(z);
+  return nan_complex();
+}
+
+float _Complex cprojf(float _Complex z) {
+  unused(z);
+  return nan_complexf();
+}
+
+long double _Complex cprojl(long double _Complex z) {
+  unused(z);
+  return nan_complexl();
 }

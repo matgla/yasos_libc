@@ -1,0 +1,210 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module unistd.fs;
+
+/* The file-system calls of <unistd.h> (POSIX.1-2024): access, links and
+ * symbolic links, unlink and rmdir, owners, truncate, sync, chroot.  A part of
+ * the `unistd` umbrella (unistd.yc), whose C header holds it.  chdir, fchdir
+ * and getcwd are syscalls.yc's. */
+
+#include <sys/types.h>
+
+export public {
+  /* access() */
+  constexpr int R_OK = 4;
+  constexpr int W_OK = 2;
+  constexpr int X_OK = 1;
+  constexpr int F_OK = 0;
+
+  int access(char *name, int mode);
+  int faccessat(int dirfd, char *pathname, int mode, int flags);
+  int truncate(char *path, off_t length);
+  int link(char *oldpath, char *newpath);
+  int linkat(int olddirfd, char *oldpath, int newdirfd, char *newpath,
+             int flags);
+  int symlink(char *target, char *linkpath);
+  int symlinkat(char *target, int newdirfd, char *linkpath);
+  ssize_t readlink(char *pathname, ?out char *buf, size_t bufsiz);
+  ssize_t readlinkat(int dirfd, char *pathname, ?out char *buf, size_t bufsiz);
+  int unlink(char *pathname);
+  int unlinkat(int dirfd, char *pathname, int flags);
+  int rmdir(char *pathname);
+  int chown(char *path, uid_t owner, gid_t group);
+  int fchown(int fd, uid_t owner, gid_t group);
+  int lchown(char *path, uid_t owner, gid_t group);
+  int fchownat(int dirfd, char *?pathname, uid_t owner, gid_t group,
+               int flags);
+  /* sys/reboot.c */
+  void sync(void);
+  @unimplemented("no change of root directory") int chroot(char *path);
+}
+
+#include <errno.h>
+#include <fcntl.h>
+#include <sys/syscall.h>
+
+import errno *;
+import syscalls: close;
+import unistd.io: ftruncate;
+
+int access(char *name, int mode) {
+  access_context context = {
+      .pathname = name,
+      .mode = mode,
+      .dirfd = AT_FDCWD,
+      .flags = 0,
+  };
+
+  int rc = trigger_syscall(sys_access, &context);
+  return rc;
+}
+
+int faccessat(int dirfd, char *pathname, int mode, int flags) {
+  access_context context = {
+      .pathname = pathname,
+      .mode = mode,
+      .dirfd = dirfd,
+      .flags = flags,
+  };
+  return trigger_syscall(sys_access, &context);
+}
+
+int truncate(char *path, off_t length) {
+  int ?owned(close) fd = 0;
+  if ((fd = open(path, O_WRONLY)) < 0)
+    return -1;
+  const int rc = ftruncate(cast<as(int)>(fd), length);
+  const int saved = errno;
+  @discard(close(fd));
+  errno = saved;
+  return rc;
+}
+
+int link(char *oldpath, char *newpath) {
+  link_context context = {
+      .olddirfd = AT_FDCWD,
+      .oldpath = oldpath,
+      .newdirfd = AT_FDCWD,
+      .newpath = newpath,
+      .flags = 0,
+  };
+  return trigger_syscall(sys_link, &context);
+}
+
+int linkat(int olddirfd, char *oldpath, int newdirfd, char *newpath,
+           int flags) {
+  link_context context = {
+      .olddirfd = olddirfd,
+      .oldpath = oldpath,
+      .newdirfd = newdirfd,
+      .newpath = newpath,
+      .flags = flags,
+  };
+  return trigger_syscall(sys_link, &context);
+}
+
+/* No yasos filesystem stores symbolic links, and EPERM is what POSIX has a
+   filesystem that does not support them report. It used to print a TODO and
+   return 0, so `ln -s` reported a link it never made; autoconf's AC_PROG_LN_S
+   and friends probe for exactly this and fall back to `ln` / `cp -pR`. */
+int symlinkat(char *target, int newdirfd, char *linkpath) {
+  const symlink_context context = {
+      .target = target,
+      .dirfd = newdirfd,
+      .linkpath = linkpath,
+  };
+  return trigger_syscall(sys_symlink, &context);
+}
+
+int symlink(char *target, char *linkpath) {
+  return symlinkat(target, AT_FDCWD, linkpath);
+}
+
+ssize_t readlinkat(int dirfd, char *pathname, ?out char *buf, size_t bufsiz) {
+  /* This used to memcpy the literal "/usr/bin/sh" into the caller's buffer and
+     report success, so every symbolic link on the system read back as that one
+     path -- `ls -l /` claimed both /bin and /lib pointed at the shell. The
+     kernel has had a real readlink all along (the VFS resolves links with it);
+     it just had no syscall in front of it. */
+  if (pathname == nullptr || buf == nullptr) {
+    return -1;
+  }
+
+  readlink_context context = {
+      .pathname = pathname,
+      .buf = buf,
+      .bufsiz = bufsiz,
+      .fd = dirfd,
+  };
+
+  return trigger_syscall(sys_readlink, &context);
+}
+
+ssize_t readlink(char *pathname, ?out char *buf, size_t bufsiz) {
+  return readlinkat(AT_FDCWD, pathname, buf, bufsiz);
+}
+
+int unlinkat(int dirfd, char *pathname, int flags) {
+  unlink_context context = {
+      .dirfd = dirfd,
+      .pathname = pathname,
+      .flags = flags,
+  };
+
+  return trigger_syscall(sys_unlink, &context);
+}
+
+int unlink(char *pathname) {
+  unlink_context context = {
+      .dirfd = AT_FDCWD,
+      .pathname = pathname,
+      .flags = 0,
+  };
+  return trigger_syscall(sys_unlink, &context);
+}
+
+/* rmdir(2): unlinkat with AT_REMOVEDIR; the kernel refuses anything that is
+   not a directory (ENOTDIR) and a directory that is not empty (ENOTEMPTY). */
+int rmdir(char *pathname) {
+  unlink_context context = {
+      .dirfd = AT_FDCWD,
+      .pathname = pathname,
+      .flags = AT_REMOVEDIR,
+  };
+  return trigger_syscall(sys_unlink, &context);
+}
+
+/* chown(2) family. ext4 records owners; FAT and ramfs accept and ignore, as
+   these always did (tar restoring 1000:1000 must not fail there). */
+int fchownat(int dirfd, char *?pathname, uid_t owner, gid_t group,
+             int flags) {
+  const chown_context context = {
+      .path = pathname,
+      .fd = dirfd,
+      .uid = owner,
+      .gid = group,
+      .flags = flags,
+  };
+  return trigger_syscall(sys_chown, &context);
+}
+
+int fchown(int fd, uid_t owner, gid_t group) {
+  return fchownat(fd, nullptr, owner, group, 0);
+}
+
+int chown(char *path, uid_t owner, gid_t group) {
+  return fchownat(AT_FDCWD, path, owner, group, 0);
+}
+
+int lchown(char *path, uid_t owner, gid_t group) {
+  return fchownat(AT_FDCWD, path, owner, group, AT_SYMLINK_NOFOLLOW);
+}
+
+int chroot(char *path) {
+  unused(path);
+  errno = ENOSYS;
+  return -1;
+}

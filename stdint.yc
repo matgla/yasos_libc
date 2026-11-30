@@ -1,49 +1,199 @@
-// The integer types of <stdint.h> as a yasc module: yasc sources
-// `import stdint;` rather than include the header.
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
 //
-// include/stdint.h stays a C header written by hand, not generated from this
-// file (Makefile: MODULE_KEEP_HEADERS): tcc writes a module's C header after
-// preprocessing, for the target it compiled for, while that header serves
-// gcc's x86_64 host build and clang too; and its macros (INT32_MAX,
-// UINT64_C, ...) cannot cross a module boundary.  A yasc source that needs
-// them includes <stdint.h> as well -- the typedefs are the same, so both may
-// be seen.  `make headers-check` holds the two to the same types.
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+// <stdint.h>.  Its types differ between targets -- int64_t is long on the
+// x86_64 host build and long long on ARM, intptr_t long or int -- so they are
+// in `constexpr if` arms, and the C header keeps every arm under #if, for gcc
+// and clang as well as tcc.  The limit and constant macros are the C
+// preprocessor's: a c_header block.
 module stdint;
 
-export typedef signed char int8_t;
-export typedef short int16_t;
-export typedef int int32_t;
-export typedef unsigned char uint8_t;
-export typedef unsigned short uint16_t;
-export typedef unsigned int uint32_t;
-export typedef uint8_t uint_least8_t;
-export typedef uint16_t uint_least16_t;
-export typedef uint32_t uint_least32_t;
-export typedef int8_t int_least8_t;
-export typedef int16_t int_least16_t;
-export typedef int32_t int_least32_t;
-export typedef int8_t int_fast8_t;
-export typedef int16_t int_fast16_t;
-export typedef int32_t int_fast32_t;
-export typedef uint8_t uint_fast8_t;
-export typedef uint16_t uint_fast16_t;
-export typedef uint32_t uint_fast32_t;
+export public {
+  typedef signed char int8_t;
+  typedef short int16_t;
+  typedef int int32_t;
+  typedef unsigned char uint8_t;
+  typedef unsigned short uint16_t;
+  typedef unsigned int uint32_t;
+  constexpr if (__x86_64__) {
+    typedef long int64_t;
+    typedef unsigned long uint64_t;
+    typedef long intptr_t;
+    typedef unsigned long uintptr_t;
+    typedef long ptrdiff_t;
+  } else {
+    typedef long long int64_t;
+    typedef unsigned long long uint64_t;
+    typedef int intptr_t;
+    typedef unsigned int uintptr_t;
+    typedef int ptrdiff_t;
+  }
+  typedef int8_t int_least8_t;
+  typedef int16_t int_least16_t;
+  typedef int32_t int_least32_t;
+  typedef int64_t int_least64_t;
+  typedef uint8_t uint_least8_t;
+  typedef uint16_t uint_least16_t;
+  typedef uint32_t uint_least32_t;
+  typedef uint64_t uint_least64_t;
+  typedef int8_t int_fast8_t;
+  typedef int16_t int_fast16_t;
+  typedef int32_t int_fast32_t;
+  typedef int64_t int_fast64_t;
+  typedef uint8_t uint_fast8_t;
+  typedef uint16_t uint_fast16_t;
+  typedef uint32_t uint_fast32_t;
+  typedef uint64_t uint_fast64_t;
+  typedef int64_t intmax_t;
+  typedef uint64_t uintmax_t;
 
-#ifdef __x86_64__
-export typedef unsigned long uint64_t;
-export typedef long int64_t;
-#else
-export typedef unsigned long long uint64_t;
-export typedef long long int64_t;
-#endif
+  /* the limits too, as this header always gave them (SIG_ATOMIC_MIN is
+     CHAR_MIN) */
+#include <limits.h>
 
-export typedef uint64_t uint_least64_t;
-export typedef int64_t int_least64_t;
-export typedef uint64_t uint_fast64_t;
-export typedef int64_t int_fast64_t;
-export typedef int64_t intmax_t;
-export typedef uint64_t uintmax_t;
+  /* also <limits.h>'s, the same text (an equal constant may repeat): a
+     sysroot's <limits.h> may be the compiler's, which has none */
+  constexpr if (defined(__x86_64__) || defined(__aarch64__)) {
+    constexpr unsigned long SIZE_MAX = 18446744073709551615lu;
+  } else {
+    constexpr unsigned long SIZE_MAX = 0xfffffffflu;
+  }
 
-export typedef __PTRDIFF_TYPE__ ptrdiff_t;
-export typedef __PTRDIFF_TYPE__ intptr_t;
-export typedef __SIZE_TYPE__ uintptr_t;
+  constexpr int INT8_MIN = (-127 - 1);
+  constexpr int INT16_MIN = (-32767 - 1);
+  constexpr int INT32_MIN = (-2147483647 - 1);
+  constexpr long long INT64_MIN = (-9223372036854775807LL - 1);
+
+  constexpr int INT8_MAX = 127;
+  constexpr int INT16_MAX = 32767;
+  constexpr int INT32_MAX = 2147483647;
+  constexpr long long INT64_MAX = 9223372036854775807LL;
+
+  constexpr unsigned UINT8_MAX = 0xffu;
+  constexpr unsigned UINT16_MAX = 0xffffu;
+  constexpr unsigned UINT32_MAX = 0xffffffffu;
+  constexpr unsigned long long UINT64_MAX = 0xffffffffffffffffULL;
+
+  constexpr int INT_LEAST8_MIN = INT8_MIN;
+  constexpr int INT_LEAST16_MIN = INT16_MIN;
+  constexpr int INT_LEAST32_MIN = INT32_MIN;
+  constexpr long long INT_LEAST64_MIN = INT64_MIN;
+  constexpr int INT_LEAST8_MAX = INT8_MAX;
+  constexpr int INT_LEAST16_MAX = INT16_MAX;
+  constexpr int INT_LEAST32_MAX = INT32_MAX;
+  constexpr long long INT_LEAST64_MAX = INT64_MAX;
+  constexpr unsigned UINT_LEAST8_MAX = UINT8_MAX;
+  constexpr unsigned UINT_LEAST16_MAX = UINT16_MAX;
+  constexpr unsigned UINT_LEAST32_MAX = UINT32_MAX;
+  constexpr unsigned long long UINT_LEAST64_MAX = UINT64_MAX;
+
+  constexpr int INT_FAST8_MIN = INT8_MIN;
+  constexpr int INT_FAST16_MIN = INT16_MIN;
+  constexpr int INT_FAST32_MIN = INT32_MIN;
+  constexpr long long INT_FAST64_MIN = INT64_MIN;
+  constexpr int INT_FAST8_MAX = INT8_MAX;
+  constexpr int INT_FAST16_MAX = INT16_MAX;
+  constexpr int INT_FAST32_MAX = INT32_MAX;
+  constexpr long long INT_FAST64_MAX = INT64_MAX;
+  constexpr unsigned UINT_FAST8_MAX = UINT8_MAX;
+  constexpr unsigned UINT_FAST16_MAX = UINT16_MAX;
+  constexpr unsigned UINT_FAST32_MAX = UINT32_MAX;
+  constexpr unsigned long long UINT_FAST64_MAX = UINT64_MAX;
+
+  constexpr long long INTMAX_MIN = INT64_MIN;
+  constexpr long long INTMAX_MAX = INT64_MAX;
+  constexpr unsigned long long UINTMAX_MAX = UINT64_MAX;
+
+  /* intptr_t and ptrdiff_t are __PTRDIFF_TYPE__, uintptr_t is __SIZE_TYPE__. */
+  constexpr if (defined(__PTRDIFF_MAX__)) {
+    constexpr int PTRDIFF_MAX = __PTRDIFF_MAX__;
+  } else {
+    constexpr int PTRDIFF_MAX = INT32_MAX;
+  }
+  constexpr int PTRDIFF_MIN = (-PTRDIFF_MAX - 1);
+  constexpr int INTPTR_MAX = PTRDIFF_MAX;
+  constexpr int INTPTR_MIN = PTRDIFF_MIN;
+  constexpr unsigned long UINTPTR_MAX = SIZE_MAX;
+
+  /* sig_atomic_t is char (signal.h). */
+  constexpr int SIG_ATOMIC_MIN = CHAR_MIN;
+  constexpr int SIG_ATOMIC_MAX = CHAR_MAX;
+
+  /* wchar_t is a 32-bit int. */
+  constexpr if (defined(__WCHAR_MAX__)) {
+    constexpr int WCHAR_MAX = __WCHAR_MAX__;
+    constexpr int WCHAR_MIN = __WCHAR_MIN__;
+  } else {
+    constexpr int WCHAR_MAX = INT32_MAX;
+    constexpr int WCHAR_MIN = INT32_MIN;
+  }
+
+  /* The same tokens as wchar.h, so either may come first. */
+  constexpr unsigned WINT_MAX = 0xffffffffU;
+  constexpr unsigned WINT_MIN = 0U;
+
+  /* integer constants of the least types' (promoted) types, which #if reads
+     too: no cast, C's own conversions */
+  constexpr int INT8_C(int c) {
+    return c;
+  }
+  constexpr int INT16_C(int c) {
+    return c;
+  }
+  constexpr int INT32_C(int c) {
+    return c;
+  }
+  constexpr int UINT8_C(int c) {
+    return c;
+  }
+  constexpr int UINT16_C(int c) {
+    return c;
+  }
+  constexpr unsigned UINT32_C(unsigned c) {
+    return c;
+  }
+  constexpr if (__x86_64__) {
+    constexpr long INT64_C(long c) {
+      return c;
+    }
+    constexpr unsigned long UINT64_C(unsigned long c) {
+      return c;
+    }
+    constexpr long INTMAX_C(long c) {
+      return c;
+    }
+    constexpr unsigned long UINTMAX_C(unsigned long c) {
+      return c;
+    }
+  } else {
+    constexpr long long INT64_C(long long c) {
+      return c;
+    }
+    constexpr unsigned long long UINT64_C(unsigned long long c) {
+      return c;
+    }
+    constexpr long long INTMAX_C(long long c) {
+      return c;
+    }
+    constexpr unsigned long long UINTMAX_C(unsigned long long c) {
+      return c;
+    }
+  }
+}

@@ -1,0 +1,80 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* nl_langinfo and nl_langinfo_l (langinfo.yc, a plain yasc unit: `make qemu`
+ * runs this on QEMU).  Only the C locale exists, so every item has one fixed
+ * answer; the numbers come from libc's own <langinfo.h>, which newlib does not
+ * have.  An item outside the table or one the C locale leaves empty gives "". */
+
+#include "../include/langinfo.h"
+
+#include "utest.h"
+
+char *borrows(static) sut_nl_langinfo(int item);
+char *borrows(static) sut_nl_langinfo_l(int item, char *?locale);
+
+UTEST(langinfo, codeset_of_this_c_locale) {
+  ASSERT_STREQ("UTF-8", sut_nl_langinfo(CODESET));
+}
+
+UTEST(langinfo, date_and_time_formats) {
+  ASSERT_STREQ("%a %b %e %H:%M:%S %Y", sut_nl_langinfo(D_T_FMT));
+  ASSERT_STREQ("%m/%d/%y", sut_nl_langinfo(D_FMT));
+  ASSERT_STREQ("%H:%M:%S", sut_nl_langinfo(T_FMT));
+}
+
+UTEST(langinfo, am_pm_and_day_names) {
+  ASSERT_STREQ("AM", sut_nl_langinfo(AM_STR));
+  ASSERT_STREQ("PM", sut_nl_langinfo(PM_STR));
+  ASSERT_STREQ("Sunday", sut_nl_langinfo(DAY_1));
+  ASSERT_STREQ("Saturday", sut_nl_langinfo(DAY_7));
+  ASSERT_STREQ("Sun", sut_nl_langinfo(ABDAY_1));
+  ASSERT_STREQ("Sat", sut_nl_langinfo(ABDAY_7));
+}
+
+UTEST(langinfo, month_names) {
+  ASSERT_STREQ("January", sut_nl_langinfo(MON_1));
+  ASSERT_STREQ("December", sut_nl_langinfo(MON_12));
+  ASSERT_STREQ("Jan", sut_nl_langinfo(ABMON_1));
+  ASSERT_STREQ("Dec", sut_nl_langinfo(ABMON_12));
+}
+
+UTEST(langinfo, the_numbers_of_the_c_locale) {
+  ASSERT_STREQ(".", sut_nl_langinfo(RADIXCHAR));
+  /* the C locale leaves the thousands separator empty */
+  ASSERT_STREQ("", sut_nl_langinfo(THOUSEP));
+  ASSERT_STREQ("^[yY]", sut_nl_langinfo(YESEXPR));
+  ASSERT_STREQ("^[nN]", sut_nl_langinfo(NOEXPR));
+}
+
+UTEST(langinfo, unknown_items_are_empty) {
+  ASSERT_STREQ("", sut_nl_langinfo(0));
+  ASSERT_STREQ("", sut_nl_langinfo(-1));
+  ASSERT_STREQ("", sut_nl_langinfo(4096));
+  /* the era items exist in the header but the C locale has no answer */
+  ASSERT_STREQ("", sut_nl_langinfo(ERA));
+  ASSERT_STREQ("", sut_nl_langinfo(ALT_DIGITS));
+}
+
+UTEST(langinfo, the_locale_argument_changes_nothing) {
+  /* only the C locale exists: nl_langinfo_l answers as nl_langinfo does */
+  ASSERT_STREQ(sut_nl_langinfo(D_FMT), sut_nl_langinfo_l(D_FMT, nullptr));
+  ASSERT_STREQ(sut_nl_langinfo(MON_5), sut_nl_langinfo_l(MON_5, nullptr));
+}

@@ -132,7 +132,7 @@ UTEST(ctype, classes_match_posix_locale) {
       int got = CLASSES[i].sut(c) != 0;
       int want = CLASSES[i].ref(c) != 0;
       if (got != want)
-        printf("%s(%d): %d, want %d\n", CLASSES[i].name, c, got, want);
+        @discard(printf("%s(%d): %d, want %d\n", CLASSES[i].name, c, got, want));
       ASSERT_EQ(want, got);
     }
   }
@@ -145,7 +145,7 @@ UTEST(ctype, class_sizes) {
     for (int c = 0; c <= 255; c++)
       n += CLASSES[i].sut(c) != 0;
     if (n != CLASSES[i].count)
-      printf("%s: %d members, want %d\n", CLASSES[i].name, n, CLASSES[i].count);
+      @discard(printf("%s: %d members, want %d\n", CLASSES[i].name, n, CLASSES[i].count));
     ASSERT_EQ(CLASSES[i].count, n);
   }
 }
@@ -176,10 +176,10 @@ UTEST(ctype, tolower_toupper) {
     int lower = ref_upper(c) ? c - 'A' + 'a' : c;
     int upper = ref_lower(c) ? c - 'a' + 'A' : c;
     if (sut_tolower(c) != lower)
-      printf("tolower(%d): %d, want %d\n", c, sut_tolower(c), lower);
+      @discard(printf("tolower(%d): %d, want %d\n", c, sut_tolower(c), lower));
     ASSERT_EQ(lower, sut_tolower(c));
     if (sut_toupper(c) != upper)
-      printf("toupper(%d): %d, want %d\n", c, sut_toupper(c), upper);
+      @discard(printf("toupper(%d): %d, want %d\n", c, sut_toupper(c), upper));
     ASSERT_EQ(upper, sut_toupper(c));
   }
   ASSERT_EQ(CTYPE_EOF, sut_tolower(CTYPE_EOF));

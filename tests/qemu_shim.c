@@ -1,3 +1,23 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
 /* What `make qemu`'s bare-metal newlib lacks and the tests use (qemu_suite.sh).
  *
  * timespec_get: utest.h times each test with it -- a clock that stays at zero
@@ -8,7 +28,12 @@
  * arena, placed at the lowest free run as the device's page allocator places
  * them; any range can be unmapped (malloc_tests leaves room after a mapping by
  * unmapping its tail); mremap shrinks in place, grows in place when the pages
- * after the mapping are free, and moves only with MREMAP_MAYMOVE. */
+ * after the mapping are free, and moves only with MREMAP_MAYMOVE.
+ *
+ * __assert_fail: yasc's @assert (libc's assert, an alias of it) calls it by
+ * that name, which the suite renamed in libc to sut___assert_fail: passed on
+ * to it.  A test that imports assert cannot define it itself (its C symbol
+ * is the module's). */
 
 #include <errno.h>
 #include <string.h>
@@ -128,4 +153,13 @@ void *mremap(void *addr, int old_len, int new_len, int flags)
   memcpy(to, addr, (size_t)old_n * PAGE);
   munmap(addr, old_len);
   return to;
+}
+
+__attribute__((noreturn)) void sut___assert_fail(const char *expr, const char *file, unsigned int line,
+                                                 const char *func);
+
+__attribute__((noreturn)) void __assert_fail(const char *expr, const char *file, unsigned int line,
+                                             const char *func)
+{
+  sut___assert_fail(expr, file, line, func);
 }

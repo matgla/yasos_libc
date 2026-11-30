@@ -139,7 +139,7 @@ static void fake_syscall(int number, void *args, inout syscall_result *result) {
       n = k.chunk;
     void *?buf = ctx->buf;
     if (buf)
-      memcpy(buf, content + k.pos, n);
+      @discard(memcpy(buf, content + k.pos, n));
     k.pos += n;
     *ctx->result = cast<int(ssize_t)>(n);
   } else if (number == sys_close) {
@@ -177,7 +177,7 @@ static int I(gid_t gid) {
 static void reset(void) {
   RESET_FAKE(trigger_supervisor_call);
   trigger_supervisor_call_fake.custom_fake = fake_syscall;
-  memset(&k, 0, sizeof k);
+  @discard(memset(&k, 0, sizeof k));
   k.open_err = ENOENT;
   k.group_err = LIBC_ENOSYS;
   sut_endgrent(); /* what an earlier test left open */
@@ -194,8 +194,8 @@ static void members(struct group *g, out char dst[128]) {
     if (!m)
       break;
     if (i)
-      strcat(dst, ",");
-    strcat(dst, m);
+      @discard(strcat(dst, ","));
+    @discard(strcat(dst, m));
   }
 }
 
@@ -305,13 +305,13 @@ UTEST(grp, reads_of_a_few_bytes_give_the_same_entries) {
 
 UTEST(grp, a_line_longer_than_every_buffer_is_read_whole) {
   static char big[700] = {};
-  strcpy(big, "first:x:1:\nbig:x:500:");
+  @discard(strcpy(big, "first:x:1:\nbig:x:500:"));
   for (int i = 0; i < 100; ++i) {
     char m[8] = undefined;
-    snprintf(m, sizeof m, "%sm%02d", i ? "," : "", i);
-    strcat(big, m);
+    @discard(snprintf(m, sizeof m, "%sm%02d", i ? "," : "", i));
+    @discard(strcat(big, m));
   }
-  strcat(big, "\nafter:x:501:z\n");
+  @discard(strcat(big, "\nafter:x:501:z\n"));
   reset();
   k.content = big;
   k.chunk = 50;

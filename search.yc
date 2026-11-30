@@ -1,0 +1,137 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module search;
+
+/* <search.h> (POSIX.1-2024, XSI): hash tables, linear search, binary trees
+ * and queues.  Not written yet. */
+
+export public {
+#include <stddef.h>
+
+  typedef struct entry {
+    char *key;
+    void *?data;
+  } ENTRY;
+  typedef enum { FIND, ENTER } ACTION;
+  typedef enum { preorder, postorder, endorder, leaf } VISIT;
+  /* a node of a tsearch tree: its first member points at the key */
+  typedef void posix_tnode;
+
+  /* --- hash table (one per process) --- */
+  @unimplemented("the hash table is not written yet")
+  int hcreate(size_t nel);
+  @unimplemented("the hash table is not written yet")
+  void hdestroy(void);
+  /* the entry in the table; null when not found, or full for ENTER */
+  @unimplemented("the hash table is not written yet")
+  ENTRY *?borrows(static) hsearch(ENTRY item, ACTION action);
+
+  /* --- linear search --- */
+  @unimplemented("linear search is not written yet")
+  void *?borrows(base) lfind(void *key, void *base, size_t *nelp, size_t width,
+                             int (*compar)(void *a, void *b));
+  /* appends key to base when it is not there: base has room for one more */
+  @unimplemented("linear search is not written yet")
+  void *?borrows(base) lsearch(void *key, inout void *base, inout size_t *nelp,
+                               size_t width, int (*compar)(void *a, void *b));
+
+  /* --- binary trees --- */
+  @unimplemented("binary trees are not written yet")
+  posix_tnode *?borrows(rootp)
+  tsearch(void *key, inout posix_tnode *?*rootp,
+          int (*compar)(void *a, void *b));
+  @unimplemented("binary trees are not written yet")
+  posix_tnode *?borrows(rootp)
+  tfind(void *key, posix_tnode *?*?rootp, int (*compar)(void *a, void *b));
+  /* the deleted node's parent, null when not found */
+  @unimplemented("binary trees are not written yet")
+  void *?borrows(rootp) tdelete(void *key, inout posix_tnode *?*?rootp,
+                                int (*compar)(void *a, void *b));
+  @unimplemented("binary trees are not written yet")
+  void twalk(posix_tnode *?root,
+             void (*action)(posix_tnode *node, VISIT which, int depth));
+
+  /* --- queues: elements start with forward and back pointers --- */
+  @unimplemented("queues are not written yet")
+  void insque(inout void *element, inout void *?pred);
+  @unimplemented("queues are not written yet")
+  void remque(inout void *element);
+}
+
+import errno *;
+
+int hcreate(size_t nel) {
+  unused(nel);
+  errno = ENOSYS;
+  return 0;
+}
+
+void hdestroy(void) {}
+
+ENTRY *?borrows(static) hsearch(ENTRY item, ACTION action) {
+  unused(item, action);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+void *?borrows(base) lfind(void *key, void *base, size_t *nelp, size_t width,
+                           int (*compar)(void *a, void *b)) {
+  unused(key, base, nelp, width, compar);
+  return nullptr;
+}
+
+void *?borrows(base) lsearch(void *key, inout void *base, inout size_t *nelp,
+                             size_t width, int (*compar)(void *a, void *b)) {
+  unused(key, base, nelp, width, compar);
+  return nullptr;
+}
+
+posix_tnode *?borrows(rootp) tsearch(void *key, inout posix_tnode *?*rootp,
+                                     int (*compar)(void *a, void *b)) {
+  unused(key, rootp, compar);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+posix_tnode *?borrows(rootp)
+tfind(void *key, posix_tnode *?*?rootp, int (*compar)(void *a, void *b)) {
+  unused(key, rootp, compar);
+  return nullptr;
+}
+
+void *?borrows(rootp) tdelete(void *key, inout posix_tnode *?*?rootp,
+                              int (*compar)(void *a, void *b)) {
+  unused(key, rootp, compar);
+  return nullptr;
+}
+
+void twalk(posix_tnode *?root,
+           void (*action)(posix_tnode *node, VISIT which, int depth)) {
+  unused(root, action);
+}
+
+void insque(inout void *element, inout void *?pred) {
+  unused(element, pred);
+}
+
+void remque(inout void *element) {
+  unused(element);
+}

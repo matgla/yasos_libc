@@ -20,28 +20,62 @@
 
 module mntent;
 
-#include <errno.h>
-
-#include <mntent.h>
 #include <stdlib.h>
-
-#include <stdio.h>
 #include <string.h>
 
 /* fstab(5) / /proc/mounts reader. One static entry, like glibc's getmntent:
  * each call overwrites the previous result. */
 
-#define MNTENT_LINE_SIZE 256
-static char *?owned(free) mntent_line;
-static struct mntent mntent_entry;
+import stdio *;
 
-export FILE *?owned(fclose) setmntent(char *filename, char *type) {
+export public {
+  struct mntent {
+    const char *?c_api(char *) mnt_fsname; /* Filesystem name */
+    const char *c_api(char *) mnt_dir;     /* Directory on which filesystem is mounted */
+    const char *c_api(char *) mnt_type;    /* Type of filesystem */
+    const char *c_api(char *) mnt_opts;    /* Mount options */
+    int mnt_freq;                          /* Dump frequency */
+    int mnt_passno;                        /* Pass number for fsck */
+  };
+
+  /* the tables */
+  constexpr char MNTTAB[] = "/etc/fstab";
+  constexpr char MOUNTED[] = "/proc/mounts";
+  constexpr char _PATH_MNTTAB[] = "/etc/fstab";
+  constexpr char _PATH_MOUNTED[] = "/proc/mounts";
+
+  /* mnt_type and mnt_opts words */
+  constexpr char MNTTYPE_IGNORE[] = "ignore";
+  constexpr char MNTOPT_DEFAULTS[] = "defaults";
+  constexpr char MNTOPT_RO[] = "ro";
+  constexpr char MNTOPT_RW[] = "rw";
+
+  /* endmntent first: setmntent names it as its deallocator */
+  int endmntent(drop FILE *?owned streamp);
+  FILE *?owned(endmntent) setmntent(char *filename, char *type);
+  struct mntent *?borrows(static) getmntent(inout FILE *stream);
+  int addmntent(out FILE *stream, struct mntent *mnt);
+  char *?borrows(mnt) hasmntopt(struct mntent *mnt, char *opt);
+}
+
+import errno *;
+
+#define MNTENT_LINE_SIZE 256
+char *?owned(free) mntent_line;
+struct mntent mntent_entry;
+
+FILE *?owned(endmntent) setmntent(char *filename, char *type) {
+  /* A caller asking to read a table ("r") still expects addmntent to be able
+   * to write to the stream it was given, so the plain read mode is opened
+   * read-and-write, as musl does. Any other mode is passed through. */
+  if (type != nullptr && type[0] == 'r' && type[1] == '\0')
+    return fopen(filename, "r+");
   return fopen(filename, type);
 }
 
 /* Undo the octal escapes fstab uses for blanks in a field: \040 (space),
  * \011 (tab), \012 (newline), \134 (backslash). In place. */
-static void unescape_field(out char *field) {
+void unescape_field(out char *field) {
   char *out = field;
   for (char *in = field; *in; ++in) {
     if (in[0] == '\\' && in[1] >= '0' && in[1] <= '7' && in[2] >= '0' &&
@@ -55,7 +89,7 @@ static void unescape_field(out char *field) {
   *out = '\0';
 }
 
-static char *?borrows(cursor) next_field(inout char **cursor) {
+char *?borrows(cursor) next_field(inout char **cursor) {
   char *p = *cursor;
   while (*p == ' ' || *p == '\t')
     ++p;
@@ -73,7 +107,7 @@ static char *?borrows(cursor) next_field(inout char **cursor) {
   return start;
 }
 
-static int parse_number(char *?text) {
+int parse_number(char *?text) {
   int value = 0;
   if (!text)
     return 0;
@@ -82,7 +116,7 @@ static int parse_number(char *?text) {
   return value;
 }
 
-export struct mntent *?borrows(static) getmntent(inout FILE *stream) {
+struct mntent *?borrows(static) getmntent(inout FILE *stream) {
   if (mntent_line == nullptr && (mntent_line = malloc(MNTENT_LINE_SIZE)) == nullptr)
     return nullptr;
   while (fgets(mntent_line, MNTENT_LINE_SIZE, stream)) {
@@ -115,49 +149,49 @@ export struct mntent *?borrows(static) getmntent(inout FILE *stream) {
   return nullptr;
 }
 
-static void write_escaped(?out FILE *stream, char *?field) {
+void write_escaped(?out FILE *stream, char *?field) {
   if (!field) {
     return;
   }
   for (; *field; ++field) {
     switch (*field) {
-    case ' ': fputs("\\040", stream);
+    case ' ': @discard(fputs("\\040", stream));
       break;
-    case '\t': fputs("\\011", stream);
+    case '\t': @discard(fputs("\\011", stream));
       break;
-    case '\n': fputs("\\012", stream);
+    case '\n': @discard(fputs("\\012", stream));
       break;
-    case '\\': fputs("\\134", stream);
+    case '\\': @discard(fputs("\\134", stream));
       break;
-    default: fputc(*field, stream);
+    default: @discard(fputc(*field, stream));
       break;
     }
   }
 }
 
-export int addmntent(out FILE *stream, struct mntent *mnt) {
+int addmntent(out FILE *stream, struct mntent *mnt) {
   if (fseek(stream, 0, SEEK_END) != 0)
     return 1;
   write_escaped(stream, mnt->mnt_fsname);
-  fputc(' ', stream);
+  @discard(fputc(' ', stream));
   write_escaped(stream, mnt->mnt_dir);
-  fputc(' ', stream);
+  @discard(fputc(' ', stream));
   write_escaped(stream, mnt->mnt_type);
-  fputc(' ', stream);
+  @discard(fputc(' ', stream));
   write_escaped(stream, mnt->mnt_opts);
-  fprintf(stream, " %d %d\n", mnt->mnt_freq, mnt->mnt_passno);
+  @discard(fprintf(stream, " %d %d\n", mnt->mnt_freq, mnt->mnt_passno));
   return ferror(stream) ? 1 : 0;
 }
 
-export int endmntent(drop FILE *?owned streamp) {
+int endmntent(drop FILE *?owned streamp) {
   if (streamp)
-    fclose(streamp);
+    @discard(fclose(streamp));
   return 1; /* always 1, per the man page */
 }
 
 /* The option `opt` in the comma-separated list, as a whole word ("ro" does not
  * match "errors=remount-ro"); a match may carry "=value". */
-extern char *?borrows(mnt) hasmntopt(struct mntent *mnt, char *opt) {
+char *?borrows(mnt) hasmntopt(struct mntent *mnt, char *opt) {
   size_t len = strlen(opt);
   char *?p = mnt->mnt_opts;
   while (p && *p) {

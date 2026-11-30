@@ -18,11 +18,120 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#include <fcntl.h>
-#include <stdarg.h>
-#include <stdio.h>
+module fcntl;
 
-#include "sys/syscall.h"
+#include <stdarg.h>
+
+#include <sys/syscall.h>
+
+export public {
+  /* what fcntl() hands the kernel */
+  typedef struct fcntl_context {
+    int view fd;
+    int op;
+    ssize_t arg; // int or flock* or void*
+  } fcntl_context;
+
+  /* open() flags */
+  constexpr int O_RDONLY = 00000;
+  constexpr int O_WRONLY = 00001;
+  constexpr int O_RDWR = 00002;
+  constexpr int O_ACCMODE = 00003;
+  constexpr int O_CREAT = 00100;
+  constexpr int O_EXCL = 00200;
+  constexpr int O_NOCTTY = 00400;
+  constexpr int O_TRUNC = 01000;
+  constexpr int O_APPEND = 02000;
+  constexpr int O_NONBLOCK = 04000;
+  constexpr int O_SYNC = 0010000;
+  constexpr int FASYNC = 0020000;
+  constexpr int O_CLOEXEC = 02000000;
+  constexpr if (__arm__) {
+    constexpr int O_DIRECTORY = 0040000;
+    constexpr int O_NOFOLLOW = 0100000;
+    constexpr int O_DIRECT = 0200000;
+    constexpr int O_LARGEFILE = 0400000;
+  } else {
+    constexpr int O_DIRECT = 0040000;
+    constexpr int O_LARGEFILE = 0100000;
+    constexpr int O_DIRECTORY = 0200000;
+    constexpr int O_NOFOLLOW = 0400000;
+  }
+  constexpr int O_NOATIME = 001000000;
+
+  /* fcntl() commands */
+  constexpr int F_DUPFD = 0;
+  constexpr int F_GETFD = 1;
+  constexpr int F_SETFD = 2;
+  constexpr int F_GETFL = 3;
+  constexpr int F_SETFL = 4;
+  constexpr int F_GETLK = 5;
+  constexpr int F_SETLK = 6;
+  constexpr int F_SETLKW = 7;
+  constexpr int F_SETOWN = 8;
+  constexpr int F_GETOWN = 9;
+  constexpr int F_SETSIG = 10;
+  constexpr int F_GETSIG = 11;
+
+  /* F_GETFD/F_SETFD */
+  constexpr int FD_CLOEXEC = 1;
+
+  /* struct flock's l_type */
+  constexpr int F_RDLCK = 0;
+  constexpr int F_WRLCK = 1;
+  constexpr int F_UNLCK = 2;
+
+  /* the *at() calls */
+  constexpr int AT_FDCWD = -100;
+
+  constexpr int AT_SYMLINK_NOFOLLOW = 0x1;
+  constexpr int AT_NO_AUTOMOUNT = 0x2;
+  /* unlinkat(2): remove a directory (rmdir); without it a directory is EISDIR. */
+  constexpr int AT_REMOVEDIR = 0x20;
+
+  /* fcntl(F_GETLK/F_SETLK/F_SETLKW)'s argument */
+  struct flock {
+    short l_type;   /* F_RDLCK, F_WRLCK or F_UNLCK */
+    short l_whence; /* SEEK_SET, SEEK_CUR or SEEK_END */
+    off_t l_start;
+    off_t l_len;    /* 0: to the end of the file */
+    pid_t l_pid;    /* the process holding the lock (F_GETLK) */
+  };
+
+  int ?owned(close) open(char *pathname, int flags, ...);
+  /* open(PATH, O_WRONLY | O_CREAT | O_TRUNC, MODE) */
+  int ?owned(close) creat(char *pathname, mode_t mode);
+  int openat(int dirfd, char *pathname, int flags, ...);
+  int fcntl(int view fd, int op, ...);
+}
+
+typedef struct open_context {
+  const char *path;
+  int flags;
+  int mode;
+  int fd;
+} open_context;
+
+int ?owned(close) open(char *pathname, int flags, ...) {
+  va_list args;
+  va_start(args, flags);
+  int mode = va_arg(args, int);
+  va_end(args);
+  int __yasos_creation_mode(int mode);
+  const open_context context = {
+      .path = pathname,
+      .flags = flags,
+      .mode = (flags & O_CREAT) ? __yasos_creation_mode(mode) : 0,
+      .fd = AT_FDCWD,
+  };
+  /* The number the kernel answers is a descriptor: unsafe() says this is where
+   * a handle begins (the same place stdlib/malloc.yc takes an owned block). */
+  return unsafe(trigger_syscall(sys_open, &context));
+}
+
+int ?owned(close) creat(char *pathname, mode_t mode) {
+  return open(pathname, O_WRONLY | O_CREAT | O_TRUNC, mode);
+}
 
 int openat(int dirfd, char *pathname, int flags, ...) {
   int mode = 0;
@@ -44,4 +153,18 @@ int openat(int dirfd, char *pathname, int flags, ...) {
   };
 
   return trigger_syscall(sys_open, &context);
+}
+
+int fcntl(int view fd, int op, ...) {
+  va_list args;
+  va_start(args, op);
+  ssize_t arg = va_arg(args, ssize_t);
+  va_end(args);
+
+  const fcntl_context context = {
+      .fd = fd,
+      .op = op,
+      .arg = arg,
+  };
+  return trigger_syscall(sys_fcntl, &context);
 }

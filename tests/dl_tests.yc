@@ -72,9 +72,9 @@ static void reset(void) {
 /* "WHAT: NAME: strerror(ERR)" in WANT, NAME left out when null */
 static void message_for(out char want[192], char *what, char *?name, int err) {
   if (name)
-    snprintf(want, 192, "%s: %s: %s", what, name, sut_strerror(err));
+    @discard(snprintf(want, 192, "%s: %s: %s", what, name, sut_strerror(err)));
   else
-    snprintf(want, 192, "%s: %s", what, sut_strerror(err));
+    @discard(snprintf(want, 192, "%s: %s", what, sut_strerror(err)));
 }
 
 /* dlerror() says that once, then nothing */
@@ -145,7 +145,7 @@ UTEST(dl, dlclose_failure_is_reported) {
 UTEST(dl, the_last_failure_is_reported) {
   reset();
   fail_with = ENOENT;
-  (void)sut_dlopen("/nonexistent/first.so", RTLD_NOW);
+  ASSERT_TRUE(sut_dlopen("/nonexistent/first.so", RTLD_NOW) == nullptr);
   (void)sut_dlsym(nullptr, "dltest_second_missing");
   EXPECT_MESSAGE("dlsym", "dltest_second_missing", ENOENT);
 }
@@ -153,7 +153,7 @@ UTEST(dl, the_last_failure_is_reported) {
 UTEST(dl, a_call_that_works_keeps_the_message) {
   reset();
   fail_with = ENOENT;
-  (void)sut_dlopen("/nonexistent/libnope.so", RTLD_NOW);
+  ASSERT_TRUE(sut_dlopen("/nonexistent/libnope.so", RTLD_NOW) == nullptr);
   fail_with = 0;
   ASSERT_TRUE(sut_dlsym(nullptr, "dltest_answer") == &symbol_object);
   EXPECT_MESSAGE("dlopen", "/nonexistent/libnope.so", ENOENT);
@@ -162,7 +162,7 @@ UTEST(dl, a_call_that_works_keeps_the_message) {
 UTEST(dl, a_long_path_is_cut_not_overrun) {
   reset();
   char path[400] = undefined;
-  memset(path, 'a', sizeof path - 1);
+  @discard(memset(path, 'a', sizeof path - 1));
   path[sizeof path - 1] = '\0';
   fail_with = ENOENT;
   ASSERT_TRUE(sut_dlopen(path, RTLD_NOW) == nullptr);

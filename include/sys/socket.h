@@ -1,9 +1,3 @@
-/* Written by `tcc -yasc-c-header` from yasc/sys/socket.h: edit that file, not this one.
-   A yasc unit reads the yasc header itself. */
-#ifdef __YASC__
-#include "../yasc/sys/socket.h"
-#else
-#include <sys/_attrs.h>
 // Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -24,49 +18,51 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#pragma once
-
+/* C header of yasc module sys.socket (socket.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_SYS_SOCKET_H
+#define YASC_MODULE_SYS_SOCKET_H
+#include <sys/_attrs.h>
 #include <netinet/in.h>
 #include <sys/types.h>
 
-struct sockaddr {
-  sa_family_t sa_family; /* Address family */
-  char sa_data[];        /* Socket address */
-};
-
-struct sockaddr_storage {
-  sa_family_t ss_family; /* Address family */
-};
-
-typedef unsigned int socklen_t;
-
-
-int socket(int domain, int type, int protocol);
-int listen(int sockfd, int backlog);
-/* the connection's own descriptor; ADDR and ADDRLEN may be null together */
-/* a new connection, which the listening socket does not own: closing one
-   leaves the other open */
-int accept(int sockfd, struct sockaddr *addr, socklen_t *addrlen);
-int setsockopt(int socket, int level, int option_name, const void *option_value,
-               socklen_t option_len);
-int bind(int sockfd, const struct sockaddr *addr, socklen_t addrlen);
-int connect(int sockfd, const struct sockaddr *addr, socklen_t addrlen);
-int shutdown(int sockfd, int how);
-/* DEST_ADDR may be null on a connected socket */
-ssize_t sendto(int socket, const void *message, size_t length, int flags,
-               const struct sockaddr *dest_addr, socklen_t dest_len) __yl_access(read_only, 2, 3);
-/* ADDRESS and ADDRESS_LEN may be null together */
-ssize_t recvfrom(int socket, void *buffer, size_t length, int flags,
-                 struct sockaddr *address, socklen_t *address_len) __yl_access(write_only, 2, 3);
-
 #define SOL_SOCKET 1
-
 #define SO_REUSEADDR 2
-
 #define SHUT_RD 0
 #define SHUT_WR 1
 #define SHUT_RDWR 2
-
 #define AF_INET 2
 #define AF_INET6 10
-#endif /* __YASC__ */
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr SOL_SOCKET
+#pragma tcc yasc_constexpr SO_REUSEADDR
+#pragma tcc yasc_constexpr SHUT_RD
+#pragma tcc yasc_constexpr SHUT_WR
+#pragma tcc yasc_constexpr SHUT_RDWR
+#pragma tcc yasc_constexpr AF_INET
+#pragma tcc yasc_constexpr AF_INET6
+#endif
+
+#ifdef __YASC__
+#pragma yasc import sys.socket
+#else
+struct sockaddr {
+  sa_family_t sa_family;
+  char sa_data[];
+};
+struct sockaddr_storage {
+  sa_family_t ss_family;
+};
+typedef unsigned int socklen_t;
+int socket(int domain, int type, int protocol);
+int listen(int sockfd, int backlog);
+int accept(int sockfd, struct sockaddr * addr, socklen_t * addrlen);
+int setsockopt(int socket, int level, int option_name, void const * option_value, socklen_t option_len) __attribute__((__nonnull__(4)));
+int bind(int sockfd, struct sockaddr const * addr, socklen_t addrlen) __attribute__((__nonnull__(2)));
+int connect(int sockfd, struct sockaddr const * addr, socklen_t addrlen) __attribute__((__nonnull__(2)));
+int shutdown(int sockfd, int how);
+ssize_t sendto(int socket, void const * message, size_t length, int flags, struct sockaddr const * dest_addr, socklen_t dest_len) __attribute__((__nonnull__(2)));
+ssize_t recvfrom(int socket, void * buffer, size_t length, int flags, struct sockaddr * address, socklen_t * address_len) __attribute__((__nonnull__(2)));
+#endif
+
+#endif

@@ -1,0 +1,164 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module unistd.io;
+
+/* Descriptor I/O of <unistd.h> (POSIX.1-2024): read and its positioned forms,
+ * pipes, dup, posix_close, ftruncate and lockf, with the lseek and descriptor
+ * constants.  A part of the `unistd` umbrella (unistd.yc), whose C header
+ * holds it.  close, write and lseek are syscalls.yc's: libc's lower layers
+ * need them without the rest of <unistd.h>. */
+
+#include <sys/types.h>
+
+export public {
+  /* lseek(), as <stdio.h> has them; SEEK_DATA/SEEK_HOLE no filesystem here
+     answers (EINVAL) */
+  constexpr int SEEK_SET = 0;
+  constexpr int SEEK_CUR = 1;
+  constexpr int SEEK_END = 2;
+  constexpr int SEEK_DATA = 3;
+  constexpr int SEEK_HOLE = 4;
+
+  /* the descriptors a process starts with */
+  constexpr int STDIN_FILENO = 0;
+  constexpr int STDOUT_FILENO = 1;
+  constexpr int STDERR_FILENO = 2;
+
+  /* lockf() */
+  constexpr int F_ULOCK = 0;
+  constexpr int F_LOCK = 1;
+  constexpr int F_TLOCK = 2;
+  constexpr int F_TEST = 3;
+
+  /* posix_close() */
+  constexpr int POSIX_CLOSE_RESTART = 0;
+
+  ssize_t read(int view fd, out void buf[?n], size_t n);
+  /* at OFFSET, the file offset left where it was: lseek around read/write,
+     so not atomic against another user of the same open file */
+  ssize_t pread(int view fd, ?out void buf[?n], size_t n, off_t offset);
+  ssize_t pwrite(int view fd, void buf[?n], size_t n, off_t offset);
+  int pipe(out int fds[2]);
+  int pipe2(out int fds[2], int flags);
+  int dup(int fd);
+  int dup2(int fd, int fd2);
+  /* dup2 that may set FD_CLOEXEC (O_CLOEXEC in FLAGS); FD == FD2 is EINVAL */
+  int dup3(int fd, int fd2, int flags);
+  /* close(); FLAG 0 or POSIX_CLOSE_RESTART, which mean the same here */
+  int posix_close(int drop ?owned(close) fd, int flag);
+  int ftruncate(int fd, off_t length);
+  @unimplemented("no record locks") int lockf(int fd, int cmd, off_t len);
+}
+
+#include <errno.h>
+#include <fcntl.h>
+#include <sys/syscall.h>
+
+import errno *;
+import syscalls: close, write, lseek;
+
+ssize_t read(int view fd, out void buf[?n], size_t n) {
+  ssize_t result = -1;
+  /* The context first: an `out` buffer is only "written" once its address has
+   * reached the kernel, and the two guards below answer without asking. */
+  const read_context context = {
+      .fd = cast<as(int)>(fd),
+      .buf = buf,
+      .count = n,
+      .result = &result,
+  };
+  if (buf == nullptr) {
+    return -1;
+  }
+
+  if (n == 0) {
+    return 0;
+  }
+
+  /* The kernel fills `result` only on success; an error (EBADF, ...) used
+     to return whatever the stack held. */
+  if (trigger_syscall(sys_read, &context) < 0)
+    return -1;
+  return result;
+}
+
+ssize_t pread(int view fd, ?out void buf[?n], size_t n, off_t offset) {
+  const off_t was = lseek(fd, 0, SEEK_CUR);
+  if (was < 0 || lseek(fd, offset, SEEK_SET) < 0)
+    return -1;
+  const ssize_t got = read(fd, buf, n);
+  const int saved = errno;
+  @discard(lseek(fd, was, SEEK_SET));
+  errno = saved;
+  return got;
+}
+
+ssize_t pwrite(int view fd, void buf[?n], size_t n, off_t offset) {
+  const off_t was = lseek(fd, 0, SEEK_CUR);
+  if (was < 0 || lseek(fd, offset, SEEK_SET) < 0)
+    return -1;
+  const ssize_t put = write(fd, buf, n);
+  const int saved = errno;
+  @discard(lseek(fd, was, SEEK_SET));
+  errno = saved;
+  return put;
+}
+
+int pipe(out int fds[2]) {
+  const pipe_context context = {
+      .fds = fds,
+      .flags = 0,
+  };
+  return trigger_syscall(sys_pipe, &context);
+}
+
+int pipe2(out int fds[2], int flags) {
+  const pipe_context context = {
+      .fds = fds,
+      .flags = flags,
+  };
+  return trigger_syscall(sys_pipe, &context);
+}
+
+int dup(int fd) {
+  dup_context ctx = {.fd = fd, .newfd = -1};
+  return trigger_syscall(sys_dup, &ctx);
+}
+
+int dup2(int fd, int fd2) {
+  dup_context ctx = {.fd = fd, .newfd = fd2};
+  return trigger_syscall(sys_dup, &ctx);
+}
+
+int dup3(int fd, int fd2, int flags) {
+  if (fd == fd2 || (flags & ~O_CLOEXEC)) {
+    errno = EINVAL;
+    return -1;
+  }
+  const int got = dup2(fd, fd2);
+  if (got >= 0 && (flags & O_CLOEXEC))
+    @discard(fcntl(got, F_SETFD, FD_CLOEXEC));
+  return got;
+}
+
+int posix_close(int drop ?owned(close) fd, int flag) {
+  unused(flag);
+  return close(fd);
+}
+
+int ftruncate(int fd, off_t length) {
+  ftruncate_context context = {
+      .fd = fd,
+      .length = length,
+  };
+  return trigger_syscall(sys_ftruncate, &context);
+}
+
+int lockf(int fd, int cmd, off_t len) {
+  unused(fd, cmd, len);
+  errno = ENOSYS;
+  return -1;
+}

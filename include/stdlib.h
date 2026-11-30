@@ -1,111 +1,196 @@
-/* Written by `tcc -yasc-c-header` from yasc/stdlib.h: edit that file, not this one.
-   A yasc unit reads the yasc header itself. */
-#ifdef __YASC__
-#include "yasc/stdlib.h"
-#else
-#ifndef _STDLIB_H
-#define _STDLIB_H
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
 
+/* stdlib.conv: */
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// strtol, strtoul: Copyright (C) 2020 Marcel Rodrigues (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+/* stdlib.mb: */
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* stdlib.sort: */
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// qsort is based on musl libc's qsort.c, Copyright (C) 2005-2011 Rich Felker
+// (MIT licence)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+/* C header of yasc module stdlib (stdlib.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_STDLIB_H
+#define YASC_MODULE_STDLIB_H
 #include <stddef.h>
-#include <sys/_attrs.h>
+#include <sys/wait.h>
 
-
-#define RAND_MAX 0x7fffffff
-#define EXIT_FAILURE 1
-#define EXIT_SUCCESS 0
-
-/* free first: the allocators name it as their deallocator (sys/_attrs.h) */
-void free(void *m);
-void *malloc(size_t n) __yl_malloc __yl_alloc_size(1) __yl_dealloc(free, 1);
-/* Over-aligned allocation. malloc itself only promises 8-byte alignment; these
-   take an explicit one (a power of two, and for posix_memalign a multiple of
-   sizeof(void *)). Blocks from either are released with plain free(). */
-/* null (EINVAL) allowed; on failure *memptr is set to null */
-int posix_memalign(void **memptr, size_t alignment, size_t size);
-void *aligned_alloc(size_t alignment, size_t size) __yl_malloc __yl_alloc_size(2) __yl_dealloc(free, 1);
-void *memalign(size_t alignment, size_t size) __yl_malloc __yl_alloc_size(2) __yl_dealloc(free, 1);
-/* Bytes usable through a malloc'd pointer: the size it was asked for (0 for null). */
-size_t malloc_usable_size(const void *ptr);
-void *calloc(size_t n, size_t sz) __yl_malloc __yl_alloc_size(1, 2) __yl_dealloc(free, 1);
-/* may return the block it was given: an allocator, but not `malloc` */
-/* the result takes the block over (it may move it); null: v is still the caller's */
-void *realloc(void *v, size_t sz) __yl_alloc_size(2) __yl_dealloc(free, 1);
-/* realloc(p, n * m), but null (ENOMEM) when n * m overflows */
-void *reallocarray(void *p, size_t n, size_t m) __yl_alloc_size(2, 3) __yl_dealloc(free, 1);
-
-#define alloca(sz) __builtin_alloca(sz)
-
-/* atoi.yc.  S is read up to the first character that is not part of the
-   number.  ENDPTR may be null; when it is not, *endptr is written: where the
-   number ended, or S itself when nothing converted -- a pointer into S
-   (borrows(s)): the caller's end borrows from what it passed for S. */
-int atoi(const char *s) __yl_nonnull(1);
-long atol(const char *s) __yl_nonnull(1);
-long long atoll(const char *s) __yl_nonnull(1);
-/* S, never null */
-char *itoa(int n, char *s, int base) __yl_nonnull(2);
-long strtol(const char *s, char **endptr, int base) __yl_nonnull(1);
-unsigned long strtoul(const char *s, char **endptr, int base) __yl_nonnull(1);
-int abs(int n);
-long int labs(long n);
-long long int llabs(long long int n);
-double atof(const char *str) __yl_nonnull(1);
-
-__attribute__((noreturn)) void exit(int status);
-__attribute__((noreturn)) void abort(void);
-int atexit(void (*func)(void)) __yl_nonnull(1);
-int on_exit(void (*func)(int, void *), void *arg) __yl_nonnull(1);
-
-char *getenv(const char *name) __yl_nonnull(1);
-int putenv(char *string) __yl_nonnull(1);
-
-void qsort(void *a, int n, int sz, int (*cmp)(const void *, const void *)) __yl_nonnull(4);
-/* base may be null with nmemb == 0 */
-void *bsearch(const void *key, const void *base, size_t nmemb, size_t size,
-                          int (*compar)(const void *, const void *)) __yl_nonnull(1, 5);
-/* an open descriptor of the file it made from T, or -1 */
-int mkstemp(char *t) __yl_nonnull(1);
-/* T itself, or null on failure */
-char *mkdtemp(char *t) __yl_nonnull(1);
-int system(char *cmd);
-
-void srand(unsigned int seed);
-int rand(void);
-
-double strtod(const char *nptr, char **endptr) __yl_nonnull(1);
-float strtof(const char *nptr, char **endptr) __yl_nonnull(1);
-long double strtold(const char *nptr, char **endptr) __yl_nonnull(1);
-long long strtoll(const char *s, char **endptr, int base) __yl_nonnull(1);
-unsigned long long strtoull(const char *s, char **endptr, int base) __yl_nonnull(1);
-
-/* for examining heap memory allocation */
-#ifdef MEMTST
-void *memtst_malloc(long n);
-void memtst_free(void *v);
-void *memtst_calloc(long n, long sz);
-void *memtst_realloc(void *v, long sz);
-#define malloc memtst_malloc
-#define free memtst_free
-#define calloc memtst_calloc
-#define realloc memtst_realloc
+/* attributes C compilers other than tcc may not know */
+#ifndef __yasc_unimplemented
+#if defined(__TINYC__) && defined(__has_attribute)
+#if __has_attribute(__yasc_unimplemented__)
+#define __yasc_unimplemented(why) __attribute__((__yasc_unimplemented__(why)))
+#endif
+#endif
+#ifndef __yasc_unimplemented
+#if defined(__GNUC__) || defined(__clang__) || defined(__TINYC__)
+#define __yasc_unimplemented(why) __attribute__((__deprecated__("unimplemented: " why)))
+#else
+#define __yasc_unimplemented(why)
+#endif
+#endif
 #endif
 
-int setenv(const char *name, const char *value, int overwrite);
-int unsetenv(const char *name);
-
 #define MB_CUR_MAX 1
-/* The only locale is the single-byte C locale (MB_CUR_MAX 1): every byte is
-   one character whose wide value is the byte. */
-int mbtowc(wchar_t *pwc, const char *s, size_t n);
 
-long random(void);
+#define EXIT_SUCCESS 0
+#define EXIT_FAILURE 1
+
+#define RAND_MAX 0x7fffffff
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr MB_CUR_MAX
+#pragma tcc yasc_constexpr EXIT_SUCCESS
+#pragma tcc yasc_constexpr EXIT_FAILURE
+#pragma tcc yasc_constexpr RAND_MAX
+#endif
+
+#ifdef __YASC__
+#pragma yasc import stdlib
+#else
+#define alloca(size) __builtin_alloca(size)
+void free(void * ptr);
+void * malloc(size_t size);
+void * calloc(size_t n, size_t sz);
+void * realloc(void * ptr, size_t size);
+void * reallocarray(void * p, size_t n, size_t m);
+int posix_memalign(void * * memptr, size_t alignment, size_t size);
+void * aligned_alloc(size_t alignment, size_t size);
+int atoi(char const * s) __attribute__((__nonnull__(1)));
+long atol(char const * s) __attribute__((__nonnull__(1)));
+long long atoll(char const * s) __attribute__((__nonnull__(1)));
+double atof(char const * s) __attribute__((__nonnull__(1)));
+long strtol(char const * s, char * * endptr, int base) __attribute__((__nonnull__(1)));
+#if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
+long __yasc_cg_strtol(const char *, const char **, int) __asm__("strtol");
+#define strtol(s, endptr, base) _Generic((endptr), const char **: __yasc_cg_strtol, default: strtol)(s, endptr, base)
+#endif
+long long strtoll(char const * s, char * * endptr, int base) __attribute__((__nonnull__(1)));
+#if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
+long long __yasc_cg_strtoll(const char *, const char **, int) __asm__("strtoll");
+#define strtoll(s, endptr, base) _Generic((endptr), const char **: __yasc_cg_strtoll, default: strtoll)(s, endptr, base)
+#endif
+unsigned long strtoul(char const * s, char * * endptr, int base) __attribute__((__nonnull__(1)));
+#if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
+unsigned long __yasc_cg_strtoul(const char *, const char **, int) __asm__("strtoul");
+#define strtoul(s, endptr, base) _Generic((endptr), const char **: __yasc_cg_strtoul, default: strtoul)(s, endptr, base)
+#endif
+unsigned long long strtoull(char const * s, char * * endptr, int base) __attribute__((__nonnull__(1)));
+#if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
+unsigned long long __yasc_cg_strtoull(const char *, const char **, int) __asm__("strtoull");
+#define strtoull(s, endptr, base) _Generic((endptr), const char **: __yasc_cg_strtoull, default: strtoull)(s, endptr, base)
+#endif
+double strtod(char const * s, char * * endptr) __attribute__((__nonnull__(1)));
+#if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
+double __yasc_cg_strtod(const char *, const char **) __asm__("strtod");
+#define strtod(s, endptr) _Generic((endptr), const char **: __yasc_cg_strtod, default: strtod)(s, endptr)
+#endif
+float strtof(char const * s, char * * endptr) __attribute__((__nonnull__(1)));
+#if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
+float __yasc_cg_strtof(const char *, const char **) __asm__("strtof");
+#define strtof(s, endptr) _Generic((endptr), const char **: __yasc_cg_strtof, default: strtof)(s, endptr)
+#endif
+long double strtold(char const * s, char * * endptr) __attribute__((__nonnull__(1)));
+#if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
+long double __yasc_cg_strtold(const char *, const char **) __asm__("strtold");
+#define strtold(s, endptr) _Generic((endptr), const char **: __yasc_cg_strtold, default: strtold)(s, endptr)
+#endif
+__yasc_unimplemented("radix-64 conversions are not written yet") long a64l(char const * s) __attribute__((__nonnull__(1)));
+__yasc_unimplemented("radix-64 conversions are not written yet") char * l64a(long value);
+typedef struct {
+  int quot;
+  int rem;
+} div_t;
+typedef struct {
+  long int quot;
+  long int rem;
+} ldiv_t;
+typedef struct {
+  long long int quot;
+  long long int rem;
+} lldiv_t;
+int abs(int n);
+long int labs(long int n);
+long long int llabs(long long int n);
+div_t div(int number, int denom);
+ldiv_t ldiv(long int number, long int denom);
+lldiv_t lldiv(long long int number, long long int denom);
+int mbtowc(wchar_t * pwc, char const * s, size_t n);
+__yasc_unimplemented("only mbtowc of the multibyte functions is written") int mblen(char const * s, size_t n);
+__yasc_unimplemented("only mbtowc of the multibyte functions is written") int wctomb(char * s, wchar_t wc);
+__yasc_unimplemented("only mbtowc of the multibyte functions is written") size_t mbstowcs(wchar_t * pwcs, char const * s, size_t n) __attribute__((__nonnull__(2)));
+__yasc_unimplemented("only mbtowc of the multibyte functions is written") size_t wcstombs(char * s, wchar_t const * pwcs, size_t n) __attribute__((__nonnull__(2)));
+char * getenv(char const * name) __attribute__((__nonnull__(1)));
+int setenv(char const * name, char const * value, int overwrite) __attribute__((__nonnull__(1)));
+int unsetenv(char const * name) __attribute__((__nonnull__(1)));
+int putenv(char const * string) __attribute__((__nonnull__(1)));
+char * secure_getenv(char const * name) __attribute__((__nonnull__(1)));
+__yasc_unimplemented("suboption parsing is not written yet") int getsubopt(char * * optionp, char * const tokens[], char * * valuep) __attribute__((__nonnull__(1, 2, 3)));
+__attribute__((__noreturn__)) void exit(int status);
+__attribute__((__noreturn__)) void _Exit(int status);
+__attribute__((__noreturn__)) void abort(void);
+int atexit(void(* func) (void)) __attribute__((__nonnull__(1)));
+__attribute__((__noreturn__)) void quick_exit(int status);
+int at_quick_exit(void(* func) (void)) __attribute__((__nonnull__(1)));
+int system(char const * cmd);
+void srand(unsigned int seed);
+int rand(void);
 void srandom(unsigned int seed);
+long random(void);
+__yasc_unimplemented("random() keeps a single state of its own") char * initstate(unsigned int seed, char * state, size_t size) __attribute__((__nonnull__(2)));
+__yasc_unimplemented("random() keeps a single state of its own") char * setstate(char * state) __attribute__((__nonnull__(1)));
+__yasc_unimplemented("the 48-bit generators are not written yet") double drand48(void);
+__yasc_unimplemented("the 48-bit generators are not written yet") double erand48(unsigned short xsubi[3]) __attribute__((__nonnull__(1)));
+__yasc_unimplemented("the 48-bit generators are not written yet") long lrand48(void);
+__yasc_unimplemented("the 48-bit generators are not written yet") long nrand48(unsigned short xsubi[3]) __attribute__((__nonnull__(1)));
+__yasc_unimplemented("the 48-bit generators are not written yet") long mrand48(void);
+__yasc_unimplemented("the 48-bit generators are not written yet") long jrand48(unsigned short xsubi[3]) __attribute__((__nonnull__(1)));
+__yasc_unimplemented("the 48-bit generators are not written yet") void srand48(long seedval);
+__yasc_unimplemented("the 48-bit generators are not written yet") unsigned short * seed48(unsigned short const seed16v[3]) __attribute__((__nonnull__(1)));
+__yasc_unimplemented("the 48-bit generators are not written yet") void lcong48(unsigned short const param[7]) __attribute__((__nonnull__(1)));
+void qsort(void * base, size_t nel, size_t width, int(* compar) (void const *, void const *)) __attribute__((__nonnull__(4)));
+__yasc_unimplemented("qsort_r is not written yet") void qsort_r(void * base, size_t nel, size_t width, int(* compar) (void const *, void const *, void const *), void const * arg) __attribute__((__nonnull__(4)));
+void * bsearch(void const * key, void const * base, size_t nmemb, size_t size, int(* compar) (void const *, void const *)) __attribute__((__nonnull__(1, 5)));
+int mkstemp(char * t) __attribute__((__nonnull__(1)));
+char * mkdtemp(char * t) __attribute__((__nonnull__(1)));
+__yasc_unimplemented("mkostemp is not written yet") int mkostemp(char * t, int flags) __attribute__((__nonnull__(1)));
+char * realpath(char const * path, char * resolved_path);
+__yasc_unimplemented("the kernel has no pseudo-terminals") int posix_openpt(int oflag);
+__yasc_unimplemented("the kernel has no pseudo-terminals") int grantpt(int fildes);
+__yasc_unimplemented("the kernel has no pseudo-terminals") int unlockpt(int fildes);
+__yasc_unimplemented("the kernel has no pseudo-terminals") char * ptsname(int fildes);
+__yasc_unimplemented("the kernel has no pseudo-terminals") int ptsname_r(int fildes, char buf[], size_t buflen) __attribute__((__nonnull__(2)));
+__yasc_unimplemented("there is no DES encryption") void setkey(char const * key) __attribute__((__nonnull__(1)));
+#endif
 
-char *realpath(const char *path, char *resolved_path);
-
-/* C23-style const kept through the strto* ENDPTR: after every declaration
-   above, which its macros would otherwise rewrite */
-#include <sys/_strto_const.h>
-
-#endif /* _STDLIB_H */
-#endif /* __YASC__ */
+#endif

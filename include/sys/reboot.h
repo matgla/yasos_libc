@@ -20,22 +20,32 @@
  SOFTWARE.
  */
 
-#pragma once
+/* C header of yasc module sys.reboot (reboot.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_SYS_REBOOT_H
+#define YASC_MODULE_SYS_REBOOT_H
 
-/* reboot(2) commands, with Linux's values so programs written for it build
- * unchanged. Every command writes out what the mounted filesystems hold back
- * first, as sync(2) does; the caller does not have to. Halt and power-off stop
- * every core until the next reset: QEMU exits, an RP2350 powers its cores down
- * (halt) or switches off everything but its always-on domain (power-off).
- * None of the three returns on success. */
 #define RB_AUTOBOOT 0x01234567
-#define RB_HALT_SYSTEM 0xcdef0123
 #define RB_POWER_OFF 0x4321fedc
-/* Ctrl-Alt-Del: accepted and ignored, there is no such key to trap. The other
- * Linux commands (kexec, suspend) are EINVAL. */
-#define RB_ENABLE_CAD 0x89abcdef
 #define RB_DISABLE_CAD 0
 #define RB_KEXEC 0x45584543
+#define RB_HALT_SYSTEM 0xcdef0123
+#define RB_ENABLE_CAD 0x89abcdef
 #define RB_SW_SUSPEND 0xd000fce2
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr RB_AUTOBOOT
+#pragma tcc yasc_constexpr RB_POWER_OFF
+#pragma tcc yasc_constexpr RB_DISABLE_CAD
+#pragma tcc yasc_constexpr RB_KEXEC
+#pragma tcc yasc_constexpr RB_HALT_SYSTEM
+#pragma tcc yasc_constexpr RB_ENABLE_CAD
+#pragma tcc yasc_constexpr RB_SW_SUSPEND
+#endif
 
+#ifdef __YASC__
+#pragma yasc import sys.reboot
+#else
 int reboot(int cmd);
+#endif
+
+#endif

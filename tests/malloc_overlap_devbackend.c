@@ -1,3 +1,23 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
 /*
  * Host reproducer #2 — models the DEVICE memory backend, not host mmap.
  *
@@ -11,7 +31,7 @@
  * interval array).
  *
  * Here we shim mmap/munmap/mremap to a faithful port of that page allocator
- * so the SAME malloc.yc logic runs against the SAME backend semantics, and we
+ * so the SAME stdlib/malloc.yc logic runs against the SAME backend semantics, and we
  * assert no two live allocations ever overlap and content is never clobbered.
  *
  *   gcc -m32 -O2 -g -o /tmp/mor_dev malloc_overlap_devbackend.c && /tmp/mor_dev
@@ -81,7 +101,7 @@ static void *dev_mremap(void *addr, long old_len, long new_len, int flags) {
   return addr;
 }
 
-/* shim the names malloc.yc calls (it includes <sys/mman.h>; we pre-empt it) */
+/* shim the names stdlib/malloc.yc calls (it includes <sys/mman.h>; we pre-empt it) */
 #define MAP_PRIVATE 0
 #define MAP_ANONYMOUS 0
 #define PROT_READ 0
@@ -97,7 +117,8 @@ static void *dev_mremap(void *addr, long old_len, long new_len, int flags) {
 #define free    sut_free
 #define calloc  sut_calloc
 #define realloc sut_realloc
-#include "../malloc.yc"
+#define MALLOC_INCLUDED_AS_SOURCE 1 /* the allocator, not the module */
+#include "../stdlib/malloc.yc"
 #undef fprintf
 #undef malloc
 #undef free

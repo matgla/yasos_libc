@@ -1,17 +1,49 @@
-#pragma once
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
 
-/* Flag values are glibc's, deliberately: toybox's lib/portability.h defines
- * FNM_LEADING_DIR and FNM_CASEFOLD itself when a libc does not, and it uses
- * 8 and 16 -- so anything else here would disagree with a header that has
- * already made its mind up. */
-#define FNM_PATHNAME (1 << 0) /* a slash is matched only by a slash */
-#define FNM_NOESCAPE (1 << 1) /* backslash is an ordinary character */
-#define FNM_PERIOD (1 << 2)   /* a leading dot must be matched literally */
-#define FNM_LEADING_DIR (1 << 3) /* the pattern may end at a slash */
-#define FNM_CASEFOLD (1 << 4)    /* compare without regard to case */
+/* C header of yasc module fnmatch (fnmatch.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_FNMATCH_H
+#define YASC_MODULE_FNMATCH_H
 
-#define FNM_FILE_NAME FNM_PATHNAME
-
+#define FNM_PATHNAME (1 << 0)
+#define FNM_NOESCAPE (1 << 1)
+#define FNM_PERIOD (1 << 2)
+#define FNM_LEADING_DIR (1 << 3)
+#define FNM_CASEFOLD (1 << 4)
 #define FNM_NOMATCH 1
+#define FNM_FILE_NAME FNM_PATHNAME
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr FNM_PATHNAME
+#pragma tcc yasc_constexpr FNM_NOESCAPE
+#pragma tcc yasc_constexpr FNM_PERIOD
+#pragma tcc yasc_constexpr FNM_LEADING_DIR
+#pragma tcc yasc_constexpr FNM_CASEFOLD
+#pragma tcc yasc_constexpr FNM_NOMATCH
+#pragma tcc yasc_constexpr FNM_FILE_NAME
+#endif
 
-int fnmatch(const char *pattern, const char *string, int flags);
+#ifdef __YASC__
+#pragma yasc import fnmatch
+#else
+int fnmatch(char const * pattern, char const * string, int flags) __attribute__((__nonnull__(1, 2)));
+#endif
+
+#endif

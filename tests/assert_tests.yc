@@ -18,10 +18,11 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* assert(): the message __assert_fail writes, the abort after it, and NDEBUG
- * read again at each inclusion. The syscalls are faked: writes are captured,
- * the kill of abort() jumps back here. The macro is libc's (../assert.h), its
- * call renamed to the renamed libc function. */
+/* assert(): the message __assert_fail writes, the abort after it, and the
+ * NDEBUG in force where each assert is written. The syscalls are faked:
+ * writes are captured, the kill of abort() jumps back here. assert is the
+ * module's alias of @assert, which calls __assert_fail by that name:
+ * qemu_shim.c passes it on to libc's, which the suite renamed. */
 
 #include "utest.h"
 
@@ -31,8 +32,10 @@
 
 #include "syscalls_stub.h"
 
-#define __assert_fail sut___assert_fail
-#include "../include/assert.h"
+import assert: assert;
+
+/* libc's, renamed by the suite; qemu_shim.c's __assert_fail calls it */
+@noreturn void sut___assert_fail(char *expr, char *file, unsigned int line, char *?func);
 
 static char buf[256];
 static size_t out_len;
@@ -47,7 +50,7 @@ static void fake_syscall(int number, void *args, inout syscall_result *result) {
     size_t n = ctx->count;
     if (out_len + n > cast<int(int)>(sizeof(buf)) - 1)
       n = sizeof(buf) - 1 - out_len;
-    memcpy(buf + out_len, ctx->buf, n);
+    @discard(memcpy(buf + out_len, ctx->buf, n));
     out_len += n;
     *ctx->result = cast<int(ssize_t)>(n);
   } else if (number == sys_kill) {
@@ -57,7 +60,7 @@ static void fake_syscall(int number, void *args, inout syscall_result *result) {
 }
 
 static void reset(void) {
-  memset(buf, 0, sizeof(buf));
+  @discard(memset(buf, 0, sizeof(buf)));
   out_len = 0;
   raised = 0;
   RESET_FAKE(trigger_supervisor_call);
@@ -73,7 +76,7 @@ UTEST(assert, failure_prints_and_aborts) {
   }
   ASSERT_EQ(SIGABRT, raised);
   char want[256] = undefined;
-  snprintf(want, sizeof(want), "%s:%d: %s: Assertion `1 + 1 == 3' failed.\n", __FILE__, line, __func__);
+  @discard(snprintf(want, sizeof(want), "%s:%d: %s: Assertion `1 + 1 == 3' failed.\n", __FILE__, line, __func__));
   ASSERT_STREQ(want, buf);
 }
 
@@ -95,20 +98,25 @@ UTEST(assert, no_function_name) {
   ASSERT_STREQ("f.c:7: Assertion `x' failed.\n", buf);
 }
 
+static int calls;
+static int count(void) {
+  return ++calls;
+}
+
 #define NDEBUG
-#include "../include/assert.h"
 static int ndebug_assert(void) {
   assert(0);
+  assert(count() == 0); /* checked, never evaluated */
   return 1;
 }
 #undef NDEBUG
-#include "../include/assert.h"
 
-UTEST(assert, ndebug_at_each_inclusion) {
+UTEST(assert, ndebug_where_written) {
   reset();
   if (!setjmp(back))
     ASSERT_EQ(1, ndebug_assert());
   ASSERT_EQ(0, raised);
+  ASSERT_EQ(0, calls);
   if (!setjmp(back))
     assert(0);
   ASSERT_EQ(SIGABRT, raised);

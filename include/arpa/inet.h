@@ -1,9 +1,3 @@
-/* Written by `tcc -yasc-c-header` from yasc/arpa/inet.h: edit that file, not this one.
-   A yasc unit reads the yasc header itself. */
-#ifdef __YASC__
-#include "../yasc/arpa/inet.h"
-#else
-#include <sys/_attrs.h>
 // Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -24,15 +18,25 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#pragma once
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
 
+/* C header of yasc module arpa.inet (inet.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_ARPA_INET_H
+#define YASC_MODULE_ARPA_INET_H
+#include <sys/_attrs.h>
 #include <sys/socket.h>
 
+#ifdef __YASC__
+#pragma yasc import arpa.inet
+#else
 unsigned int htonl(unsigned int n);
 unsigned int ntohl(unsigned int n);
 unsigned short htons(unsigned short n);
 unsigned short ntohs(unsigned short n);
+const char * inet_ntop(int af, void const * src, char dst[], socklen_t size) __attribute__((__nonnull__(2, 3)));
+#endif
 
-/* DST, or null when AF is unknown or SIZE too small */
-const char *inet_ntop(int af, const void *src, char *dst, socklen_t size) __yl_access(write_only, 3, 4);
-#endif /* __YASC__ */
+#endif

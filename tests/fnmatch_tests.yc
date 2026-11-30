@@ -1,0 +1,120 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* fnmatch(3) (fnmatch.yc): shell wildcards against a string. Nothing about it
+ * was tested before, and it is what `apps/make` matches its rules with. The
+ * flag values are libc's own (`include/fnmatch.h` says why they are glibc's),
+ * so the header is included rather than spelled here. */
+
+#include "utest.h"
+
+#include "../include/fnmatch.h"
+
+int sut_fnmatch(char *pattern, char *string, int flags);
+
+/* the plain call, without flags: most of these cases are about the pattern
+ * language alone */
+static int match(char *pattern, char *string) {
+  return sut_fnmatch(pattern, string, 0);
+}
+
+UTEST(fnmatch, a_plain_pattern_matches_itself) {
+  ASSERT_EQ(0, match("config", "config"));
+  ASSERT_EQ(FNM_NOMATCH, match("config", "configs"));
+  ASSERT_EQ(FNM_NOMATCH, match("config", "confi"));
+}
+
+UTEST(fnmatch, star_takes_any_run) {
+  ASSERT_EQ(0, match("*", "anything at all"));
+  ASSERT_EQ(0, match("*.c", "server.c"));
+  ASSERT_EQ(FNM_NOMATCH, match("*.c", "server.h"));
+  ASSERT_EQ(0, match("a*b*c", "abbbc"));
+  ASSERT_EQ(0, match("**", "one star is enough"));
+}
+
+UTEST(fnmatch, question_mark_takes_one_character) {
+  ASSERT_EQ(0, match("a?c", "abc"));
+  ASSERT_EQ(FNM_NOMATCH, match("a?c", "ac"));
+  ASSERT_EQ(FNM_NOMATCH, match("a?c", "abbc"));
+}
+
+UTEST(fnmatch, a_bracket_takes_one_listed_character) {
+  ASSERT_EQ(0, match("[abc]", "b"));
+  ASSERT_EQ(FNM_NOMATCH, match("[abc]", "d"));
+  ASSERT_EQ(0, match("[a-c]x", "bx"));
+  /* a leading ']' is a literal member */
+  ASSERT_EQ(0, match("[]]", "]"));
+}
+
+UTEST(fnmatch, an_exclamation_negates_the_list) {
+  ASSERT_EQ(0, match("[!abc]", "d"));
+  ASSERT_EQ(FNM_NOMATCH, match("[!abc]", "b"));
+}
+
+UTEST(fnmatch, posix_character_classes_work_inside_a_bracket) {
+  ASSERT_EQ(0, match("[[:alpha:]]", "q"));
+  ASSERT_EQ(FNM_NOMATCH, match("[[:alpha:]]", "1"));
+  ASSERT_EQ(0, match("[[:digit:]]", "7"));
+  ASSERT_EQ(FNM_NOMATCH, match("[[:digit:]]", "x"));
+  ASSERT_EQ(0, match("[[:upper:]]", "Q"));
+  ASSERT_EQ(FNM_NOMATCH, match("[[:upper:]]", "q"));
+  /* a class may sit beside other members */
+  ASSERT_EQ(0, match("a[[:digit:]z]c", "a1c"));
+  ASSERT_EQ(0, match("a[[:digit:]z]c", "azc"));
+  ASSERT_EQ(FNM_NOMATCH, match("a[[:digit:]z]c", "aqc"));
+  /* a class this libc does not know matches nothing */
+  ASSERT_EQ(FNM_NOMATCH, match("[[:no-such-class:]]", "q"));
+}
+
+UTEST(fnmatch, an_unterminated_bracket_is_a_literal_bracket) {
+  ASSERT_EQ(0, match("[abc", "[abc"));
+  ASSERT_EQ(FNM_NOMATCH, match("[abc", "a"));
+}
+
+UTEST(fnmatch, pathname_flag_keeps_a_slash_out_of_the_wildcards) {
+  ASSERT_EQ(FNM_NOMATCH, sut_fnmatch("*", "a/b", FNM_PATHNAME));
+  ASSERT_EQ(0, sut_fnmatch("a/b", "a/b", FNM_PATHNAME));
+  ASSERT_EQ(FNM_NOMATCH, sut_fnmatch("[a/]", "a/b", FNM_PATHNAME));
+  ASSERT_EQ(0, sut_fnmatch("?/?", "a/b", FNM_PATHNAME));
+}
+
+UTEST(fnmatch, period_flag_makes_a_leading_dot_literal) {
+  ASSERT_EQ(FNM_NOMATCH, sut_fnmatch("*", ".hidden", FNM_PERIOD));
+  ASSERT_EQ(0, sut_fnmatch(".*", ".hidden", FNM_PERIOD));
+}
+
+UTEST(fnmatch, casefold_compares_without_regard_to_case) {
+  ASSERT_EQ(0, sut_fnmatch("MaKe", "make", FNM_CASEFOLD));
+  ASSERT_EQ(0, sut_fnmatch("[a-c]", "B", FNM_CASEFOLD));
+}
+
+UTEST(fnmatch, noescape_leaves_the_backslash_ordinary) {
+  ASSERT_EQ(0, match("a\\\\b", "a\\b"));
+  ASSERT_EQ(FNM_NOMATCH, match("a\\\\b", "ab"));
+  /* with NOESCAPE the backslash is ordinary: it matches a literal backslash,
+   * and the `*` behind it is still a wildcard — so "a*" no longer matches. */
+  ASSERT_EQ(FNM_NOMATCH, sut_fnmatch("a\\*", "a*", FNM_NOESCAPE));
+  ASSERT_EQ(0, sut_fnmatch("a\\*", "a\\b", FNM_NOESCAPE));
+}
+
+UTEST(fnmatch, leading_dir_lets_a_pattern_stop_at_a_slash) {
+  ASSERT_EQ(0, sut_fnmatch("dir", "dir/sub", FNM_LEADING_DIR));
+  ASSERT_EQ(FNM_NOMATCH, sut_fnmatch("dir", "dirx", FNM_LEADING_DIR));
+}

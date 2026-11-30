@@ -1,0 +1,187 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* opendir/readdir/closedir/fdopendir (dirent.yc): the DIR's own buffer, the
+ * kernel records read out of it, and the fds handed over.  The directory
+ * syscall is faked: the fake lays out records the way the kernel does - one
+ * struct dirent per slot, d_reclen the slot rounded up to the alignment
+ * readdir casts at - and answers them a batch at a time, as a real card does
+ * across several calls. */
+
+#include "utest.h"
+
+#include "syscalls_stub.h"
+
+/* libc's <dirent.h>, not newlib's: the records are read with libc's
+ * `struct dirent` (d_ino is an unsigned long here) and DIR is opaque. */
+#include "../include/dirent.h"
+
+/* what the fake answers, and what it was asked */
+static int open_answer;
+static int open_error;
+static int closed_fd;
+static int getdents_calls;
+static int opens_asked;
+
+#define RECS 2
+static const char *rec_name[RECS] = {"alpha", "beta"};
+static const unsigned long rec_ino[RECS] = {17UL, 42UL};
+
+/* a record slot, rounded up to the alignment readdir casts at */
+#define REC (((sizeof(struct dirent)) + 3) & ~3)
+
+static void fake_syscall(int number, void *args, inout syscall_result *result) {
+  result->result = 0;
+  result->err = 0;
+  if (number == sys_open) {
+    opens_asked++;
+    result->result = open_answer;
+    result->err = open_error;
+    return;
+  }
+  if (number == sys_close) {
+    const int *fd = cast<ptr(const int *)>(args);
+    closed_fd = *fd;
+    return;
+  }
+  if (number == sys_getdents) {
+    const getdents_context *ctx = cast<ptr(const getdents_context *)>(args);
+    if (ctx->dirp == nullptr)
+      return;
+    char *out = cast<ptr(char *)>(ctx->dirp);
+    int written = 0;
+    for (int i = getdents_calls; i < RECS; i++) {
+      char *slot = out + (i - getdents_calls) * REC;
+      struct dirent *rec = cast<ptr(struct dirent *), align(4)>(slot);
+      rec->d_reclen = REC;
+      rec->d_ino = rec_ino[i];
+      rec->d_off = 0xDEEF;
+      rec->d_type = DT_REG;
+      @discard(strncpy(rec->d_name, rec_name[i], sizeof(rec->d_name) - 1));
+      written += REC;
+    }
+    *ctx->result = written;
+    getdents_calls = RECS;
+    return;
+  }
+}
+
+/* what each call must answer, and the fake registered for it */
+static void reset(void) {
+  open_answer = 3;
+  open_error = 0;
+  closed_fd = -1;
+  getdents_calls = 0;
+  opens_asked = 0;
+  RESET_FAKE(trigger_supervisor_call);
+  trigger_supervisor_call_fake.custom_fake = fake_syscall;
+}
+
+DIR *?owned(sut_closedir) sut_opendir(char *path);
+int sut_closedir(drop DIR *?owned dir);
+
+DIR *?owned(sut_closedir) sut_fdopendir(int fd);
+struct dirent *?borrows(dir) sut_readdir(inout DIR *dir);
+
+UTEST(dirent, opendir_answers_with_the_dir) {
+  reset();
+  DIR *?owned(sut_closedir) dir = sut_opendir("a/dir");
+  /* what it was answered with is closed by the call below: the descriptor
+   * opendir opened is the one closedir closes */
+  int rc = sut_closedir(dir);
+  ASSERT_EQ(0, rc);
+  ASSERT_EQ(open_answer, closed_fd);
+}
+
+UTEST(dirent, a_name_the_kernel_refuses_leaves_no_dir) {
+  reset();
+  open_answer = -1;
+  open_error = ENOENT;
+  DIR *?owned(sut_closedir) dir = sut_opendir("no/such/dir");
+  defer sut_closedir(dir); /* nothing was opened: releasing a null asks for nothing */
+  ASSERT_TRUE(dir == nullptr);
+}
+
+UTEST(dirent, readdir_walks_the_records_it_is_given) {
+  reset();
+  DIR *?owned(sut_closedir) dir = sut_opendir("a/dir");
+  ASSERT_TRUE(dir != nullptr);
+  defer sut_closedir(dir);
+  int found = 0;
+  struct dirent *?de;
+  while ((de = sut_readdir(dir)) != nullptr) {
+    ASSERT_TRUE(found < RECS);
+    ASSERT_EQ(0, strcmp(de->d_name, rec_name[found]));
+    ASSERT_EQ(rec_ino[found], de->d_ino);
+    int dtype = cast<trunc(int)>(de->d_type);
+    ASSERT_EQ(DT_REG, dtype);
+    found++;
+  }
+  ASSERT_EQ(RECS, found);
+}
+
+UTEST(dirent, the_end_of_the_directory_is_null) {
+  reset();
+  DIR *?owned(sut_closedir) dir = sut_opendir("a/dir");
+  ASSERT_TRUE(dir != nullptr);
+  defer sut_closedir(dir);
+  int seen = 0;
+  while (sut_readdir(dir) != nullptr)
+    seen++;
+  /* the last answer is null, and stays null: a second pass sees nothing new */
+  ASSERT_EQ(RECS, seen);
+  ASSERT_TRUE(sut_readdir(dir) == nullptr);
+}
+
+UTEST(dirent, records_are_read_a_batch_at_a_time) {
+  reset();
+  DIR *?owned(sut_closedir) dir = sut_opendir("a/dir");
+  ASSERT_TRUE(dir != nullptr);
+  defer sut_closedir(dir);
+  /* the whole buffer is filled by one answer: walking both records costs two
+   * directory syscalls - the batch, and the empty answer that ends it - not
+   * one per record */
+  ASSERT_EQ(0, getdents_calls);
+  int seen = 0;
+  while (sut_readdir(dir) != nullptr)
+    seen++;
+  ASSERT_EQ(RECS, seen);
+  ASSERT_EQ(2, getdents_calls);
+}
+
+UTEST(dirent, fdopendir_adopts_an_fd_it_is_given) {
+  reset();
+  int fd = 7;
+  DIR *?owned(sut_closedir) dir = sut_fdopendir(fd);
+  /* closedir refuses a null dir, so its answer also shows one arrived */
+  int rc = sut_closedir(dir);
+  ASSERT_EQ(0, rc);
+  /* no open was asked for: the descriptor was already ours */
+  ASSERT_EQ(0, opens_asked);
+  ASSERT_EQ(fd, closed_fd);
+}
+
+UTEST(dirent, a_null_dir_is_refused) {
+  reset();
+  extern int sut_errno;
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_closedir(nullptr));
+  ASSERT_EQ(EBADF, sut_errno);
+}

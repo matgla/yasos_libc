@@ -1,0 +1,119 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module stdlib.rand;
+
+/* Pseudo-random numbers of <stdlib.h>: rand/srand (C 7.24.2) and POSIX's
+ * random/srandom, two generators with a state each.  A part of the `stdlib`
+ * umbrella (stdlib.yc), whose C header holds it. */
+
+#include <stddef.h>
+
+export public {
+  constexpr int RAND_MAX = 0x7fffffff;
+
+  /* rand: [0, RAND_MAX]; the same sequence for the same seed */
+  void srand(unsigned int seed);
+  int rand(void);
+  /* random: [0, 32767] */
+  /* random: [0, 2^31 - 1] */
+  void srandom(unsigned int seed);
+  long random(void);
+  @unimplemented("random() keeps a single state of its own")
+  char *?borrows(static) initstate(unsigned int seed, inout char *state, size_t size);
+  @unimplemented("random() keeps a single state of its own")
+  char *?borrows(static) setstate(inout char *state);
+
+  /* XSI: the 48-bit generators */
+  @unimplemented("the 48-bit generators are not written yet") double drand48(void);
+  @unimplemented("the 48-bit generators are not written yet") double erand48(inout unsigned short xsubi[3]);
+  @unimplemented("the 48-bit generators are not written yet") long lrand48(void);
+  @unimplemented("the 48-bit generators are not written yet") long nrand48(inout unsigned short xsubi[3]);
+  @unimplemented("the 48-bit generators are not written yet") long mrand48(void);
+  @unimplemented("the 48-bit generators are not written yet") long jrand48(inout unsigned short xsubi[3]);
+  @unimplemented("the 48-bit generators are not written yet") void srand48(long seedval);
+  @unimplemented("the 48-bit generators are not written yet")
+  unsigned short *borrows(static) seed48(unsigned short seed16v[3]);
+  @unimplemented("the 48-bit generators are not written yet") void lcong48(unsigned short param[7]);
+}
+
+unsigned r;
+
+void srand(unsigned int seed) {
+  r = seed;
+}
+
+int rand(void) {
+  r = r * 1103515245 + 12345;
+  return r & 0x7fffffff;
+}
+
+/* random()'s generator: a 64-bit LCG (Knuth's MMIX constants) whose top 31
+ * bits are the answer, all of [0, 2^31 - 1] as POSIX asks; the low bits of an
+ * LCG are the weak ones, so they are never returned. */
+unsigned long long random_state = 1;
+
+long random(void) {
+  random_state = random_state * 6364136223846793005ULL + 1442695040888963407ULL;
+  return cast<trunc(long)>(random_state >> 33);
+}
+
+void srandom(unsigned int seed) {
+  /* Zero is a seed like any other: POSIX does not reserve it. */
+  random_state = seed;
+}
+
+char *?borrows(static) initstate(unsigned int seed, inout char *state, size_t size) {
+  unused(seed, state, size);
+  return nullptr;
+}
+
+char *?borrows(static) setstate(inout char *state) {
+  unused(state);
+  return nullptr;
+}
+
+/* The 48-bit generators, stubs: never a number, never a state. */
+double drand48(void) {
+  return 0.0;
+}
+
+double erand48(inout unsigned short xsubi[3]) {
+  unused(xsubi);
+  return 0.0;
+}
+
+long lrand48(void) {
+  return 0;
+}
+
+long nrand48(inout unsigned short xsubi[3]) {
+  unused(xsubi);
+  return 0;
+}
+
+long mrand48(void) {
+  return 0;
+}
+
+long jrand48(inout unsigned short xsubi[3]) {
+  unused(xsubi);
+  return 0;
+}
+
+void srand48(long seedval) {
+  unused(seedval);
+}
+
+unsigned short seed48_old[3];
+
+unsigned short *borrows(static) seed48(unsigned short seed16v[3]) {
+  unused(seed16v);
+  return seed48_old;
+}
+
+void lcong48(unsigned short param[7]) {
+  unused(param);
+}

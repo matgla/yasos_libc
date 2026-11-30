@@ -1,0 +1,85 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module sys.shm;
+
+/* <sys/shm.h> (POSIX.1-2024, XSI): System V shared memory.  The kernel has
+ * none, so every call fails with ENOSYS. */
+
+export public {
+#include <sys/ipc.h>
+#include <sys/types.h>
+
+  typedef unsigned short shmatt_t;
+
+  struct shmid_ds {
+    struct ipc_perm shm_perm;
+    size_t shm_segsz;
+    pid_t shm_lpid;
+    pid_t shm_cpid;
+    shmatt_t shm_nattch;
+    time_t shm_atime;
+    time_t shm_dtime;
+    time_t shm_ctime;
+  };
+
+  /* shmat() flags */
+  constexpr int SHM_RDONLY = 010000;
+  constexpr int SHM_RND = 020000;
+  /* the boundary SHM_RND rounds an address down to */
+  constexpr int SHMLBA = 4096;
+
+  @unimplemented("the kernel has no System V IPC")
+  int shmget(key_t key, size_t size, int shmflg);
+  /* buf is read for IPC_SET, written for IPC_STAT, unused for IPC_RMID */
+  @unimplemented("the kernel has no System V IPC")
+  int shmctl(int shmid, int cmd, inout struct shmid_ds *?buf);
+  /* the segment stays mapped until shmdt; (void *)-1 on failure */
+  @unimplemented("the kernel has no System V IPC")
+  void *borrows(static) shmat(int shmid, void *?shmaddr, int shmflg);
+  @unimplemented("the kernel has no System V IPC")
+  int shmdt(void *shmaddr);
+}
+
+import errno *;
+
+int shmget(key_t key, size_t size, int shmflg) {
+  unused(key, size, shmflg);
+  errno = ENOSYS;
+  return -1;
+}
+
+int shmctl(int shmid, int cmd, inout struct shmid_ds *?buf) {
+  unused(shmid, cmd, buf);
+  errno = ENOSYS;
+  return -1;
+}
+
+void *borrows(static) shmat(int shmid, void *?shmaddr, int shmflg) {
+  unused(shmid, shmaddr, shmflg);
+  errno = ENOSYS;
+  return unsafe_cast<addr(void *)>(-1);
+}
+
+int shmdt(void *shmaddr) {
+  unused(shmaddr);
+  errno = ENOSYS;
+  return -1;
+}

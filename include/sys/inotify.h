@@ -1,8 +1,3 @@
-/* Written by `tcc -yasc-c-header` from yasc/sys/inotify.h: edit that file, not this one.
-   A yasc unit reads the yasc header itself. */
-#ifdef __YASC__
-#include "../yasc/sys/inotify.h"
-#else
 // Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -23,17 +18,13 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#pragma once
-
+/* C header of yasc module sys.inotify (inotify.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_SYS_INOTIFY_H
+#define YASC_MODULE_SYS_INOTIFY_H
 #include <stdint.h>
-
 #include <sys/xattr.h>
 #include <sys/_attrs.h>
-
-
-int inotify_init(void);
-int inotify_init1(int flags);
-int inotify_add_watch(int fd, const char *pathname, uint32_t mask) __yl_nonnull(2);
 
 #define IN_ACCESS 0x00000001
 #define IN_ATTRIB 0x00000002
@@ -47,13 +38,34 @@ int inotify_add_watch(int fd, const char *pathname, uint32_t mask) __yl_nonnull(
 #define IN_MOVED_FROM 0x00000200
 #define IN_MOVED_TO 0x00000400
 #define IN_OPEN 0x00000800
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr IN_ACCESS
+#pragma tcc yasc_constexpr IN_ATTRIB
+#pragma tcc yasc_constexpr IN_CLOSE_WRITE
+#pragma tcc yasc_constexpr IN_CLOSE_NOWRITE
+#pragma tcc yasc_constexpr IN_CREATE
+#pragma tcc yasc_constexpr IN_DELETE
+#pragma tcc yasc_constexpr IN_DELETE_SELF
+#pragma tcc yasc_constexpr IN_MODIFY
+#pragma tcc yasc_constexpr IN_MOVE_SELF
+#pragma tcc yasc_constexpr IN_MOVED_FROM
+#pragma tcc yasc_constexpr IN_MOVED_TO
+#pragma tcc yasc_constexpr IN_OPEN
+#endif
 
+#ifdef __YASC__
+#pragma yasc import sys.inotify
+#else
+int inotify_init(void);
+int inotify_init1(int flags);
+int inotify_add_watch(int fd, char const * pathname, uint32_t mask) __attribute__((__nonnull__(2)));
 struct inotify_event {
-  int wd;          /* Watch descriptor */
-  uint32_t mask;   /* Mask describing event */
-  uint32_t cookie; /* Unique cookie associating related
-                      events (for rename(2)) */
-  uint32_t len;    /* Size of name field */
-  char name[];     /* Optional null-terminated name */
+  int wd;
+  uint32_t mask;
+  uint32_t cookie;
+  uint32_t len;
+  char name[];
 };
-#endif /* __YASC__ */
+#endif
+
+#endif

@@ -1,0 +1,35 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+/* <sys/time.h>'s types and clock numbers, without its functions: time.clock
+   needs them, and <sys/time.h> passes time.clock's clock_gettime on. */
+module sys._time;
+
+export public {
+#include <sys/types.h>
+
+  /* tv_sec is spelled time_t and tv_usec suseconds_t, as POSIX has them, so the
+     two can never drift apart from time_t again (sys/types.h says why that
+     mattered). Both are `long` today. */
+  typedef struct timeval {
+    time_t tv_sec;
+    suseconds_t tv_usec;
+  } timeval;
+
+  struct timezone {
+    int tz_minuteswest;
+    int tz_dsttime;
+  };
+
+  struct timespec {
+    time_t tv_sec;
+    long tv_nsec;
+  };
+
+  typedef int clockid_t;
+
+  constexpr int CLOCK_REALTIME = 1;
+  constexpr int CLOCK_MONOTONIC = 2;
+}

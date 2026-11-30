@@ -1,8 +1,3 @@
-/* Written by `tcc -yasc-c-header` from yasc/pwd.h: edit that file, not this one.
-   A yasc unit reads the yasc header itself. */
-#ifdef __YASC__
-#include "yasc/pwd.h"
-#else
 // Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -23,33 +18,31 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#pragma once
-
-#include <sys/_attrs.h>
+/* C header of yasc module pwd (pwd.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_PWD_H
+#define YASC_MODULE_PWD_H
 #include <sys/types.h>
 
-
+#ifdef __YASC__
+#pragma yasc import pwd
+#else
 struct passwd {
-  char *pw_name __yl_view;   /* user name */
-  char *pw_passwd __yl_view; /* password */
-  uid_t pw_uid;                        /* user ID */
-  gid_t pw_gid;                        /* group ID */
-  char *pw_gecos __yl_view;  /* real name */
-  char *pw_dir __yl_view;    /* home directory */
-  char *pw_shell __yl_view;  /* shell program */
+  char * pw_name;
+  char * pw_passwd;
+  uid_t pw_uid;
+  gid_t pw_gid;
+  char * pw_gecos;
+  char * pw_dir;
+  char * pw_shell;
 };
-
-/* Not found: 0 and *result null (_r), or null with errno unchanged. */
-struct passwd *getpwnam(const char *name) __yl_nonnull(1);
-struct passwd *getpwuid(uid_t uid);
-/* ERANGE: buf too small.  inout, not out buf[size]: tinycc
- * docs/bugs/yasc-c-header-forward-bound.md */
-int getpwnam_r(const char *name, struct passwd *pwd, char *buf, size_t size,
-               struct passwd **result) __yl_nonnull(1);
-int getpwuid_r(uid_t uid, struct passwd *pwd, char *buf, size_t size,
-               struct passwd **result);
-
-struct passwd *getpwent(void);
+struct passwd * getpwnam(char const * name) __attribute__((__nonnull__(1)));
+struct passwd * getpwuid(uid_t uid);
+int getpwnam_r(char const * name, struct passwd * pwd, char * buf, size_t size, struct passwd * * result) __attribute__((__nonnull__(1, 2, 3, 5)));
+int getpwuid_r(uid_t uid, struct passwd * pwd, char * buf, size_t size, struct passwd * * result) __attribute__((__nonnull__(2, 3, 5)));
+struct passwd * getpwent(void);
 void setpwent(void);
 void endpwent(void);
-#endif /* __YASC__ */
+#endif
+
+#endif

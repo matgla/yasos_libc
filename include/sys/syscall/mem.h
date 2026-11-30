@@ -18,44 +18,40 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* Written by `tcc -yasc-c-header` from yasc/sys/syscall/mem.h: edit that file, not this one.
-   A yasc unit reads the yasc header itself. */
-#ifdef __YASC__
-#include "../../yasc/sys/syscall/mem.h"
+/* C header of yasc module sys.syscall.mem (mem.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_SYS_SYSCALL_MEM_H
+#define YASC_MODULE_SYS_SYSCALL_MEM_H
+#include <sys/syscall/core.h>
+
+/* attributes C compilers other than tcc may not know */
+#ifndef __yasc_attr
+#ifdef __TINYC__
+#define __yasc_attr(...) __attribute__((__VA_ARGS__))
 #else
-#pragma once
+#define __yasc_attr(...)
+#endif
+#endif
 
-/* Mappings.  Every context carries an address that is not an object (a hint,
- * a mapping's start), so they are all C. */
-
-#include "core.h" /* SystemCall, trigger_syscall, sys/_attrs.h */
-
-typedef struct mmap_context {
-  void *addr;
-  int length;
-  int prot;
-  int flags;
-  int fd;
-  int offset;
-  void **result __yl_view;
-} mmap_context;
-
+#ifdef __YASC__
+#pragma yasc import sys.syscall.mem
+#else
 typedef struct munmap_context {
-  void *addr;
+  void * addr;
   int length;
 } munmap_context;
-
 typedef struct mremap_context {
-  void *addr;
+  void * addr;
   int old_length;
   int new_length;
   int flags;
-  void **result __yl_view;
+  void * * result __yasc_attr(__yasc_view__);
 } mremap_context;
-
 typedef struct mprotect_context {
-  void *addr;
+  void * addr;
   size_t length;
   int prot;
 } mprotect_context;
-#endif /* __YASC__ */
+#endif
+
+#endif

@@ -1,8 +1,3 @@
-/* Written by `tcc -yasc-c-header` from yasc/grp.h: edit that file, not this one.
-   A yasc unit reads the yasc header itself. */
-#ifdef __YASC__
-#include "yasc/grp.h"
-#else
 // Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -23,36 +18,31 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#pragma once
-
-#include <sys/_attrs.h>
+/* C header of yasc module grp (grp.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_GRP_H
+#define YASC_MODULE_GRP_H
 #include <sys/types.h>
 
-
+#ifdef __YASC__
+#pragma yasc import grp
+#else
 struct group {
-  char *gr_name __yl_view;   /* group name */
-  char *gr_passwd __yl_view; /* group password */
-  gid_t gr_gid;                        /* group ID */
-  /* NULL-terminated array of pointers to names of group members */
-  char **gr_mem __yl_view_maybe;
+  char * gr_name;
+  char * gr_passwd;
+  gid_t gr_gid;
+  char * * gr_mem;
 };
-
-/* Not found: 0 and *result null (_r), or null with errno unchanged. */
-struct group *getgrgid(gid_t gid);
-struct group *getgrnam(const char *name) __yl_nonnull(1);
-/* ERANGE: buf too small.  inout, not out buf[size]: tinycc
- * docs/bugs/yasc-c-header-forward-bound.md */
-int getgrgid_r(gid_t gid, struct group *grp, char *buf, size_t size,
-               struct group **result);
-int getgrnam_r(const char *name, struct group *grp, char *buf, size_t size,
-               struct group **result) __yl_nonnull(1);
-
-struct group *getgrent(void);
+struct group * getgrgid(gid_t gid);
+struct group * getgrnam(char const * name) __attribute__((__nonnull__(1)));
+int getgrgid_r(gid_t gid, struct group * grp, char * buf, size_t size, struct group * * result) __attribute__((__nonnull__(2, 3, 5)));
+int getgrnam_r(char const * name, struct group * grp, char * buf, size_t size, struct group * * result) __attribute__((__nonnull__(1, 2, 3, 5)));
+struct group * getgrent(void);
 void setgrent(void);
 void endgrent(void);
+int getgrouplist(char const * user, gid_t group, gid_t * groups, int * ngroups) __attribute__((__nonnull__(1, 4)));
+int setgroups(size_t size, gid_t const list[]);
+int initgroups(char const * user, gid_t group) __attribute__((__nonnull__(1)));
+#endif
 
-/* not POSIX (BSD, glibc) */
-int getgrouplist(const char *user, gid_t group, gid_t *groups, int *ngroups) __yl_nonnull(1, 4);
-int setgroups(size_t size, const gid_t *list) __yl_access(read_only, 2, 1);
-int initgroups(const char *user, gid_t group) __yl_nonnull(1);
-#endif /* __YASC__ */
+#endif

@@ -1,4 +1,4 @@
-// Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -18,36 +18,36 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#pragma once
-
+/* C header of yasc module wchar (wchar.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_WCHAR_H
+#define YASC_MODULE_WCHAR_H
 #include <stddef.h>
 
-// wint_t normally arrives from <stddef.h>, which supplies the toolchain's
-// __WINT_TYPE__ (unsigned int here) under the canonical _WINT_T guard. Define
-// it only as a fallback, and with the same underlying type -- spelling it
-// `char` would be an incompatible redefinition, and a 1-byte wint_t cannot
-// hold every wchar_t value plus WEOF as the standard requires.
-#ifndef _WINT_T
-#define _WINT_T
-typedef __WINT_TYPE__ wint_t;
+#define WEOF 0xffffffffU
+#define WINT_WIDTH 32
+#define WINT_MAX 0xffffffffU
+#define WINT_MIN 0U
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr WEOF
+#pragma tcc yasc_constexpr WINT_WIDTH
+#pragma tcc yasc_constexpr WINT_MAX
+#pragma tcc yasc_constexpr WINT_MIN
 #endif
 
+#ifdef __YASC__
+#pragma yasc import wchar
+#else
 typedef struct mbstate_t {
   int __count;
   unsigned char __value[4];
 } mbstate_t;
-
-#ifndef WEOF
-#define WEOF ((wint_t)-1)
+size_t wcrtomb(char * s, wchar_t wc, mbstate_t * ps);
+int wcwidth(wchar_t wc);
+wchar_t * wmemcpy(wchar_t dst[], wchar_t const src[], size_t n) __attribute__((__nonnull__(1, 2)));
+wchar_t * wmemmove(wchar_t dst[], wchar_t const src[], size_t n) __attribute__((__nonnull__(1, 2)));
+wchar_t * wmemset(wchar_t dst[], wchar_t c, size_t n) __attribute__((__nonnull__(1)));
+int wmemcmp(wchar_t const a[], wchar_t const b[], size_t n) __attribute__((__nonnull__(1, 2)));
 #endif
 
-#define WINT_WIDTH 32
-#define WINT_MAX 0xffffffffU
-#define WINT_MIN 0U
-
-size_t wcrtomb(char *s, wchar_t wc, mbstate_t *ps);
-wchar_t *wmemcpy(wchar_t *dst, const wchar_t *src, size_t n);
-wchar_t *wmemmove(wchar_t *dst, const wchar_t *src, size_t n);
-wchar_t *wmemset(wchar_t *dst, wchar_t c, size_t n);
-int wmemcmp(const wchar_t *a, const wchar_t *b, size_t n);
-int wcwidth(wchar_t wc);
+#endif

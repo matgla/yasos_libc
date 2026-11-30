@@ -1,0 +1,127 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* qsort and bsearch (qsort.yc, a yasc module: `make qemu` runs this on QEMU).
+ * qsort here is (array, count, element size, comparator) -- the shape this libc
+ * documents in <stdlib.h>, whose count is an int rather than POSIX's size_t.
+ * The algorithm is musl's heapsort: unstable, so only the order of the elements
+ * and which elements survive are asserted, never which equal key ends up where.
+ * Nothing here was covered before: qsort and bsearch appear in the annotation
+ * fixtures only, they were never executed. */
+
+#include "utest.h"
+
+void sut_qsort(inout void *a, int n, int sz, int (*cmp)(void *, void *));
+void *?borrows(base) sut_bsearch(void *key, void *base, int nmemb, int size,
+                                 int (*cmp)(void *, void *));
+
+static int cmp_int(void *x, void *y) {
+  int a = *unsafe_cast<ptr(int *), const>(x), b = *unsafe_cast<ptr(int *), const>(y);
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/* the answers as bytes: qsort moves sz bytes at a time, so an element that is
+ * moved byte-by-byte instead of whole shows here. */
+static int sorted_keys[] = {-3, -3, 0, 1, 5, 7, 7};
+
+UTEST(qsort, sorts_integers_in_order) {
+  int a[] = {5, -3, 0, 7, 1, -3, 7};
+  sut_qsort(a, 7, sizeof(int), cmp_int);
+  for (int i = 0; i < 7; i++)
+    ASSERT_EQ(a[i], sorted_keys[i]);
+}
+
+UTEST(qsort, already_sorted_stays) {
+  int a[] = {-2, -1, 0, 1, 2};
+  sut_qsort(a, 5, sizeof(int), cmp_int);
+  for (int i = 0; i < 5; i++)
+    ASSERT_EQ(a[i], i - 2);
+}
+
+UTEST(qsort, reversed_sorts) {
+  int a[] = {9, 8, 7, 6, 5, 4, 3, 2, 1, 0};
+  sut_qsort(a, 10, sizeof(int), cmp_int);
+  for (int i = 0; i < 10; i++)
+    ASSERT_EQ(a[i], i);
+}
+
+UTEST(qsort, all_equal_is_left_alone) {
+  int a[] = {4, 4, 4, 4};
+  sut_qsort(a, 4, sizeof(int), cmp_int);
+  for (int i = 0; i < 4; i++)
+    ASSERT_EQ(a[i], 4);
+}
+
+UTEST(qsort, one_element_and_empty) {
+  int one = 42;
+  sut_qsort(&one, 1, sizeof(int), cmp_int);
+  ASSERT_EQ(one, 42);
+  int none[2] = {1, 2};
+  sut_qsort(none, 0, sizeof(int), cmp_int);
+  ASSERT_EQ(none[0], 1);
+  ASSERT_EQ(none[1], 2);
+}
+
+/* the elements are not int-sized: a struct is moved whole (sizeof(rec) bytes),
+ * ordered by the key its first field holds. */
+struct rec {
+  int key;
+  int tag;
+};
+
+UTEST(qsort, sorts_structs_whole) {
+  struct rec a[] = {{5, 50}, {-3, -30}, {1, 10}, {7, 70}};
+  static int want[] = {-3, 1, 5, 7};
+  sut_qsort(a, 4, sizeof(struct rec), cmp_int);
+  for (int i = 0; i < 4; i++) {
+    ASSERT_EQ(a[i].key, want[i]);
+    ASSERT_EQ(a[i].tag, a[i].key * 10);
+  }
+}
+
+UTEST(bsearch, finds_a_key) {
+  int a[] = {-3, -3, 0, 1, 5, 7, 7};
+  int key = 5;
+  void *?hit = sut_bsearch(&key, a, 7, sizeof(int), cmp_int);
+  ASSERT_TRUE(hit != nullptr);
+  int found = hit ? *cast<ptr(int *)>(hit) : 0;
+  ASSERT_EQ(5, found);
+}
+
+UTEST(bsearch, misses_are_null) {
+  int a[] = {-3, -3, 0, 1, 5, 7, 7};
+  int key = 6;
+  ASSERT_TRUE(sut_bsearch(&key, a, 7, sizeof(int), cmp_int) == nullptr);
+}
+
+UTEST(bsearch, any_of_the_equal_keys) {
+  int a[] = {0, 1, 2, 3, 3, 3, 4};
+  int key = 3;
+  void *?hit = sut_bsearch(&key, a, 7, sizeof(int), cmp_int);
+  ASSERT_TRUE(hit != nullptr);
+  int found = hit ? *cast<ptr(int *)>(hit) : 0;
+  ASSERT_EQ(3, found);
+}
+
+UTEST(bsearch, empty_array) {
+  int a[1] = {1};
+  int key = 1;
+  ASSERT_TRUE(sut_bsearch(&key, a, 0, sizeof(int), cmp_int) == nullptr);
+}

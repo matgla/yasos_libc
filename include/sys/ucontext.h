@@ -18,34 +18,37 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#pragma once
-
+/* C header of yasc module sys.ucontext (ucontext.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_SYS_UCONTEXT_H
+#define YASC_MODULE_SYS_UCONTEXT_H
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __YASC__
+#pragma yasc import sys.ucontext
+#else
 typedef struct sigset {
   unsigned long __bits[128 / sizeof(long)];
 } sigset_t;
-
 typedef struct mcontext {
   uint32_t arm_pc;
   uint32_t arm_lr;
   uint32_t arm_fp;
 } mcontext_t;
-
 typedef struct {
-  void *ss_sp;    /* Base address of stack */
-  int ss_flags;   /* Flags */
-  size_t ss_size; /* Number of bytes in stack */
+  void * ss_sp;
+  int ss_flags;
+  size_t ss_size;
 } stack_t;
-
 struct ucontext_t;
-
 typedef struct ucontext {
-  struct ucontext_t *uc_link;
+  struct ucontext_t * uc_link;
   sigset_t uc_sigmask;
   stack_t uc_stack;
   mcontext_t uc_mcontext;
 } ucontext_t;
+int sigaltstack(stack_t const * signal_stack, stack_t * old_signal_stack);
+#endif
 
-int sigaltstack(const stack_t *signal_stack, stack_t *old_signal_stack);
+#endif

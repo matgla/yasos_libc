@@ -1,0 +1,17 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+
+module utime;
+
+export public {
+#include <sys/types.h>
+
+  struct utimbuf {
+  	time_t actime;
+  	time_t modtime;
+  };
+
+  int utime(char *path, struct utimbuf *?times);
+}

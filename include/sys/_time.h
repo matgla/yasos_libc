@@ -1,0 +1,37 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+/* C header of yasc module sys._time (_time.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_SYS__TIME_H
+#define YASC_MODULE_SYS__TIME_H
+#include <sys/types.h>
+
+#define CLOCK_REALTIME 1
+#define CLOCK_MONOTONIC 2
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr CLOCK_REALTIME
+#pragma tcc yasc_constexpr CLOCK_MONOTONIC
+#endif
+
+#ifdef __YASC__
+#pragma yasc import sys._time
+#else
+typedef struct timeval {
+  time_t tv_sec;
+  suseconds_t tv_usec;
+} timeval;
+struct timezone {
+  int tz_minuteswest;
+  int tz_dsttime;
+};
+struct timespec {
+  time_t tv_sec;
+  long tv_nsec;
+};
+typedef int clockid_t;
+#endif
+
+#endif

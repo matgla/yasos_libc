@@ -1,4 +1,4 @@
-// Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -20,82 +20,18 @@
 
 module math_runtime;
 
-#include <limits.h>
+/* What libc carries of <math.h>, an umbrella module (stdlib.yc is the
+ * pattern): libm (libs/libm, its own math.h) has the rest, and these are what
+ * a program -- tinycc itself among them -- reaches without -lm.  fmax/fmin are
+ * also what tcc lowers __builtin_fmax and yasc's @min/@max on floats to where
+ * there is no instruction for them; libtcc1 keeps weak copies only for a link
+ * with no C library.
+ *
+ * Complex division (__divsc3/__divdc3) is the compiler runtime's, not the
+ * libc's: tinycc's FP libraries carry it (lib/fp/soft/divc3.c), as libgcc and
+ * compiler-rt do for gcc and clang. */
 
-// fmaxl and the ilogb family.  Complex division (__divsc3/__divdc3) is the
-// compiler runtime's, not the libc's: tinycc's FP libraries carry it
-// (lib/fp/soft/divc3.c), as libgcc and compiler-rt do for gcc and clang.
-
-#ifndef FP_ILOGB0
-#define FP_ILOGB0 (-INT_MAX)
-#endif
-
-#ifndef FP_ILOGBNAN
-#define FP_ILOGBNAN INT_MAX
-#endif
-
-typedef union {
-  double value;
-  unsigned long long bits;
-} double_bits;
-
-static int isnan_local(long double value) {
-  return value != value;
-}
-
-static int signbit_local(long double value) {
-  double_bits repr = {};
-
-  repr.value = cast<float(double)>(value);
-  return cast<int(int)>(repr.bits >> 63);
-}
-
-export long double fmaxl(long double left, long double right) {
-  if (isnan_local(left))
-    return right;
-  if (isnan_local(right))
-    return left;
-  if (left > right)
-    return left;
-  if (right > left)
-    return right;
-  if (left == 0.0L && right == 0.0L)
-    return signbit_local(left) ? right : left;
-  return left;
-}
-
-export int ilogbl(long double value) {
-  double_bits repr = {};
-  unsigned long long fraction;
-  int exponent;
-
-  repr.value = cast<float(double)>(value);
-  exponent = cast<int(int)>((repr.bits >> 52) & 0x7ffu);
-  fraction = repr.bits & 0x000fffffffffffffull;
-
-  if (exponent == 0) {
-    int shift = 0;
-
-    if (fraction == 0)
-      return FP_ILOGB0;
-    while ((fraction & (1ULL << 51)) == 0) {
-      fraction <<= 1;
-      shift++;
-    }
-    // fraction * 2^-1074 with its top bit now at 51: 2^(51 - 1074)
-    return -1023 - shift;
-  }
-
-  if (exponent == 0x7ff)
-    return fraction == 0 ? INT_MAX : FP_ILOGBNAN;
-
-  return exponent - 1023;
-}
-
-export int ilogb(double value) {
-  return ilogbl(cast<float(long double)>(value));
-}
-
-export int ilogbf(float value) {
-  return ilogbl(cast<float(long double)>(value));
+export public {
+  import math_runtime.minmax: fmax, fmaxf, fmaxl, fmin, fminf, fminl;
+  import math_runtime.ilogb: ilogb, ilogbf, ilogbl;
 }

@@ -1,8 +1,3 @@
-/* Written by `tcc -yasc-c-header` from yasc/mntent.h: edit that file, not this one.
-   A yasc unit reads the yasc header itself. */
-#ifdef __YASC__
-#include "yasc/mntent.h"
-#else
 // Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -23,38 +18,47 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#pragma once
-
+/* C header of yasc module mntent (mntent.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_MNTENT_H
+#define YASC_MODULE_MNTENT_H
 #include <stdio.h>
-#include <sys/_attrs.h>
 
 #define MNTTAB "/etc/fstab"
 #define MOUNTED "/proc/mounts"
 #define _PATH_MNTTAB "/etc/fstab"
 #define _PATH_MOUNTED "/proc/mounts"
-
 #define MNTTYPE_IGNORE "ignore"
 #define MNTOPT_DEFAULTS "defaults"
 #define MNTOPT_RO "ro"
 #define MNTOPT_RW "rw"
-#define MNTOPT_NOAUTO "noauto"
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr MNTTAB
+#pragma tcc yasc_constexpr MOUNTED
+#pragma tcc yasc_constexpr _PATH_MNTTAB
+#pragma tcc yasc_constexpr _PATH_MOUNTED
+#pragma tcc yasc_constexpr MNTTYPE_IGNORE
+#pragma tcc yasc_constexpr MNTOPT_DEFAULTS
+#pragma tcc yasc_constexpr MNTOPT_RO
+#pragma tcc yasc_constexpr MNTOPT_RW
+#endif
 
+#ifdef __YASC__
+#pragma yasc import mntent
+#else
 struct mntent {
-  char *mnt_fsname; /* Filesystem name */
-  char *mnt_dir;    /* Directory on which filesystem is mounted */
-  char *mnt_type;   /* Type of filesystem */
-  char *mnt_opts;   /* Mount options */
-  int mnt_freq;     /* Dump frequency */
-  int mnt_passno;   /* Pass number for fsck */
+  char * mnt_fsname;
+  char * mnt_dir;
+  char * mnt_type;
+  char * mnt_opts;
+  int mnt_freq;
+  int mnt_passno;
 };
+int endmntent(FILE * streamp);
+FILE * setmntent(char const * filename, char const * type) __attribute__((__nonnull__(1, 2)));
+struct mntent * getmntent(FILE * stream) __attribute__((__nonnull__(1)));
+int addmntent(FILE * stream, struct mntent const * mnt) __attribute__((__nonnull__(1, 2)));
+char * hasmntopt(struct mntent const * mnt, char const * opt) __attribute__((__nonnull__(1, 2)));
+#endif
 
-
-/* endmntent first: setmntent names it as its deallocator (sys/_attrs.h) */
-int endmntent(FILE *streamp);
-FILE *setmntent(const char *filename, const char *type) __yl_dealloc(endmntent, 1) __yl_nonnull(1, 2);
-/* null at the end of the table */
-struct mntent *getmntent(FILE *stream) __yl_nonnull(1);
-int addmntent(FILE *stream, const struct mntent *mnt) __yl_nonnull(1, 2);
-/* where OPT starts in mnt_opts, or null when it is not there */
-char *hasmntopt(const struct mntent *mnt, const char *opt) __yl_nonnull(1, 2);
-#endif /* __YASC__ */
+#endif

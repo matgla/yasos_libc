@@ -18,15 +18,23 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#pragma once
-
-#include <locale.h>
+/* C header of yasc module strings (strings.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_STRINGS_H
+#define YASC_MODULE_STRINGS_H
 #include <stddef.h>
-#include <sys/_attrs.h>
+#include <locale.h>
 
+#ifdef __YASC__
+#pragma yasc import strings
+#else
 int ffs(int value);
 int ffsl(long value);
 int ffsll(long long value);
-int strncasecmp(const char *s1, const char *s2, size_t n);
-int strncasecmp_l(const char *s1, const char *s2, size_t n, locale_t locale);
-int strcasecmp(const char *s1, const char *s2) __yl_nonnull(1, 2);
+int strcasecmp(char const * s1, char const * s2) __attribute__((__nonnull__(1, 2)));
+int strncasecmp(char const * s1, char const * s2, size_t n) __attribute__((__nonnull__(1, 2)));
+int strcasecmp_l(char const * s1, char const * s2, locale_t locale) __attribute__((__nonnull__(1, 2)));
+int strncasecmp_l(char const * s1, char const * s2, size_t n, locale_t locale) __attribute__((__nonnull__(1, 2)));
+#endif
+
+#endif

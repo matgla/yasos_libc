@@ -18,31 +18,37 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* Written by `tcc -yasc-c-header` from yasc/sys/syscall/dl.h: edit that file, not this one.
-   A yasc unit reads the yasc header itself. */
-#ifdef __YASC__
-#include "../../yasc/sys/syscall/dl.h"
+/* C header of yasc module sys.syscall.dl (dl.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_SYS_SYSCALL_DL_H
+#define YASC_MODULE_SYS_SYSCALL_DL_H
+#include <sys/syscall/core.h>
+
+/* attributes C compilers other than tcc may not know */
+#ifndef __yasc_attr
+#ifdef __TINYC__
+#define __yasc_attr(...) __attribute__((__VA_ARGS__))
 #else
-#pragma once
+#define __yasc_attr(...)
+#endif
+#endif
 
-/* The dynamic loader. */
-
-#include "core.h" /* SystemCall, trigger_syscall, sys/_attrs.h */
-
+#ifdef __YASC__
+#pragma yasc import sys.syscall.dl
+#else
 typedef struct dlopen_context {
-  const char *path __yl_view_maybe;
+  const char * path;
   int flags;
-  void **result __yl_view;
+  void * * result;
 } dlopen_context;
-
-/* A handle is the loader's, not an object to dereference. */
 typedef struct dlclose_context {
-  void *handle;
+  void * handle;
 } dlclose_context;
-
 typedef struct dlsym_context {
-  const void *handle; /* RTLD_DEFAULT (null) or a dlopen handle; only read */
-  const char *symbol __yl_view_maybe;
-  void **result __yl_view;
+  const void * handle;
+  const char * symbol __yasc_attr(__yasc_view__) __yasc_attr(__yasc_maybe__);
+  void * * result __yasc_attr(__yasc_view__);
 } dlsym_context;
-#endif /* __YASC__ */
+#endif
+
+#endif

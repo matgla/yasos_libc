@@ -1,0 +1,124 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module errno export public {
+  int errno;
+  constexpr int EPERM = 1; /* Operation not permitted */
+  constexpr int ENOENT = 2; /* No such file or directory */
+  constexpr int ESRCH = 3; /* No such process */
+  constexpr int EINTR = 4; /* Interrupted system call */
+  constexpr int EIO = 5; /* I/O error */
+  constexpr int ENXIO = 6; /* No such device or address */
+  constexpr int E2BIG = 7; /* Argument list too long */
+  constexpr int ENOEXEC = 8; /* Exec format error */
+  constexpr int EBADF = 9; /* Bad file number */
+  constexpr int ECHILD = 10; /* No child processes */
+  constexpr int EAGAIN = 11; /* Try again */
+  constexpr int ENOMEM = 12; /* Out of memory */
+  constexpr int EACCES = 13; /* Permission denied */
+  constexpr int EFAULT = 14; /* Bad address */
+  constexpr int ENOTBLK = 15; /* Block device required */
+  constexpr int EBUSY = 16; /* Device or resource busy */
+  constexpr int EEXIST = 17; /* File exists */
+  constexpr int EXDEV = 18; /* Cross-device link */
+  constexpr int ENODEV = 19; /* No such device */
+  constexpr int ENOTDIR = 20; /* Not a directory */
+  constexpr int EISDIR = 21; /* Is a directory */
+  constexpr int EINVAL = 22; /* Invalid argument */
+  constexpr int ENFILE = 23; /* File table overflow */
+  constexpr int EMFILE = 24; /* Too many open files */
+  constexpr int ENOTTY = 25; /* Not a typewriter */
+  constexpr int ETXTBSY = 26; /* Text file busy */
+  constexpr int EFBIG = 27; /* File too large */
+  constexpr int ENOSPC = 28; /* No space left on device */
+  constexpr int ESPIPE = 29; /* Illegal seek */
+  constexpr int EROFS = 30; /* Read-only file system */
+  constexpr int EMLINK = 31; /* Too many links */
+  constexpr int EPIPE = 32; /* Broken pipe */
+  constexpr int EDOM = 33; /* Math argument out of domain of func */
+  constexpr int ERANGE = 34; /* Math result not representable */
+  constexpr int EDEADLK = 35; /* Resource deadlock would occur */
+  constexpr int EDEADLOCK = EDEADLK;
+  constexpr int ENAMETOOLONG = 36; /* File name too long */
+  constexpr int ENOLCK = 37; /* No record locks available */
+  constexpr int ENOSYS = 38; /* Function not implemented */
+  constexpr int ENOTEMPTY = 39; /* Directory not empty */
+  constexpr int ELOOP = 40; /* Too many symbolic links encountered */
+  constexpr int EWOULDBLOCK = EAGAIN;
+  constexpr int ENOMSG = 42; /* No message of desired type */
+  constexpr int EIDRM = 43; /* Identifier removed */
+  constexpr int ENOSTR = 60; /* Device not a stream */
+  constexpr int ENODATA = 61; /* No data available */
+  constexpr int ETIME = 62; /* Timer expired */
+  constexpr int ENOSR = 63; /* Out of streams resources */
+  constexpr int ENOLINK = 67; /* Link has been severed */
+  constexpr int EPROTO = 71; /* Protocol error */
+  constexpr int EMULTIHOP = 72; /* Multihop attempted */
+  constexpr int EBADMSG = 74; /* Not a data message */
+  constexpr int EOVERFLOW = 75; /* Value too large for defined data type */
+  constexpr int EILSEQ = 84; /* Illegal byte sequence */
+  constexpr int ENOTSOCK = 88; /* Socket operation on non-socket */
+  constexpr int EDESTADDRREQ = 89; /* Destination address required */
+  constexpr int EMSGSIZE = 90; /* Message too long */
+  constexpr int EPROTOTYPE = 91; /* Protocol wrong type for socket */
+  constexpr int ENOPROTOOPT = 92; /* Protocol not available */
+  constexpr int EPROTONOSUPPORT = 93; /* Protocol not supported */
+  constexpr int ENOTSUP = 95; /* Operation not supported */
+  constexpr int EOPNOTSUPP = ENOTSUP;
+  constexpr int EAFNOSUPPORT = 97; /* Address family not supported by protocol */
+  constexpr int EADDRINUSE = 98; /* Address already in use */
+  constexpr int EADDRNOTAVAIL = 99; /* Cannot assign requested address */
+  constexpr int ENETDOWN = 100; /* Network is down */
+  constexpr int ENETUNREACH = 101; /* Network is unreachable */
+  constexpr int ENETRESET = 102; /* Network dropped connection on reset */
+  constexpr int ECONNABORTED = 103; /* Software caused connection abort */
+  constexpr int ECONNRESET = 104; /* Connection reset by peer */
+  constexpr int ENOBUFS = 105; /* No buffer space available */
+  constexpr int EISCONN = 106; /* Transport endpoint is already connected */
+  constexpr int ENOTCONN = 107; /* Transport endpoint is not connected */
+  constexpr int ETIMEDOUT = 110; /* Connection timed out */
+  constexpr int ECONNREFUSED = 111; /* Connection refused */
+  constexpr int EHOSTDOWN = 112; /* Host is down */
+  constexpr int EHOSTUNREACH = 113; /* No route to host */
+  constexpr int EALREADY = 114; /* Operation already in progress */
+  constexpr int EINPROGRESS = 115; /* Operation now in progress */
+  constexpr int ESTALE = 116; /* Stale file handle */
+  constexpr int EDQUOT = 122; /* Quota exceeded */
+  constexpr int ENOMEDIUM = 123; /* No medium found */
+  constexpr int EMEDIUMTYPE = 124; /* Wrong medium type */
+  constexpr int ECANCELED = 125; /* Operation canceled */
+  constexpr int EOWNERDEAD = 130; /* Owner died */
+  constexpr int ENOTRECOVERABLE = 131; /* State not recoverable */
+}
+
+/* The constants: each `constexpr` crosses to yasc importers as a checked
+   constant AND reaches the generated C header as its #define - no
+   #pragma yasc c_header block here. */
+
+/* From here on the numbers are Linux's, not the historical BSD order. They have
+ * to be: every program that reaches this libc was built for linux-musl, and it
+ * compares errno against the values that ABI defines. ENOSYS was 37 here, which
+ * is Linux's ENOLCK -- so a Zig or Rust runtime that met an unimplemented call
+ * reported "Unexpected", having correctly decided that a lock error made no
+ * sense where it was. Anything below 35 already agreed with Linux. */
+

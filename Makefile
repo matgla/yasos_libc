@@ -48,29 +48,40 @@ endif
 # compiles a .yc as yasc whatever the flags say -- the -ccompat that
 # build_rootfs.sh hands every libc compile included -- and only tinycc builds
 # them, so the host unit tests' gcc build leaves them out.  Sorted with the C
-# sources, so the objects keep their link order.
-YASC_SRCS := $(wildcard *.yc)
-SRCS += $(sort $(wildcard *.c) $(YASC_SRCS)) $(wildcard sys/*.c) $(wildcard arpa/*.c)
+# sources, so the objects keep their link order.  An umbrella module's parts
+# live in a directory named after it (stdio/, stdlib/, sys/).
+SUBDIRS := stdio stdlib sys sys/syscall arpa net netinet linux unistd math_runtime time
+YASC_SRCS := $(wildcard *.yc) $(foreach d,$(SUBDIRS),$(wildcard $(d)/*.yc))
+SRCS += $(sort $(wildcard *.c) $(wildcard *.yc))
+SRCS += $(foreach d,$(SUBDIRS),$(sort $(wildcard $(d)/*.c) $(wildcard $(d)/*.yc)))
+# A module next to a C source of the same name (sys/stat.yc, sys/stat.c) is
+# that source's header only: its declarations, no code.  The C source is the
+# object.
+SRCS := $(filter-out $(patsubst %.c,%.yc,$(filter %.c,$(SRCS))),$(SRCS))
 ifneq ($(ARM_BUILD),y)
 SRCS := $(filter-out %.yc,$(SRCS))
 endif
 
-# yasc modules (`module NAME;`, tinycc docs/yasc_modules.md): sources among
-# YASC_SRCS that export their interface instead of declaring it in a header.
-# Listed so that a module comes after the modules it imports (`make headers`
-# compiles them in this order).  Compiling one writes $(MODULES)/NAME.ymi
-# (`a.b` -> a/b.ymi), which any yasc source here can `import`; the public C
-# header include/NAME.h is written from the module by `make headers`
-# (committed, as the yasc headers' C versions are).
-MODULE_SRCS := stdint.yc byteswap.yc
+# yasc modules (`module NAME;`, tinycc docs/yasc_modules.md): any .yc source
+# whose first code directive is `module NAME;` is a module.  Auto-detected from
+# the .yc wildcard and topologically sorted by their import graph (scripts/module_
+# order.sh uses tcc -fmodule-deps, no compilation).  A module's compile writes
+# $(MODULES)/NAME.ymi (`a.b` -> a/b.ymi), which any yasc source here can `import`.
+# The public C header include/NAME.h is written from the module by `make headers`
+# (committed).  A part of an umbrella -- `stdio.scanf` of `stdio`, source stdio/
+# scanf.yc -- has no header of its own: the umbrella's holds it.
+#
+# A module without an `export public { ... }` block (its exports in `export
+# private { ... }` or plain `export { ... }`) has no public C header: tcc
+# writes that module's header into the `private/` subdirectory of the
+# -fmodule-header= tree, named __NAME.h (module `a.b` goes to
+# include/private/a/__b.h).  A module with both blocks gets both headers: the
+# public block's installed one, and the private block's internal one, which
+# includes it.  An importer's header says <private/a/__b.h>, so
+# the one -I include reaches it together with the public ones.  Other modules may
+# still import it or include that header; it is just not part of the installed
+# API surface.  The build never reads the sources for the word.
 MODULES = $(BUILD)/modules
-# Modules whose public C header stays written by hand: tcc writes a module's
-# header after preprocessing, for one target, and without macros, so a header
-# that other compilers and targets read (gcc's x86_64 host build, clang) or
-# that defines macros cannot come from its module.  `make headers-check`
-# holds such a header to its module: the same typedef names, and both
-# compile together (C11 lets a typedef be repeated only with the same type).
-MODULE_KEEP_HEADERS := stdint.h
 
 # Output directory. Overridable so a build for a *different* architecture does
 # not land on top of this one: the host unit tests (tests/) invoke this Makefile
@@ -105,60 +116,89 @@ endif
 # the default goal, and a plain `make` would build one object and stop.
 .DEFAULT_GOAL := all
 
-# The public headers are include/<header>.  The ones written in yasc
-# (include/yasc/<header>, one source) and the C headers tinycc writes from
-# them (include/<header>, committed: gcc, clang and the kernel read them as
-# they are).  `make headers` after editing a yasc one; CI runs
-# `make headers-check`.  tinycc docs/yasc_c_headers.md.
-YASC_HEADERS := $(patsubst include/yasc/%,%,$(wildcard include/yasc/*.h) $(wildcard include/yasc/*/*.h) $(wildcard include/yasc/*/*/*.h))
-# a cross this host runs (after build_rootfs.sh, ../tinycc/armv8m-tcc is the native ARM one)
-YASC_TCC ?= $(firstword $(foreach c,../tinycc/bin/armv8m-tcc ../tinycc/armv8m-tcc,$(shell "$(c)" -v >/dev/null 2>&1 && echo "$(c)")))
+# The public headers are include/<header>, committed: gcc, clang and the
+# kernel read them as they are.  tinycc writes every one of them from its
+# module (below): `make headers` after editing a module, CI runs `make
+# headers-check`, which also refuses a header no module writes.
+# a cross this host runs (after build_rootfs.sh, ../tinycc/armv8m-tcc is the
+# native ARM one): the newest of the two copies.  They are meant to be the same
+# build; an old copy speaks an old interface format, which the newer one
+# rebuilds on the way.
+YASC_TCC ?= $(shell ls -t ../tinycc/bin/armv8m-tcc ../tinycc/armv8m-tcc 2>/dev/null | head -n 1)
+
+# yasc modules: any .yc file whose first code line is `module NAME`.  They
+# need no order: a compile that imports a module whose interface is missing or
+# older than its source builds that interface first, from the source next to it
+# (tinycc docs/yasc_modules.md "Interfaces built on demand"), and modules whose
+# bodies import each other build too ("Cycles").
+YASC_ALL := $(sort $(wildcard *.yc) $(wildcard */*.yc) $(wildcard */*/*.yc))
+MODULE_SRCS := $(foreach s,$(YASC_ALL),$(if $(shell grep -q '^module ' $(s) && echo y),$(s)))
 
 headers: module-headers
 	@test -n "$(YASC_TCC)" || { echo "no armv8m-tcc in ../tinycc or ../tinycc/bin (YASC_TCC=)"; exit 1; }
-	@for h in $(YASC_HEADERS); do $(YASC_TCC) -yasc-c-header include/yasc/$$h -o include/$$h || exit 1; done
-	@for h in $(filter-out $(MODULE_KEEP_HEADERS),$(MODULE_HEADERS)); do mkdir -p $$(dirname include/$$h) && cp $(MODULE_HDR_BUILD)/include/$$h include/$$h || exit 1; done
+	@for f in $(MODULE_HDR_GLOBS); do \
+	  [ -f "$$f" ] || continue; \
+	  n=$${f#$(MODULE_HDR_BUILD)/include/}; \
+	  echo "module-header: $$n -> include/$$n"; \
+	  mkdir -p `dirname "include/$$n"` && cp "$$f" "include/$$n" || exit 1; \
+	 done
 
 headers-check: module-headers
 	@test -n "$(YASC_TCC)" || { echo "no armv8m-tcc in ../tinycc or ../tinycc/bin (YASC_TCC=)"; exit 1; }
-	@mkdir -p $(BUILD); fail=0; for h in $(YASC_HEADERS); do \
-	  $(YASC_TCC) -yasc-c-header include/yasc/$$h > $(BUILD)/.header-check.h || exit 1; \
-	  cmp -s $(BUILD)/.header-check.h include/$$h || { echo "include/$$h is not what include/yasc/$$h gives: make headers"; fail=1; }; \
-	done; rm -f $(BUILD)/.header-check.h; \
-	for h in $(filter-out $(MODULE_KEEP_HEADERS),$(MODULE_HEADERS)); do \
-	  cmp -s $(MODULE_HDR_BUILD)/include/$$h include/$$h || { echo "include/$$h is not what module $${h%.h} gives: make headers"; fail=1; }; \
-	done; \
-	for h in $(filter $(MODULE_KEEP_HEADERS),$(MODULE_HEADERS)); do \
-	  gen=$(MODULE_HDR_BUILD)/include/$$h; \
-	  $(TYPEDEF_NAMES) include/$$h | sort -u > $(MODULE_HDR_BUILD)/pub.names; \
-	  $(TYPEDEF_NAMES) $$gen | sort -u > $(MODULE_HDR_BUILD)/mod.names; \
-	  cmp -s $(MODULE_HDR_BUILD)/pub.names $(MODULE_HDR_BUILD)/mod.names || { \
-	    echo "include/$$h and module $${h%.h} name different typedefs (<: header, >: module):"; \
-	    diff $(MODULE_HDR_BUILD)/pub.names $(MODULE_HDR_BUILD)/mod.names; fail=1; }; \
-	  printf '#include "%s"\n#include "%s"\n' $(CURDIR)/include/$$h $(CURDIR)/$$gen > $(MODULE_HDR_BUILD)/keep-check.c; \
-	  $(YASC_TCC) -ccompat -nostdinc -Iinclude -I../tinycc/include -fsyntax-only $(MODULE_HDR_BUILD)/keep-check.c || { \
-	    echo "include/$$h and module $${h%.h} give a typedef different types"; fail=1; }; \
+	@fail=0; for f in $(MODULE_HDR_GLOBS); do \
+	  [ -f "$$f" ] || continue; \
+	  n=$${f#$(MODULE_HDR_BUILD)/include/}; \
+	  cmp -s "$$f" include/$$n || { echo "include/$$n is not what its module gives: make headers"; fail=1; }; \
+	 done; \
+	for h in `cd include && find . -name '*.h' | sed 's|^\./||'`; do \
+	  [ -f $(MODULE_HDR_BUILD)/include/$$h ] || { echo "include/$$h: no module writes it"; fail=1; }; \
 	done; exit $$fail
 
-# the names a header typedefs, one per line, sorted (both #ifdef arms count)
-TYPEDEF_NAMES = sed -n 's/^typedef .*[ *]\([A-Za-z_][A-Za-z0-9_]*\);$$/\1/p'
-
-# The modules' C headers (tcc -fmodule-header): each module compiled once more
-# by YASC_TCC, in MODULE_SRCS order, into a directory of its own (the objects
-# and interfaces there are thrown away).  The header of module `a.b` is
-# include/a/b.h; the module's name is read from its source.
-MODULE_HDR_BUILD = $(BUILD)/.module-headers
-MODULE_NAMES = $(foreach s,$(MODULE_SRCS),$(shell sed -n 's/^module \([A-Za-z0-9_.]*\);.*/\1/p' $(s)))
-MODULE_HEADERS = $(addsuffix .h,$(subst .,/,$(MODULE_NAMES)))
+# The modules' C headers (tcc -fmodule-header): each module's interface built
+# here by YASC_TCC with -fmodule-interface (read to the end of its export
+# section, no object), in any order -- an import whose interface is missing is
+# built on the way.  The interfaces go to $(MODULES), the build's own.  A
+# module that does not build is reported with its diagnostics.
+# The header of module `a.b` is include/a/b.h for its `export public { ... }`; for a
+# private one (only `export private { ... }`, or `export { ... }`), and for the
+# private block of a module with both, tcc writes it into the `private/` subdirectory
+# of the same tree, named __b.h: include/private/a/__b.h.  An importer says
+# <private/a/__b.h>, so the -I include every consumer already has finds it.
+MODULE_HDR_BUILD := $(BUILD)/.module-headers
+MODULE_HDR_GLOBS := $(MODULE_HDR_BUILD)/include/*.h \
+              $(MODULE_HDR_BUILD)/include/*/*.h \
+              $(MODULE_HDR_BUILD)/include/*/*/*.h \
+              $(MODULE_HDR_BUILD)/include/*/*/*/*.h
+MODULE_NAMES := $(foreach s,$(MODULE_SRCS),$(shell sed -n 's/^module \([A-Za-z0-9_.]*\)\( export\|;\).*/\1/p' $(s)))
+# the parts (U.x of a module U listed too) get no header: U's holds them
+MODULE_PARTS := $(foreach n,$(MODULE_NAMES),$(foreach u,$(MODULE_NAMES),$(if $(filter $(u).%,$(n)),$(n))))
+MODULE_HEADERS := $(addsuffix .h,$(subst .,/,$(filter-out $(MODULE_PARTS),$(MODULE_NAMES))))
+# Which headers are internal is tcc's decision (from the export blocks): the
+# rules above walk whatever its -fmodule-header= output holds, nothing here
+# reads the sources for the word.
 module-headers:
 	@test -n "$(YASC_TCC)" || { echo "no armv8m-tcc in ../tinycc or ../tinycc/bin (YASC_TCC=)"; exit 1; }
-	@rm -rf $(MODULE_HDR_BUILD); mkdir -p $(MODULE_HDR_BUILD)
+	@rm -rf $(MODULE_HDR_BUILD); mkdir -p $(MODULE_HDR_BUILD) $(MODULE_HDR_BUILD)/include
+	@fail=0; for s in $(MODULE_SRCS); do \
+	  if $(YASC_TCC) $(filter-out $(CALLGRAPH_INFO),$(CFLAGS)) -fmodule-dir=$(MODULES) \
+	    -fmodule-header=$(MODULE_HDR_BUILD)/include -fmodule-interface -c $$s -o $(MODULE_HDR_BUILD)/unused.o; then \
+	    echo "module: $$s"; \
+	  else echo "module-failed: $$s"; fail=1; fi; \
+	done; exit $$fail
+
+module-sources:
+	@echo $(MODULE_SRCS)
+
+# Every module's interface in $(MODULES): `make install` puts them next to the
+# headers, whose yasc arm imports them -- also those of modules no libc source
+# imports.
+interfaces: | prepare
 	@for s in $(MODULE_SRCS); do \
-	  $(YASC_TCC) $(filter-out $(CALLGRAPH_INFO),$(CFLAGS)) -fmodule-dir=$(MODULE_HDR_BUILD) \
-	    -fmodule-header=$(MODULE_HDR_BUILD)/include -c $$s -o $(MODULE_HDR_BUILD)/$$(basename $${s%.yc}).o || exit 1; \
+	  $(CC) $(filter-out $(CALLGRAPH_INFO),$(YASC_CFLAGS)) -fmodule-interface -c $$s \
+	    -o $(BUILD)/.interface.o || exit 1; \
 	done
 
-.PHONY: headers headers-check module-headers
+.PHONY: headers headers-check module-headers module-sources interfaces
 
 HEADERS := $(wildcard include/*.h include/*/*.h include/*/*/*.h include/*/*/*/*.h) \
            $(wildcard internal/*.h arm/*.h libs/*.h)
@@ -168,12 +208,17 @@ TARGET_SHARED = $(BUILD)/libc.so
 TARGET_STATIC = $(BUILD)/libc.a
 TARGET_CI = $(if $(and $(ARM_BUILD),$(CALLGRAPH_INFO)),$(BUILD)/libc.ci)
 
+# Generated headers are a prerequisite of the ARM build: if a module or yasc
+# header changed, the C header must be regenerated before any object that
+# #includes it is compiled.  The host (gcc) build does not run YASC_TCC.
+HEADERS_GOAL = $(if $(ARM_BUILD),headers)
+
 PREFIX ?= /usr/local
 LIBDIR ?= $(PREFIX)/lib
 INCLUDEDIR ?= $(PREFIX)/include
 
 # Rules
-all: $(TARGET_SHARED) $(TARGET_STATIC) $(TARGET_SHARED).elf $(TARGET_CI)
+all: $(TARGET_SHARED) $(TARGET_STATIC) $(TARGET_SHARED).elf $(TARGET_CI) $(if $(ARM_BUILD),interfaces)
 
 prepare:
 	mkdir -p $(BUILD)
@@ -181,6 +226,7 @@ prepare:
 	mkdir -p $(BUILD)/arm
 	mkdir -p $(BUILD)/sys
 	mkdir -p $(BUILD)/arpa
+	mkdir -p $(sort $(dir $(OBJS)))
 
 $(BUILD)/%.o: %.c | prepare
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -201,19 +247,8 @@ $(BUILD)/%.o: %.yc | prepare
 	@awk -v o=$@ '{ for (i = 1; i <= NF; i++) if ($$i ~ /\.ymi$$/) y[$$i] } \
 	  END { for (f in y) print o ": " f "\n" f ":" }' $(BUILD)/$*.d.tmp > $(BUILD)/$*.d && rm -f $(BUILD)/$*.d.tmp
 
-# Build order from the sources (tcc -fmodule-deps prints "module NAME" and
-# "import NAME" without compiling anything): a module's interface comes with
-# its object, and an importer's object needs the interface first.
-#   module a.b  ->  $(MODULES)/a/b.ymi: $(BUILD)/x.o ;
-#   import a.b  ->  $(BUILD)/y.o: $(MODULES)/a/b.ymi
-$(BUILD)/%.mdep: %.yc | prepare
-	$(CC) $(YASC_CFLAGS) -fmodule-deps $< | awk -v o=$(BUILD)/$*.o -v m=$(MODULES) \
-	  '{ i = $$2; gsub(/\./, "/", i); i = m "/" i ".ymi" } \
-	   $$1 == "module" { print i ": " o " ;" } $$1 == "import" { print o ": " i }' > $@
-
 ifeq ($(ARM_BUILD),y)
 ifeq ($(filter clean headers headers-check module-headers,$(MAKECMDGOALS)),)
-include $(patsubst %.yc,$(BUILD)/%.mdep,$(YASC_SRCS))
 -include $(patsubst %.yc,$(BUILD)/%.d,$(YASC_SRCS))
 endif
 endif
@@ -251,8 +286,14 @@ install: $(TARGET_SHARED) $(TARGET_STATIC) $(BUILD)/arm/crt1.o $(BUILD)/arm/crti
 	cp $(BUILD)/arm/crt1.o $(LIBDIR)
 	cp $(BUILD)/arm/crti.o $(LIBDIR)
 	cp $(BUILD)/arm/crtn.o $(LIBDIR)
-	cp -r include/. $(INCLUDEDIR)
+	# tcc's headers first: where both have one (limits.h, stdalign.h), the
+	# libc's -- a module's, whose constants another <limits.h> may not
+	# #undef -- is the one programs read
 	cp ../tinycc/include/*.h $(INCLUDEDIR)
+	cp -r include/. $(INCLUDEDIR)
+	# tcc's headers are modules too: their sources, and the interfaces tcc's
+	# make built (the others are built on import, from the sources)
+	cp ../tinycc/include/*.yc $(wildcard ../tinycc/include/*.ymi) $(INCLUDEDIR)
 	# the modules' interfaces next to the headers (`import stdint;` finds
 	# /usr/include/stdint.ymi as <stdint.h> is found: tcc looks for them in
 	# the system include directories too)

@@ -1,0 +1,49 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module unistd;
+
+/* <unistd.h>, an umbrella module (docs/porting_headers_to_modules.md): it
+ * re-exports, by name, what POSIX.1-2024 puts in <unistd.h> from the parts
+ * that define it (unistd/), and its C header, include/unistd.h, written by
+ * `make headers`, declares exactly those.  What the system cannot do yet is a
+ * stub marked @unimplemented (each call warns, -Wunimplemented-call): no MMU
+ * means no fork, the kernel keeps no process groups, sessions, saved ids or
+ * record locks.
+ *
+ * Beyond POSIX, kept where glibc and the BSDs have them because programs
+ * here use them: vfork, usleep, chroot, sethostname, lseek64.  raise is
+ * <signal.h>'s (signal.yc), wait <sys/wait.h>'s (syscalls.yc).
+ *
+ * A module below <unistd.h> -- one the parts' bodies import, such as
+ * stdlib.env -- imports the part it needs instead of the umbrella. */
+
+export public {
+  /* The calls that are one syscall each and that libc's lower layers need
+     without the rest of <unistd.h> live in syscalls.yc; <unistd.h> is where
+     POSIX puts them. */
+  import syscalls: close, write, lseek, lseek64, isatty, getcwd, chdir, fchdir,
+                   fsync, fdatasync;
+  /* a part's constants come with any name re-exported from it: SEEK_*,
+     STD*_FILENO, F_LOCK.., POSIX_CLOSE_RESTART (unistd.io), R_OK.. (unistd.fs) */
+  import unistd.io: read, pread, pwrite, pipe, pipe2, dup, dup2, dup3,
+                    posix_close, ftruncate, lockf;
+  import unistd.fs: access, faccessat, truncate, link, linkat, symlink,
+                    symlinkat, readlink, readlinkat, unlink, unlinkat, rmdir,
+                    chown, fchown, lchown, fchownat, sync, chroot;
+  import unistd.proc: environ, vfork, fork, _Fork, execve, execv, execvp, execl,
+                      execle, execlp, fexecve, _exit, getpid, getppid, getpgrp,
+                      getpgid, setpgid, setsid, getsid, tcgetpgrp, tcsetpgrp,
+                      nice, alarm, pause, sleep, usleep;
+  import unistd.ids: getuid, geteuid, getgid, getegid, getresuid, getresgid,
+                     setuid, seteuid, setgid, setegid, setreuid, setregid,
+                     setresuid, setresgid, getgroups, getlogin, getlogin_r;
+  import unistd.misc: ttyname, ttyname_r, gethostname, sethostname, gethostid,
+                      getentropy, swab, crypt, encrypt;
+  /* sysconf, pathconf, fpathconf, confstr and their _SC_/_PC_/_CS_ names */
+  import unistd.conf *;
+  /* getopt, optarg, optind, opterr, optopt */
+  import unistd.getopt *;
+}

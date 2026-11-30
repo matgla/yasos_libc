@@ -18,42 +18,34 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* Written by `tcc -yasc-c-header` from yasc/sys/syscall/system.h: edit that file, not this one.
-   A yasc unit reads the yasc header itself. */
+/* C header of yasc module sys.syscall.system (system.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_SYS_SYSCALL_SYSTEM_H
+#define YASC_MODULE_SYS_SYSCALL_SYSTEM_H
+#include <sys/syscall/core.h>
+
 #ifdef __YASC__
-#include "../../yasc/sys/syscall/system.h"
+#pragma yasc import sys.syscall.system
 #else
-#pragma once
-
-/* The system as a whole: its name, load, configuration, entropy, reboot. */
-
-#include "core.h" /* SystemCall, trigger_syscall, sys/_attrs.h */
-
 struct sysinfo;
 struct utsname;
-
 typedef struct sysinfo_context {
-  struct sysinfo *info __yl_view_maybe;
+  struct sysinfo * info;
 } sysinfo_context;
-
-/* uname(2). The kernel writes the whole struct through `buf`. */
 typedef struct uname_context {
-  struct utsname *buf __yl_view_maybe;
+  struct utsname * buf;
 } uname_context;
-
 typedef struct sysconf_context {
   int name;
-  long *result __yl_view;
+  long * result;
 } sysconf_context;
-
 typedef struct getentropy_context {
-  void *buffer __yl_view_maybe;
+  void * buffer;
   size_t length;
 } getentropy_context;
-
-/* reboot(2): one of the RB_* commands from sys/reboot.h. sync(2) takes no
- * argument. */
 typedef struct reboot_context {
   int cmd;
 } reboot_context;
-#endif /* __YASC__ */
+#endif
+
+#endif

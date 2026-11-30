@@ -1,0 +1,468 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// strtol, strtoul: Copyright (C) 2020 Marcel Rodrigues (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module stdlib.conv;
+
+/* Numeric conversions of <stdlib.h> (C 7.24.1) and itoa: a part of the
+ * `stdlib` umbrella (stdlib.yc), whose C header holds it.
+ *
+ * S is read up to the first character that is not part of the number.
+ * ENDPTR may be null; when it is not, *endptr is written: where the number
+ * ended, or S itself when nothing converted -- a pointer into S
+ * (borrows(s)): the caller's end borrows from what it passed for S.  It is
+ * `const?`: a `char *` or a `const char *` end, as the caller has it (C23
+ * keeps the caller's const through these), with no cast at the call
+ * (`strtoull(p, &p, 0)` with a `const char *p`).  C23 C gets the same
+ * through a _Generic twin in the C header. */
+
+#include <ctype.h>
+#include <limits.h>
+
+export public {
+  int atoi(char *s);
+  long atol(char *s);
+  long long atoll(char *s);
+  double atof(char *s);
+
+  long strtol(char *s, out const? char *borrows(s) *?endptr, int base);
+  long long strtoll(char *s, out const? char *borrows(s) *?endptr, int base);
+  unsigned long strtoul(char *s, out const? char *borrows(s) *?endptr,
+                        int base);
+  unsigned long long strtoull(char *s, out const? char *borrows(s) *?endptr,
+                              int base);
+
+  double strtod(char *s, out const? char *borrows(s) *?endptr);
+  float strtof(char *s, out const? char *borrows(s) *?endptr);
+  long double strtold(char *s, out const? char *borrows(s) *?endptr);
+
+  /* XSI: a long as up to six radix-64 characters ("./0-9A-Za-z") and back */
+  @unimplemented("radix-64 conversions are not written yet") long a64l(char *s);
+  @unimplemented("radix-64 conversions are not written yet") char *borrows(static) l64a(long value);
+}
+
+/* Not standard: libc-internal. */
+export private {
+  /* N in BASE (2..16) into S, which must hold it; S itself */
+  char *borrows(s) itoa(int n, out char *s, int base);
+}
+
+import errno *;
+
+/*
+ * The magnitude is accumulated unsigned: "-2147483648" is INT_MIN, which C
+ * requires atoi to return, but its magnitude does not fit in an int, so a
+ * signed accumulator overflowed -- undefined behaviour inside the libc on a
+ * well-defined input (UBSan traps on it).  Unsigned arithmetic wraps by
+ * definition, and the conversion back is implementation-defined (two's
+ * complement on every compiler we build with), not undefined.
+ *
+ * errno: C leaves the result undefined when the value does not fit and POSIX
+ * says atoi/atol "need not affect errno", so neither touches it -- glibc's
+ * ERANGE through strtol is not required.  Callers that need to detect
+ * overflow or "not a number" use strtol.
+ */
+int atoi(char *s) {
+  unsigned num = 0;
+  int neg = 0;
+  while (isspace(*s))
+    s++;
+  if (*s == '-' || *s == '+')
+    neg = *s++ == '-';
+  while (cast<trunc(unsigned)>(*s - '0') <= 9u)
+    num = num * 10u + cast<int(unsigned)>(*s++ - '0');
+  return cast<trunc(int)>(neg ? 0u - num : num);
+}
+
+long atol(char *s) {
+  unsigned long num = 0;
+  int neg = 0;
+  while (isspace(*s))
+    s++;
+  if (*s == '-' || *s == '+')
+    neg = *s++ == '-';
+  while (cast<trunc(unsigned)>(*s - '0') <= 9u)
+    num = num * 10ul + cast<int(unsigned long)>((*s++ - '0'));
+  return cast<trunc(long)>(neg ? 0ul - num : num);
+}
+
+/* The value of `c` as a digit in `base`, or -1. The ranges have to be checked
+ * both ways: testing only `c <= '9'` / `c <= 'Z'` read the punctuation between
+ * them (`:;<=>?@`) as digits 3..9, so strtol(";") was 4 and sed took the ';'
+ * ending "s/^/X/; s/x/Y/" as "replace only the 4th match" -- which never
+ * came, so config.status went wrong. */
+int digit(char c, int base) {
+  int d;
+  if (c >= '0' && c <= '9')
+    d = c - '0';
+  else if (c >= 'A' && c <= 'Z')
+    d = 10 + c - 'A';
+  else if (c >= 'a' && c <= 'z')
+    d = 10 + c - 'a';
+  else
+    return -1;
+  return d < base ? d : -1;
+}
+
+/* The `long` pair narrows the `long long` one below (same on a 64-bit host),
+ * which already hands back the caller's own pointer when nothing converted --
+ * this one used to leave it past the blanks and the sign. */
+long strtol(char *s, out const? char *borrows(s) *?endptr, int base) {
+  long long v = strtoll(s, endptr, base);
+
+  if (v > LONG_MAX) {
+    errno = ERANGE;
+    return LONG_MAX;
+  }
+  if (v < LONG_MIN) {
+    errno = ERANGE;
+    return LONG_MIN;
+  }
+  return cast<int(long)>(v);
+}
+
+/* C's strtoul negates a "-" number in unsigned long, so the range check is on
+ * the magnitude. */
+unsigned long strtoul(char *s, out const? char *borrows(s) *?endptr, int base) {
+  const char *p = s;
+  int saved = errno, neg;
+  unsigned long long v;
+
+  while (isspace(*p))
+    p++;
+  neg = *p == '-';
+  errno = 0;
+  v = strtoull(s, endptr, base);
+  if (errno == ERANGE)
+    return ULONG_MAX;
+  errno = saved;
+  if (neg)
+    v = -v;
+  if (v > ULONG_MAX) {
+    errno = ERANGE;
+    return ULONG_MAX;
+  }
+  return neg ? -cast<int(unsigned long)>(v) : cast<int(unsigned long)>(v);
+}
+
+/*
+ * The `long long` pair, beside the `long` pair above because they answer the
+ * same question and share `digit()`.
+ *
+ * They used to live in stdlib.c as a loop that multiplied the running total by
+ * `base` -- with no base-0 handling, so when a caller asked for base 0 ("read
+ * the prefix and work it out") every partial result was multiplied by *zero*
+ * and the answer came back as the value of the last digit alone: "10" -> 0,
+ * "0xCCCD" -> 13.  It also ran past the end of the number, because it accepted
+ * every letter to 'z' whatever the base.
+ *
+ * That is not a theoretical complaint.  `tcc`'s inline assembler parses every
+ * asm operand with `strtoull(p, &p, 0)` (source/frontend/tccasm.c), so on this
+ * libc `movs r3, #10` assembled to `movs r3, #0` and `movw r3, #0xCCCD` to
+ * `mov.w r3, #13` -- and, because the old loop swallowed the trailing letter,
+ * the `if (*p == 'b')` right after that call never fired, so `bne 1b` stopped
+ * being a backward branch and became a branch to the next instruction.  Inline
+ * assembly on the device was silently wrong in three ways from one bug.
+ *
+ * Written the BSD way: one division to find the cutoff instead of a 64-bit
+ * divide per digit, which matters because this runs inside the compiler.
+ */
+
+/*
+ * Read the base off the prefix when the caller passed 0, and step over that
+ * prefix.  `after_zero` comes back pointing just past the leading `0` whenever
+ * a prefix was consumed, because "0x" with no hex digit behind it is not a
+ * failed conversion: the longest initial subsequence of the expected form is
+ * the `0`, so the answer is 0 and the caller's endptr belongs on the `x`.
+ * `0b` is here for the same reason `0x` is -- an assembly listing spells a bit
+ * pattern that way, and this libc's whole reason for caring is tcc's inline
+ * assembler.
+ */
+int strto_base(inout const char *view *s, int base,
+               out const char *?view *after_zero) {
+  const char *p = *s;
+
+  *after_zero = nullptr;
+  if (base == 0) {
+    if (*p == '0') {
+      if (p[1] == 'x' || p[1] == 'X')
+        base = 16;
+      else if (p[1] == 'b' || p[1] == 'B')
+        base = 2;
+      else
+        base = 8;
+    } else {
+      base = 10;
+    }
+  }
+  if (*p == '0') {
+    if ((base == 16 && (p[1] == 'x' || p[1] == 'X')) ||
+        (base == 2 && (p[1] == 'b' || p[1] == 'B'))) {
+      *after_zero = p + 1;
+      *s = p + 2;
+    }
+  }
+  return base;
+}
+
+unsigned long long strtoull(char *s, out const? char *borrows(s) *?endptr,
+                            int base) {
+  /* C defines the conversion for bases 2..36 and for 0 ("work the base out of
+   * the prefix"); any other base is "as if no conversion", so nothing is read
+   * and the answer is 0. */
+  if (base != 0 && (base < 2 || base > 36)) {
+    if (endptr != nullptr)
+      *endptr = s;
+    return 0;
+  }
+  const char *start = s;
+  const char *?after_zero = nullptr;
+  unsigned long long num = 0;
+  unsigned long long cutoff;
+  int cutlim;
+  int sgn = 1;
+  int overflow = 0;
+  int any = 0;
+  int dig;
+
+  while (isspace(*s))
+    s++;
+  if (*s == '-' || *s == '+')
+    sgn = ',' - *s++;
+  base = strto_base(&s, base, &after_zero);
+
+  cutoff = ULLONG_MAX / cast<int(unsigned)>(base);
+  cutlim = cast<int(int)>(ULLONG_MAX % cast<int(unsigned)>(base));
+  for (; (dig = digit(*s, base)) >= 0; s++) {
+    any = 1;
+    if (num > cutoff || (num == cutoff && dig > cutlim))
+      overflow = 1;
+    num = num * base + dig;
+  }
+
+  /* A prefix with nothing behind it converted the `0` in front of it. */
+  if (!any && after_zero) {
+    any = 1;
+    s = after_zero;
+  }
+  /* No digits at all means no conversion: the caller is entitled to see its own
+   * pointer back, which is how it tells "0" from "not a number at all". */
+  if (endptr)
+    *endptr = any ? s : start;
+  if (overflow) {
+    num = ULLONG_MAX;
+    errno = ERANGE;
+  } else if (sgn < 0) {
+    num = -num; /* strtoull negates rather than refusing, as C requires */
+  }
+  return num;
+}
+
+long long strtoll(char *s, out const? char *borrows(s) *?endptr, int base) {
+  /* C defines the conversion for bases 2..36 and for 0 ("work the base out of
+   * the prefix"); any other base is "as if no conversion", so nothing is read
+   * and the answer is 0. */
+  if (base != 0 && (base < 2 || base > 36)) {
+    if (endptr != nullptr)
+      *endptr = s;
+    return 0;
+  }
+  const char *start = s;
+  const char *?after_zero;
+  unsigned long long num = 0;
+  unsigned long long limit;
+  unsigned long long cutoff;
+  int cutlim;
+  int sgn = 1;
+  int overflow = 0;
+  int any = 0;
+  int dig;
+
+  while (isspace(*s))
+    s++;
+  if (*s == '-' || *s == '+')
+    sgn = ',' - *s++;
+  base = strto_base(&s, base, &after_zero);
+
+  /* Accumulated unsigned so that LLONG_MIN, which has no positive counterpart,
+   * is representable on the way in rather than overflowing at the last digit. */
+  limit = sgn > 0 ? cast<int(unsigned long long)>(LLONG_MAX)
+                  : cast<trunc(unsigned long long)>(LLONG_MIN);
+  cutoff = limit / cast<int(unsigned)>(base);
+  cutlim = cast<int(int)>(limit % cast<int(unsigned)>(base));
+  for (; (dig = digit(*s, base)) >= 0; s++) {
+    any = 1;
+    if (num > cutoff || (num == cutoff && dig > cutlim))
+      overflow = 1;
+    num = num * base + dig;
+  }
+
+  /* A prefix with nothing behind it converted the `0` in front of it. */
+  if (!any && after_zero) {
+    any = 1;
+    s = after_zero;
+  }
+  if (endptr)
+    *endptr = any ? s : start;
+  if (overflow) {
+    errno = ERANGE;
+    return sgn > 0 ? LLONG_MAX : LLONG_MIN;
+  }
+  /* Negate in the unsigned domain: LLONG_MIN has no positive counterpart, so
+   * `-(long long)num` on the last representable value has nothing to negate. */
+  return sgn > 0 ? cast<int(
+      long long)>(num) : cast<trunc(long long)>(0ULL - num);
+}
+
+long long atoll(char *s) {
+  return strtoll(s, nullptr, 10);
+}
+
+double atof(char *s) {
+  return strtod(s, nullptr);
+}
+
+double strtod(char *s, out const? char *borrows(s) *?endptr) {
+  int sign = 1;
+
+  /* Skip leading whitespace: the same set <ctype.h>'s isspace knows. */
+  while (*s == ' ' || *s == '\t' || *s == '\n' || *s == '\r' ||
+         *s == '\v' || *s == '\f')
+    s++;
+
+  /* Sign */
+  if (*s == '-') {
+    sign = -1;
+    s++;
+  } else if (*s == '+') {
+    s++;
+  }
+
+  /* Accumulate the mantissa as an exact 64-bit integer and track the decimal
+   * exponent separately; scale once at the end with correctly-rounded IEEE
+   * multiplies/divides by exact powers of ten.  A digit-by-digit
+   * `frac *= 0.1` accumulation is ~1 ulp low on most fractions (0.1 is not
+   * representable), which broke FP literal parsing in the on-target tcc:
+   * "1.25" parsed to the double just below 1.25. */
+  unsigned long long mant = 0;
+  int dec_exp = 0;
+  int digits = 0;
+
+  /* Integer part */
+  while (*s >= '0' && *s <= '9') {
+    if (mant != 0 || *s != '0') {
+      if (digits < 19) {
+        mant = mant * 10 + cast<int(unsigned long long)>(*s - '0');
+        digits++;
+      } else {
+        dec_exp++;
+      }
+    }
+    s++;
+  }
+
+  /* Fractional part */
+  if (*s == '.') {
+    s++;
+    while (*s >= '0' && *s <= '9') {
+      if (mant == 0 && *s == '0') {
+        dec_exp--; /* leading fractional zero: pure scale-down */
+      } else if (digits < 19) {
+        mant = mant * 10 + cast<int(unsigned long long)>(*s - '0');
+        digits++;
+        dec_exp--;
+      }
+      s++;
+    }
+  }
+
+  /* Exponent part (only if at least one digit follows the 'e'/sign) */
+  if (*s == 'e' || *s == 'E') {
+    char *e_start = s;
+    s++;
+    int exp_sign = 1;
+    if (*s == '-') {
+      exp_sign = -1;
+      s++;
+    } else if (*s == '+') {
+      s++;
+    }
+    if (*s >= '0' && *s <= '9') {
+      int exp_val = 0;
+      while (*s >= '0' && *s <= '9') {
+        if (exp_val < 100000)
+          exp_val = exp_val * 10 + (*s - '0');
+        s++;
+      }
+      dec_exp += exp_sign * exp_val;
+    } else {
+      s = e_start; /* bare 'e' is not part of the number */
+    }
+  }
+
+  /* 10^0..10^22 are exactly representable as doubles, so a single multiply
+   * or divide below is correctly rounded.  Larger exponents step in chunks
+   * (rare; may cost an extra rounding). */
+  static const double pow10tab[23] = {1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7,
+                                      1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14,
+                                      1e15, 1e16, 1e17, 1e18, 1e19, 1e20,
+                                      1e21, 1e22};
+  double result = cast<float(double)>(mant);
+  if (result != 0.0) {
+    int e = dec_exp;
+    while (e > 0) {
+      int step = e > 22 ? 22 : e;
+      result *= pow10tab[step];
+      e -= step;
+    }
+    while (e < 0) {
+      int step = e < -22 ? 22 : -e;
+      result /= pow10tab[step];
+      e += step;
+    }
+  }
+
+  if (endptr)
+    *endptr = s;
+  return sign < 0 ? -result : result;
+}
+
+float strtof(char *s, out const? char *borrows(s) *?endptr) {
+  return cast<float(float)>(strtod(s, endptr));
+}
+
+long double strtold(char *s, out const? char *borrows(s) *?endptr) {
+  return cast<float(long double)>(strtod(s, endptr));
+}
+
+char *borrows(s) itoa(int n, out char *s, int base) {
+  char *p = s;
+  int sign = n < 0 ? -1 : 1;
+  if (sign < 0)
+    n = -n;
+  do {
+    *p++ = "0123456789abcdef"[n % base];
+    n /= base;
+  } while (n);
+  if (sign < 0)
+    *p++ = '-';
+  *p-- = '\0';
+  while (s < p) {
+    char tmp = *s;
+    *s++ = *p;
+    *p-- = tmp;
+  }
+  return s;
+}
+
+long a64l(char *s) {
+  unused(s);
+  return 0;
+}
+
+char *borrows(static) l64a(long value) {
+  unused(value);
+  return "";
+}

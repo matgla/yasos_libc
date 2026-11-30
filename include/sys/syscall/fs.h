@@ -18,178 +18,138 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* Written by `tcc -yasc-c-header` from yasc/sys/syscall/fs.h: edit that file, not this one.
-   A yasc unit reads the yasc header itself. */
+/* C header of yasc module sys.syscall.fs (fs.yc), written by tcc -fmodule-header.
+   Do not edit: it is written again when the module's interface changes. */
+#ifndef YASC_MODULE_SYS_SYSCALL_FS_H
+#define YASC_MODULE_SYS_SYSCALL_FS_H
+#include <sys/syscall/core.h>
+
+#define RENAME_NOREPLACE (1 << 0)
+#define RENAME_EXCHANGE (1 << 1)
+#define RENAME_WHITEOUT (1 << 2)
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr RENAME_NOREPLACE
+#pragma tcc yasc_constexpr RENAME_EXCHANGE
+#pragma tcc yasc_constexpr RENAME_WHITEOUT
+#endif
+
 #ifdef __YASC__
-#include "../../yasc/sys/syscall/fs.h"
+#pragma yasc import sys.syscall.fs
 #else
-#pragma once
-
-/* Paths and directories: open, stat, directory entries, links, renames,
- * permissions, mounts and the working directory. */
-
-#include "core.h" /* SystemCall, trigger_syscall, sys/_attrs.h */
-
 struct stat;
 struct dirent;
 struct timespec;
 struct statvfs;
-
-typedef struct open_context {
-  const char *path __yl_view_maybe;
-  int flags;
-  int mode;
-  int fd;
-} open_context;
-
 typedef struct stat_context {
-  const char *pathname __yl_view_maybe;
-  struct stat *statbuf __yl_view_maybe;
+  const char * pathname;
+  struct stat * statbuf;
   int fd;
   uint8_t follow_links;
 } stat_context;
-
 typedef struct fstat_context {
   int fd;
-  struct stat *buf __yl_view_maybe;
+  struct stat * buf;
 } fstat_context;
-
 typedef struct statvfs_context {
-  /* Path to describe, or NULL to describe the file `fd` is open on. */
-  const char *path __yl_view_maybe;
+  const char * path;
   int fd;
-  struct statvfs *buf __yl_view_maybe;
+  struct statvfs * buf;
 } statvfs_context;
-
 typedef struct getdents_context {
   int fd;
-  struct dirent *dirp __yl_view_maybe;
+  struct dirent * dirp;
   size_t count;
-  ssize_t *result __yl_view;
+  ssize_t * result;
 } getdents_context;
-
 typedef struct mkdir_context {
-  const char *path __yl_view_maybe;
+  const char * path;
   mode_t mode;
   int fd;
 } mkdir_context;
-
 typedef struct link_context {
   int olddirfd;
-  const char *oldpath __yl_view_maybe;
+  const char * oldpath;
   int newdirfd;
-  const char *newpath __yl_view_maybe;
+  const char * newpath;
   int flags;
 } link_context;
-
 typedef struct symlink_context {
-  const char *target __yl_view_maybe;
+  const char * target;
   int dirfd;
-  const char *linkpath __yl_view_maybe;
+  const char * linkpath;
 } symlink_context;
-
-/* readlink(2)/readlinkat(2). `buf` is not NUL-terminated on return, and a
- * target longer than `bufsiz` is silently truncated -- both as POSIX has it. */
 typedef struct readlink_context {
-  const char *pathname __yl_view_maybe;
-  char *buf __yl_view_maybe;
+  const char * pathname;
+  char * buf;
   size_t bufsiz;
   int fd;
 } readlink_context;
-
-/* renameat2(2) flags. Same values as Linux; stdio.h repeats the definitions for
-   programs that only include it. Only NOREPLACE changes what the kernel does. */
-#define RENAME_NOREPLACE (1 << 0)
-#define RENAME_EXCHANGE (1 << 1)
-#define RENAME_WHITEOUT (1 << 2)
-
-/* renameat2(2) arguments. */
 typedef struct rename_context {
   int olddirfd;
-  const char *oldpath __yl_view_maybe;
+  const char * oldpath;
   int newdirfd;
-  const char *newpath __yl_view_maybe;
+  const char * newpath;
   unsigned int flags;
 } rename_context;
-
 typedef struct unlink_context {
   int dirfd;
-  const char *pathname __yl_view_maybe;
+  const char * pathname;
   int flags;
 } unlink_context;
-
 typedef struct remove_context {
-  const char *pathname __yl_view_maybe;
+  const char * pathname;
 } remove_context;
-
 typedef struct realpath_context {
-  const char *path __yl_view_maybe;
-  char *resolved_path __yl_view_maybe;
+  const char * path;
+  char * resolved_path;
 } realpath_context;
-
 typedef struct access_context {
-  const char *pathname __yl_view_maybe;
+  const char * pathname;
   int mode;
   int dirfd;
   int flags;
 } access_context;
-
-/* `times` is NULL for "now", otherwise two timespecs: [0] access, [1]
- * modification, either of which may carry UTIME_NOW or UTIME_OMIT in tv_nsec.
- *
- * Shaped like stat_context: `pathname` NULL means "the file `fd` is open on"
- * (futimens), and otherwise `fd` is the directory a relative path resolves
- * against. */
 typedef struct utimensat_context {
-  const char *pathname __yl_view_maybe;
-  const struct timespec *times __yl_view_maybe;
+  const char * pathname;
+  const struct timespec * times;
   int fd;
   int flags;
 } utimensat_context;
-
-/* fchmodat(2); fchmod(2) is path NULL with fd the open file. */
 typedef struct chmod_context {
-  const char *path __yl_view_maybe;
+  const char * path;
   int fd;
   mode_t mode;
-  int flags; /* AT_SYMLINK_NOFOLLOW */
+  int flags;
 } chmod_context;
-
-/* fchownat(2); fchown(2) is path NULL with fd the open file. -1 leaves an id
- * unchanged. */
 typedef struct chown_context {
-  const char *path __yl_view_maybe;
+  const char * path;
   int fd;
   uid_t uid;
   gid_t gid;
-  int flags; /* AT_SYMLINK_NOFOLLOW */
+  int flags;
 } chown_context;
-
 typedef struct mount_context {
-  const char *source __yl_view_maybe;
-  const char *target __yl_view_maybe;
-  const char *filesystemtype __yl_view_maybe;
+  const char * source;
+  const char * target;
+  const char * filesystemtype;
   unsigned long mountflags;
-  /* The option string ("nofail,spill=/var/tmp"), or NULL. */
-  const void *data __yl_view_maybe;
+  const void * data;
 } mount_context;
-
 typedef struct umount_context {
-  const char *target __yl_view_maybe;
+  const char * target;
   int flags;
 } umount_context;
-
 typedef struct getcwd_context {
-  char *buf __yl_view_maybe;
+  char * buf;
   size_t size;
-  char **result __yl_view;
+  char * * result;
 } getcwd_context;
-
 typedef struct chdir_context {
-  const char *path __yl_view_maybe;
+  const char * path;
 } chdir_context;
-
 typedef struct fchdir_context {
   int fd;
 } fchdir_context;
-#endif /* __YASC__ */
+#endif
+
+#endif
