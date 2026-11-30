@@ -11,10 +11,6 @@
 #include <sys/types.h>
 #include <sys/_attrs.h>
 
-/* struct stat's seconds under their old names */
-#define st_atime st_atim.tv_sec
-#define st_mtime st_mtim.tv_sec
-#define st_ctime st_ctim.tv_sec
 #define S_IRWXU 00700
 #define S_IRUSR 00400
 #define S_IWUSR 00200
@@ -86,6 +82,9 @@ struct stat {
   struct timespec st_mtim;
   struct timespec st_ctim;
 };
+#define st_atime st_atim.tv_sec
+#define st_mtime st_mtim.tv_sec
+#define st_ctime st_ctim.tv_sec
 int stat(char const * file, struct stat * buf) __attribute__((__nonnull__(1, 2)));
 int fstat(int fd, struct stat * buf) __attribute__((__nonnull__(2)));
 int lstat(char const * file, struct stat * buf) __attribute__((__nonnull__(1, 2)));

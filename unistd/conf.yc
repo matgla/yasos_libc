@@ -224,7 +224,7 @@ export public {
 }
 
 import errno *;
-import syscalls: trigger_syscall;
+import sys.syscall.core: trigger_syscall;
 
 long clock_tick(void) {
   long result = -1;

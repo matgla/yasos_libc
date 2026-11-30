@@ -59,7 +59,7 @@ import errno *;
 import stdint: uintptr_t;
 import stdlib.malloc: realloc, free;
 import string: memcpy, strcmp, strlen, strncmp;
-import sys.syscall.core: sys_setgroups;
+import sys.syscall.core: sys_setgroups, trigger_syscall;
 import sys.syscall.proc: setgroups_context;
 
 const char group_path[] = "/etc/group";

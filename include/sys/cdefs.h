@@ -23,24 +23,20 @@
 #ifndef YASC_MODULE_SYS_CDEFS_H
 #define YASC_MODULE_SYS_CDEFS_H
 
-#ifdef __cplusplus
-#define __BEGIN_DECLS extern "C" {
-#define __END_DECLS }
-#else
-#define __BEGIN_DECLS
-#define __END_DECLS
-#endif
-
-/* Host glibc headers reached through include_next (limits.h with _GNU_SOURCE)
- * use these; they mean nothing to this libc, so they expand to nothing. */
-#ifndef __THROW
-#define __THROW
-#endif
-
 #define __CONCAT1(x, y) x##y
 #define __CONCAT(x, y) __CONCAT1(x, y)
 #define __STRING(x) #x
 #define __XSTRING(x) __STRING(x)
+#if __cplusplus
+#define __BEGIN_DECLS extern "C" {
+#define __END_DECLS }
+#else
+#define __BEGIN_DECLS 
+#define __END_DECLS 
+#endif
+#if ! defined ( __THROW )
+#define __THROW 
+#endif
 #define __aligned(x) __attribute__((__aligned__(x)))
 #define __packed __attribute__((__packed__))
 #define __section(x) __attribute__((__section__(x)))
@@ -58,6 +54,9 @@
 #define __scanflike(fmtarg, firstvararg) 
 #endif
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr __BEGIN_DECLS
+#pragma tcc yasc_constexpr __END_DECLS
+#pragma tcc yasc_constexpr __THROW
 #pragma tcc yasc_constexpr __aligned
 #pragma tcc yasc_constexpr __packed
 #pragma tcc yasc_constexpr __section

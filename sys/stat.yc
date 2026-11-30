@@ -5,13 +5,6 @@
 
 module sys.stat;
 
-#pragma yasc c_header begin
-/* struct stat's seconds under their old names */
-#define st_atime st_atim.tv_sec
-#define st_mtime st_mtim.tv_sec
-#define st_ctime st_ctim.tv_sec
-#pragma yasc c_header end
-
 export public {
 #include <sys/time.h>
 #include <sys/types.h>
@@ -31,6 +24,10 @@ export public {
     struct timespec st_atim;
     struct timespec st_mtim;
     struct timespec st_ctim;
+    /* the seconds under their old names */
+    alias st_atime = st_atim.tv_sec;
+    alias st_mtime = st_mtim.tv_sec;
+    alias st_ctime = st_ctim.tv_sec;
   };
 
   constexpr int S_IRWXU = 00700;

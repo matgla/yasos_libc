@@ -349,5 +349,5 @@ int pthread_sigmask(int howm, sigset_t *?set,
 
 int raise(int sig) {
   bool parent = false; /* sys_getpid: this process, not its parent */
-  return syscalls.kill(syscalls.trigger_syscall(sys_getpid, &parent), sig);
+  return syscalls.kill(trigger_syscall(sys_getpid, &parent), sig);
 }

@@ -18,11 +18,11 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* The wrappers around trigger_syscall: every one of them lays out an argument
- * context (sys/syscall/*.yc) and asks the kernel to fill it in.
+/* The wrappers around trigger_syscall (sys/syscall/core.yc): every one of
+ * them lays out an argument context (sys/syscall/*.yc) and asks the kernel
+ * to fill it in.
  *
  * What stays regular C is where a word would be a lie:
- *   - trigger_supervisor_call is the SVC itself: naked asm, registers only;
  *   - _vfork_process and the mmap family pass raw addresses (a vfork's saved
  *     registers, a mapping's start, a hint), which are not objects;
  *   - realpath answers with either the caller's buffer or a fresh allocation
@@ -55,27 +55,18 @@ struct dirent;
 
 #include <sys/syscall.h>
 
-/* The one stdio call this file makes, declared here rather than by including
- * <stdio.h>: that header imports the stdio module, whose `remove` export is
- * then refused against the remove(3) defined below. */
-#pragma tcc c_begin
-int printf(const char *fmt, ...);
-/* arm/vfork.S reaches this by name with the caller's saved registers; the
- * addresses in it are raw words, not objects. */
-#pragma tcc c_end
-
 #include <limits.h>
 
 extern void __stdio_vfork_prepare(void);
 
 export public {
-  int trigger_syscall(int number, void *?args);
-  long syscall(long number, ...);
   int kill(pid_t pid, int sig);
   int close(int drop ?owned(close) fd);
   ssize_t write(int view fd, void buf[?n], size_t n);
-  pid_t _vfork_process(inout void *lr, inout void *r9, inout void *sp, uint32_t is_fpu_used);
-  char *?@(buf ? borrows(buf) : owned(free)) getcwd(?out char buf[?size], size_t size);
+  pid_t _vfork_process(inout void *lr, inout void *r9, inout void *sp,
+                       uint32_t is_fpu_used);
+  char *?@(buf ? borrows(buf) : owned(free)) getcwd(?out char buf[?size],
+                                                    size_t size);
   off_t lseek(int view fd, off_t offset, int whence);
   off64_t lseek64(int view fd, off64_t offset, int whence);
   int isatty(int view fd);
@@ -93,48 +84,6 @@ export public {
 #include <stdlib.h>
 /* _vfork_process winds the child's allocations back in the parent */
 import stdlib.malloc: __malloc_vfork_save, __malloc_vfork_restore;
-
-#pragma tcc c_begin
-/* The supervisor call itself: naked, arguments in r0..r2, no frame. Its
- * signature is the test stub's (tests/syscalls_stub.h) and the SVC's, so it
- * says nothing about the memory it is handed. */
-#ifdef YASLIBC_ARM_SVC_TRIGGER
-inline void __attribute__((naked))
-trigger_supervisor_call(int number, const void *args, syscall_result *result) {
-  /* The SVC reads them from registers; a yasc unit asks for -Wunused-parameter
-   * even in a C section, and a naked function gives out no code for these. */
-  (void)number;
-  (void)args;
-  (void)result;
-  asm("svc 0");
-  asm("bx lr");
-}
-#endif
-
-void trigger_supervisor_call(int number, const void *args, syscall_result *result);
-#pragma tcc c_end
-
-int trigger_syscall(int number, void *?args) {
-  syscall_result sresult = {
-      .result = 0,
-      .err = 0,
-  };
-
-  trigger_supervisor_call(number, args, &sresult);
-
-  if (sresult.err >= 1) {
-    errno = sresult.err;
-  }
-  return sresult.result;
-}
-
-long syscall(long number, ...) {
-  unused(number);
-  // trigger_supervisor_call(number, NULL, &sresult);
-  // return 0;
-  @discard(printf("TODO: simplement syscall()\n"));
-  return 0;
-}
 
 int kill(pid_t pid, int sig) {
   const kill_context context = {
@@ -197,7 +146,8 @@ ssize_t write(int view fd, void buf[?n], size_t n) {
 
 /* Called from arm/vfork.S with the caller's saved registers, so this stays as
  * the asm and the kernel both read it: raw words, not objects. */
-pid_t _vfork_process(inout void *lr, inout void *r9, inout void *sp, uint32_t is_fpu_used) {
+pid_t _vfork_process(inout void *lr, inout void *r9, inout void *sp,
+                     uint32_t is_fpu_used) {
   pid_t pid = 0;
   vfork_context context = {
       .pid = &pid,
@@ -232,7 +182,8 @@ int getcwd_into(out char dst[size], size_t size) {
 /* BUF chooses the answer (yasc checks every return against it): a buffer
  * gets the path and itself back, null a block malloc'd here that the
  * caller frees. */
-char *?@(buf ? borrows(buf) : owned(free)) getcwd(?out char buf[?size], size_t size) {
+char *?@(buf ? borrows(buf) : owned(free)) getcwd(?out char buf[?size],
+                                                  size_t size) {
   if (buf) {
     if (size == 0) {
       errno = EINVAL;

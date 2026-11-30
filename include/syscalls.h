@@ -28,8 +28,6 @@
 #ifdef __YASC__
 #pragma yasc import syscalls
 #else
-int trigger_syscall(int number, void const * args);
-long syscall(long number, ...);
 int kill(pid_t pid, int sig);
 int close(int fd);
 ssize_t write(int fd, void const * buf, size_t n);

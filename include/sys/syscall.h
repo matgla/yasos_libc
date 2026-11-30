@@ -38,17 +38,21 @@
 #define __yasc_attr(...)
 #endif
 #endif
+#ifndef __yasc_unimplemented
+#if defined(__TINYC__) && defined(__has_attribute)
+#if __has_attribute(__yasc_unimplemented__)
+#define __yasc_unimplemented(why) __attribute__((__yasc_unimplemented__(why)))
+#endif
+#endif
+#ifndef __yasc_unimplemented
+#if defined(__GNUC__) || defined(__clang__) || defined(__TINYC__)
+#define __yasc_unimplemented(why) __attribute__((__deprecated__("unimplemented: " why)))
+#else
+#define __yasc_unimplemented(why)
+#endif
+#endif
+#endif
 
-/* Declared as C: the definitions are module syscalls'.  ARGS is the call's
-   context, null for the calls that take none (getpid, sync) */
-#ifdef __YASC__
-#pragma tcc c_begin
-#endif
-int trigger_syscall(int number, const void *args);
-long syscall(long number, ...);
-#ifdef __YASC__
-#pragma tcc c_end
-#endif
 #define SYS_renameat2 sys_renameat2
 
 #define RENAME_NOREPLACE (1 << 0)
@@ -72,6 +76,8 @@ typedef enum SystemCall {
   sys_start_root_process = 5, sys_stop_root_process, sys_create_process, sys_vfork, sys_semaphore_acquire, sys_semaphore_release, sys_getpid, sys_mkdir, sys_fstat, sys_isatty, sys_open, sys_close, sys_exit, sys_read, sys_kill, sys_write, sys_unlink, sys_link, sys_stat, sys_getentropy, sys_lseek, sys_wait, sys_times, sys_getdents, sys_ioctl, sys_gettimeofday, sys_waitpid, sys_execve, sys_nanosleep, sys_mmap, sys_munmap, sys_getcwd, sys_chdir, sys_time, sys_fcntl, sys_remove, sys_realpath, sys_mprotect, sys_dlopen, sys_dlclose, sys_dlsym, sys_renameat2, sys_geteuid, sys_getuid, sys_dup, sys_sysinfo, sys_sysconf, sys_access, sys_prlimit, sys_mremap, sys_klog_ctl, sys_ftruncate, sys_perf_dump, sys_pipe, sys_poll, sys_settimeofday, sys_utimensat, sys_readlink, sys_uname, sys_fchdir, sys_mount, sys_umount, sys_statvfs, sys_lseek64, sys_symlink, sys_chmod, sys_chown, sys_ptrace, sys_sigaction, sys_sync, sys_reboot, sys_getgid, sys_getegid, sys_setgid, sys_setegid, sys_getgroups, sys_setgroups, sys_setuid, sys_seteuid, SYSCALL_COUNT,
 } SystemCall;
 typedef char yasos_syscall_count_is_in_sync[(SYSCALL_COUNT == 84) ? 1 : - 1];
+int trigger_syscall(int number, void const * args);
+__yasc_unimplemented("syscall(2) is not written yet: call the function") long syscall(long number, ...);
 typedef struct read_context {
   int fd;
   void * buf;

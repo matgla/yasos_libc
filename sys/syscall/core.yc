@@ -20,19 +20,6 @@
 
 module sys.syscall.core;
 
-#pragma yasc c_header begin
-/* Declared as C: the definitions are module syscalls'.  ARGS is the call's
-   context, null for the calls that take none (getpid, sync) */
-#ifdef __YASC__
-#pragma tcc c_begin
-#endif
-int trigger_syscall(int number, const void *args);
-long syscall(long number, ...);
-#ifdef __YASC__
-#pragma tcc c_end
-#endif
-#pragma yasc c_header end
-
 export public {
   /* What every system call needs: the SystemCall numbers, the result pair and
    * trigger_syscall.  The argument contexts are in the other headers next to this
@@ -143,4 +130,55 @@ export public {
   [(SYSCALL_COUNT == YASOS_SYSCALL_COUNT) ? 1 : -1];
 
   constexpr int SYS_renameat2 = sys_renameat2;
+
+  /* The system call: NUMBER with ARGS, its context -- null for the calls
+     that take none (getpid, sync).  The result, or -1 with errno set. */
+  int trigger_syscall(int number, void *?args);
+  /* syscall(2): no generic argument passing yet */
+  @unimplemented("syscall(2) is not written yet: call the function")
+  long syscall(long number, ...);
+}
+
+import errno *;
+
+#pragma tcc c_begin
+/* The supervisor call itself: naked, arguments in r0..r2, no frame.  Its
+ * signature is the test stub's (tests/syscalls_stub.h) and the SVC's, so it
+ * says nothing about the memory it is handed; regular C, as a word would be a
+ * lie about registers. */
+#ifdef YASLIBC_ARM_SVC_TRIGGER
+inline void __attribute__((naked))
+trigger_supervisor_call(int number, const void *args, syscall_result *result) {
+  /* The SVC reads them from registers; a yasc unit asks for -Wunused-parameter
+   * even in a C section, and a naked function gives out no code for these. */
+  (void)number;
+  (void)args;
+  (void)result;
+  asm("svc 0");
+  asm("bx lr");
+}
+#endif
+
+void trigger_supervisor_call(int number, const void *args,
+                             syscall_result *result);
+#pragma tcc c_end
+
+int trigger_syscall(int number, void *?args) {
+  syscall_result sresult = {
+      .result = 0,
+      .err = 0,
+  };
+
+  trigger_supervisor_call(number, args, &sresult);
+
+  if (sresult.err >= 1) {
+    errno = sresult.err;
+  }
+  return sresult.result;
+}
+
+long syscall(long number, ...) {
+  unused(number);
+  errno = ENOSYS;
+  return -1;
 }
