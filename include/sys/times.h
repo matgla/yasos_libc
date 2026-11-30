@@ -22,10 +22,40 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_SYS_TIMES_H
 #define YASC_MODULE_SYS_TIMES_H
+#include <sys/_time.h>
+#include <sys/types.h>
+
+/* attributes C compilers other than tcc may not know */
+#ifndef __yasc_unimplemented
+#if defined(__TINYC__) && defined(__has_attribute)
+#if __has_attribute(__yasc_unimplemented__)
+#define __yasc_unimplemented(why) __attribute__((__yasc_unimplemented__(why)))
+#endif
+#endif
+#ifndef __yasc_unimplemented
+#if defined(__GNUC__) || defined(__clang__) || defined(__TINYC__)
+#define __yasc_unimplemented(why) __attribute__((__deprecated__("unimplemented: " why)))
+#else
+#define __yasc_unimplemented(why)
+#endif
+#endif
+#endif
+
 
 #ifdef __YASC__
 #pragma yasc import sys.times
 #else
+typedef long clock_t;
+#ifndef __yasc_def_sys_times_tms
+#define __yasc_def_sys_times_tms
+struct tms {
+  clock_t tms_utime;
+  clock_t tms_stime;
+  clock_t tms_cutime;
+  clock_t tms_cstime;
+};
+#endif
+__yasc_unimplemented("the kernel does not report process times") clock_t times(struct tms * buffer) __attribute__((__nonnull__(1)));
 #endif
 
 #endif

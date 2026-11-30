@@ -23,9 +23,11 @@
 #ifndef YASC_MODULE_UNISTD_GETOPT_H
 #define YASC_MODULE_UNISTD_GETOPT_H
 
+
 #ifdef __YASC__
 #pragma yasc import unistd.getopt
 #else
+typedef __SIZE_TYPE__ size_t;
 extern char * optarg;
 extern int optind;
 extern int opterr;

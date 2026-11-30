@@ -23,6 +23,13 @@
 #ifndef YASC_MODULE_MATH_RUNTIME_ILOGB_H
 #define YASC_MODULE_MATH_RUNTIME_ILOGB_H
 
+#define FP_ILOGB0 (-__INT_MAX__)
+#define FP_ILOGBNAN __INT_MAX__
+#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr FP_ILOGB0
+#pragma tcc yasc_constexpr FP_ILOGBNAN
+#endif
+
 #ifdef __YASC__
 #pragma yasc import math_runtime.ilogb
 #else

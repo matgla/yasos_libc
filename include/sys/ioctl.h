@@ -57,7 +57,6 @@
 #define SIOCGPGRP 0x8904
 #define SIOCATMARK 0x8905
 #define SIOCGSTAMP 0x8906
-#define _POSIX_VDISABLE 0x00
 #define TIOCGPTN 0x80045430
 #define TIOCINQ FIONREAD
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
@@ -109,7 +108,6 @@
 #pragma tcc yasc_constexpr SIOCGPGRP
 #pragma tcc yasc_constexpr SIOCATMARK
 #pragma tcc yasc_constexpr SIOCGSTAMP
-#pragma tcc yasc_constexpr _POSIX_VDISABLE
 #pragma tcc yasc_constexpr TIOCGPTN
 #pragma tcc yasc_constexpr TIOCINQ
 #endif

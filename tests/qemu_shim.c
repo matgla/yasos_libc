@@ -51,12 +51,15 @@ int timespec_get(struct timespec *ts, int base)
 #define MREMAP_MAYMOVE 1
 #endif
 
-/* 2 MiB.  The harness's linker script loads .data from flash, and .bss rides
-   in that segment (as GNU ld places it too): QEMU zero-fills the .bss at the
-   flash address, and past the 4 MiB code memory that fill lands on the
-   program's own code.  So .bss has to end below 4 MiB of flash. */
-enum { PAGE = 4096, ARENA_PAGES = 512 };
-static unsigned char arena[ARENA_PAGES * PAGE] __attribute__((aligned(PAGE)));
+/* 2 MiB at a fixed address in the machine's 16 MiB RAM (0x80000000), far above
+ * the heap, which grows up from the end of .bss, and below the stack at the
+ * top.  Not an array: .bss rides in the segment .data loads from flash (as GNU
+ * ld places it too), so QEMU zero-fills it at the flash address, and past the
+ * 4 MiB code memory that fill wraps onto the program's own code -- a lockup
+ * before main.  An array here took half of the room the suite's code has.
+ * Pages are zeroed as they are handed out. */
+enum { PAGE = 4096, ARENA_PAGES = 512, ARENA_SIZE = ARENA_PAGES * PAGE };
+static unsigned char *const arena = (unsigned char *)0x80800000u;
 static unsigned char used[ARENA_PAGES];
 
 static int pages(int len)
@@ -68,7 +71,7 @@ static int pages(int len)
 static int page_of(void *addr)
 {
   unsigned char *p = addr;
-  if (p < arena || p >= arena + sizeof arena || (p - arena) % PAGE)
+  if (p < arena || p >= arena + ARENA_SIZE || (p - arena) % PAGE)
     return -1;
   return (int)((p - arena) / PAGE);
 }

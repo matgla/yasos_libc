@@ -67,6 +67,8 @@
 #ifdef __YASC__
 #pragma yasc import sys.stat
 #else
+#ifndef __yasc_def_sys_stat_stat
+#define __yasc_def_sys_stat_stat
 struct stat {
   uint32_t st_dev;
   unsigned long st_ino;
@@ -85,6 +87,7 @@ struct stat {
 #define st_atime st_atim.tv_sec
 #define st_mtime st_mtim.tv_sec
 #define st_ctime st_ctim.tv_sec
+#endif
 int stat(char const * file, struct stat * buf) __attribute__((__nonnull__(1, 2)));
 int fstat(int fd, struct stat * buf) __attribute__((__nonnull__(2)));
 int lstat(char const * file, struct stat * buf) __attribute__((__nonnull__(1, 2)));

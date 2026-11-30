@@ -66,11 +66,14 @@
 #ifdef __YASC__
 #pragma yasc import glob
 #else
-typedef struct glob {
+#ifndef __yasc_def_glob_glob_t
+#define __yasc_def_glob_glob_t
+typedef struct {
   size_t gl_pathc;
   char * * gl_pathv;
   size_t gl_offs;
 } glob_t;
+#endif
 __yasc_unimplemented("glob is not written yet: use fnmatch") int glob(char const * pattern, int flags, int(* errfunc) (char const * epath, int eerrno), glob_t * pglob) __attribute__((__nonnull__(1, 4)));
 __yasc_unimplemented("glob is not written yet: use fnmatch") void globfree(glob_t * pglob) __attribute__((__nonnull__(1)));
 #endif

@@ -23,10 +23,6 @@
 #ifndef YASC_MODULE_STDALIGN_H
 #define YASC_MODULE_STDALIGN_H
 
-#if __STDC_VERSION__ < 201112L && ( __GNUC__ || __TINYC__ )
-#define _Alignas(t) __attribute__((__aligned__(t)))
-#define _Alignof(t) __alignof__(t)
-#endif
 #if ! __cplusplus && __STDC_VERSION__ < 202311L
 #ifndef __YASC__
 #define alignas _Alignas

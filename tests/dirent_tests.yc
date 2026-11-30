@@ -38,11 +38,13 @@ static int open_answer;
 static int open_error;
 static int closed_fd;
 static int getdents_calls;
+static int getdents_error;
 static int opens_asked;
+static int seeks_asked;
 
 #define RECS 2
 static const char *rec_name[RECS] = {"alpha", "beta"};
-static const unsigned long rec_ino[RECS] = {17UL, 42UL};
+static const ino_t rec_ino[RECS] = {17, 42};
 
 /* a record slot, rounded up to the alignment readdir casts at */
 #define REC (((sizeof(struct dirent)) + 3) & ~3)
@@ -61,8 +63,20 @@ static void fake_syscall(int number, void *args, inout syscall_result *result) {
     closed_fd = *fd;
     return;
   }
+  if (number == sys_lseek) {
+    /* a seek to the start is a rewind: the next getdents answers from record 0 */
+    seeks_asked++;
+    getdents_calls = 0;
+    result->result = 0;
+    return;
+  }
   if (number == sys_getdents) {
     const getdents_context *ctx = cast<ptr(const getdents_context *)>(args);
+    if (getdents_error != 0) {
+      result->result = -1;
+      result->err = getdents_error;
+      return;
+    }
     if (ctx->dirp == nullptr)
       return;
     char *out = cast<ptr(char *)>(ctx->dirp);
@@ -89,7 +103,9 @@ static void reset(void) {
   open_error = 0;
   closed_fd = -1;
   getdents_calls = 0;
+  getdents_error = 0;
   opens_asked = 0;
+  seeks_asked = 0;
   RESET_FAKE(trigger_supervisor_call);
   trigger_supervisor_call_fake.custom_fake = fake_syscall;
 }
@@ -99,6 +115,21 @@ int sut_closedir(drop DIR *?owned dir);
 
 DIR *?owned(sut_closedir) sut_fdopendir(int fd);
 struct dirent *?borrows(dir) sut_readdir(inout DIR *dir);
+int sut_readdir_r(inout DIR *dir, ?out struct dirent *entry,
+                  ?out struct dirent *?*result);
+void sut_rewinddir(inout DIR *dir);
+int sut_dirfd(DIR *?dir);
+
+/* the stubs are declared without @unimplemented: the suite builds with -Werror */
+ssize_t sut_posix_getdents(int view fd, ?out void *buf, size_t nbyte);
+int sut_scandir(char *path, ?out struct dirent ***namelist,
+                int (*?sel)(struct dirent *),
+                int (*?compar)(struct dirent *@(c_api(const struct dirent *)) *a,
+                               struct dirent *@(c_api(const struct dirent *)) *b));
+int sut_alphasort(struct dirent *@(c_api(const struct dirent *)) *a,
+                  struct dirent *@(c_api(const struct dirent *)) *b);
+long sut_telldir(DIR *dir);
+void sut_seekdir(DIR *dir, long loc);
 
 UTEST(dirent, opendir_answers_with_the_dir) {
   reset();
@@ -184,4 +215,121 @@ UTEST(dirent, a_null_dir_is_refused) {
   sut_errno = 0;
   ASSERT_EQ(-1, sut_closedir(nullptr));
   ASSERT_EQ(EBADF, sut_errno);
+}
+
+UTEST(dirent, dirfd_is_the_descriptor_the_dir_reads) {
+  reset();
+  DIR *?owned(sut_closedir) dir = sut_opendir("a/dir");
+  ASSERT_TRUE(dir != nullptr);
+  defer sut_closedir(dir);
+  ASSERT_EQ(open_answer, sut_dirfd(dir));
+}
+
+UTEST(dirent, dirfd_of_a_null_dir_is_minus_one_einval) {
+  reset();
+  extern int sut_errno;
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_dirfd(nullptr));
+  ASSERT_EQ(EINVAL, sut_errno);
+}
+
+UTEST(dirent, rewinddir_reads_from_the_first_record_again) {
+  reset();
+  DIR *?owned(sut_closedir) dir = sut_opendir("a/dir");
+  ASSERT_TRUE(dir != nullptr);
+  defer sut_closedir(dir);
+  int seen = 0;
+  while (sut_readdir(dir) != nullptr)
+    seen++;
+  ASSERT_EQ(RECS, seen);
+  sut_rewinddir(dir);
+  /* one lseek to the start, and the batch is read again */
+  ASSERT_EQ(1, seeks_asked);
+  seen = 0;
+  struct dirent *?de;
+  while ((de = sut_readdir(dir)) != nullptr) {
+    ASSERT_EQ(0, strcmp(de->d_name, rec_name[seen]));
+    seen++;
+  }
+  ASSERT_EQ(RECS, seen);
+}
+
+UTEST(dirent, readdir_r_is_not_written) {
+  reset();
+  extern int sut_errno;
+  sut_errno = 0;
+  DIR *?owned(sut_closedir) dir = sut_opendir("a/dir");
+  ASSERT_TRUE(dir != nullptr);
+  defer sut_closedir(dir);
+  struct dirent entry = undefined;
+  struct dirent *?result = nullptr;
+  unsigned int calls = trigger_supervisor_call_fake.call_count;
+  /* the error number is the answer: POSIX's readdir_r returns it */
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_readdir_r(dir, &entry, &result));
+  ASSERT_TRUE(result == nullptr);
+  ASSERT_EQ(calls, trigger_supervisor_call_fake.call_count);
+  ASSERT_EQ(0, getdents_calls);
+}
+
+UTEST(dirent, posix_getdents_is_not_written) {
+  reset();
+  extern int sut_errno;
+  sut_errno = 0;
+  char buf[64] = undefined;
+  @discard(memset(buf, 0x5a, sizeof(buf)));
+  ASSERT_EQ(-1, sut_posix_getdents(3, buf, sizeof(buf)));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0U, trigger_supervisor_call_fake.call_count);
+  ASSERT_TRUE(buf[0] == 0x5a);
+}
+
+UTEST(dirent, telldir_fails_with_enosys_and_makes_no_call) {
+  reset();
+  extern int sut_errno;
+  sut_errno = 0;
+  DIR *?owned(sut_closedir) dir = sut_opendir("a/dir");
+  ASSERT_TRUE(dir != nullptr);
+  defer sut_closedir(dir);
+  unsigned int calls = trigger_supervisor_call_fake.call_count;
+  ASSERT_EQ(-1, sut_telldir(dir));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(calls, trigger_supervisor_call_fake.call_count);
+}
+
+UTEST(dirent, seekdir_fails_with_enosys_and_makes_no_call) {
+  reset();
+  extern int sut_errno;
+  sut_errno = 0;
+  DIR *?owned(sut_closedir) dir = sut_opendir("a/dir");
+  ASSERT_TRUE(dir != nullptr);
+  defer sut_closedir(dir);
+  unsigned int calls = trigger_supervisor_call_fake.call_count;
+  sut_seekdir(dir, 0);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(calls, trigger_supervisor_call_fake.call_count);
+}
+
+UTEST(dirent, scandir_is_not_written) {
+  reset();
+  extern int sut_errno;
+  sut_errno = 0;
+  struct dirent **?list = nullptr;
+  unsigned int calls = trigger_supervisor_call_fake.call_count;
+  ASSERT_EQ(-1, sut_scandir("a/dir", &list, nullptr, sut_alphasort));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_TRUE(list == nullptr);
+  ASSERT_EQ(calls, trigger_supervisor_call_fake.call_count);
+}
+
+UTEST(dirent, alphasort_has_no_order_and_sets_enosys) {
+  reset();
+  extern int sut_errno;
+  sut_errno = 0;
+  struct dirent a = undefined;
+  struct dirent b = undefined;
+  struct dirent *pa = &a;
+  struct dirent *pb = &b;
+  /* no error return in POSIX: the errno is what says it is not sorted */
+  ASSERT_EQ(0, sut_alphasort(&pa, &pb));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
 }

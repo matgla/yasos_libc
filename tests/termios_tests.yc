@@ -38,21 +38,36 @@ int sut_tcgetattr(int fd, out struct termios *term);
 int sut_tcsetattr(int fd, int actions, struct termios *term);
 void sut_cfmakeraw(inout struct termios *t);
 int sut_tcflush(int fd, int queue_selector);
+int sut_tcdrain(int fd);
+int sut_tcflow(int fd, int action);
+int sut_tcsendbreak(int fd, int duration);
+int sut_tcgetwinsize(int fd, out struct winsize *winsize_p);
+int sut_tcsetwinsize(int fd, struct winsize *winsize_p);
+pid_t sut_tcgetsid(int fd);
 speed_t sut_cfgetispeed(struct termios *t);
 speed_t sut_cfgetospeed(struct termios *t);
 int sut_cfsetispeed(inout struct termios *t, speed_t speed);
 int sut_cfsetospeed(inout struct termios *t, speed_t speed);
 int sut_cfsetspeed(inout struct termios *t, speed_t speed);
 
-/* the speeds as speed_t: a cast in a UTEST macro argument is C, not yasc */
-static const speed_t speed_B115200 = cast<int(speed_t)>(B115200);
-static const speed_t speed_B38400 = cast<int(speed_t)>(B38400);
-static const speed_t speed_B1200 = cast<int(speed_t)>(B1200);
-
 static int calls;
 static int seen_fd;
 static int seen_op;
 static ssize_t seen_arg;
+static int fail_with; /* the errno the kernel answers with, 0: success */
+
+static bool ctx_is_winsize(int number, void *args) {
+  return number == sys_ioctl &&
+      cast<ptr(const ioctl_context *)>(args)->op == TIOCGWINSZ;
+}
+
+static void fill_winsize(void *args) {
+  ssize_t arg = cast<ptr(const ioctl_context *)>(args)->arg;
+  uintptr_t at = cast<bits(uintptr_t)>(arg);
+  auto w = unsafe_cast<addr(struct winsize *)>(at);
+  w->ws_row = 24;
+  w->ws_col = 80;
+}
 
 static void fake_syscall(int number, void *args, inout syscall_result *result) {
   calls++;
@@ -69,8 +84,11 @@ static void fake_syscall(int number, void *args, inout syscall_result *result) {
       t->c_lflag = ICANON | ECHO;
     }
   }
-  result->result = 0;
-  result->err = 0;
+  if (ctx_is_winsize(number, args) && !fail_with) {
+    fill_winsize(args);
+  }
+  result->result = fail_with ? -1 : 0;
+  result->err = fail_with;
 }
 
 static void reset(void) {
@@ -79,6 +97,7 @@ static void reset(void) {
   seen_op = -1;
   seen_arg = 0;
   sut_errno = 0;
+  fail_with = 0;
   RESET_FAKE(trigger_supervisor_call);
   trigger_supervisor_call_fake.custom_fake = fake_syscall;
 }
@@ -133,8 +152,8 @@ UTEST(termios, the_speed_is_the_cbaud_bits) {
   t.c_cflag = CS8 | CREAD;
   reset();
   ASSERT_EQ(0, sut_cfsetospeed(&t, B115200));
-  ASSERT_EQ(speed_B115200, sut_cfgetospeed(&t));
-  ASSERT_EQ(speed_B115200, sut_cfgetispeed(&t));
+  ASSERT_EQ(B115200, sut_cfgetospeed(&t));
+  ASSERT_EQ(B115200, sut_cfgetispeed(&t));
   ASSERT_EQ(CS8 | CREAD | B115200, t.c_cflag);
   ASSERT_EQ(0, sut_cfsetspeed(&t, B9600));
   ASSERT_EQ(CS8 | CREAD | B9600, t.c_cflag);
@@ -145,9 +164,9 @@ UTEST(termios, an_input_speed_of_zero_keeps_the_output_speed) {
   struct termios t = {0};
   t.c_cflag = B38400;
   ASSERT_EQ(0, sut_cfsetispeed(&t, 0));
-  ASSERT_EQ(speed_B38400, sut_cfgetospeed(&t));
+  ASSERT_EQ(B38400, sut_cfgetospeed(&t));
   ASSERT_EQ(0, sut_cfsetispeed(&t, B1200));
-  ASSERT_EQ(speed_B1200, sut_cfgetospeed(&t));
+  ASSERT_EQ(B1200, sut_cfgetospeed(&t));
 }
 
 UTEST(termios, an_unknown_speed_is_refused) {
@@ -157,12 +176,82 @@ UTEST(termios, an_unknown_speed_is_refused) {
   ASSERT_EQ(-1, sut_cfsetospeed(&t, 115200));
   ASSERT_EQ(22 /* libc's EINVAL */, sut_errno);
   ASSERT_EQ(B9600, t.c_cflag);
-  ASSERT_EQ(-1, sut_cfsetospeed(&t, -1));
+  ASSERT_EQ(-1, sut_cfsetospeed(&t, 0xffffffffu));
 }
 
-UTEST(termios, tcflush_is_not_supported) {
+UTEST(termios, tcsendbreak_is_not_written) {
+  reset();
+  ASSERT_EQ(-1, sut_tcsendbreak(1, 0));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(termios, tcdrain_is_not_written) {
+  reset();
+  ASSERT_EQ(-1, sut_tcdrain(1));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(termios, tcflush_is_not_written) {
   reset();
   ASSERT_EQ(-1, sut_tcflush(1, TCIOFLUSH));
   ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
   ASSERT_EQ(0, calls);
+}
+
+UTEST(termios, tcflow_is_not_written) {
+  reset();
+  ASSERT_EQ(-1, sut_tcflow(1, TCOOFF));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(termios, tcgetsid_is_not_written) {
+  reset();
+  ASSERT_EQ(-1, sut_tcgetsid(0));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(termios, tcgetwinsize_is_tiocgwinsz_into_a_cleared_struct) {
+  reset();
+  struct winsize w = {.ws_row = 7, .ws_col = 9, .ws_xpixel = 5};
+  ASSERT_EQ(0, sut_tcgetwinsize(3, &w));
+  ASSERT_EQ(1, calls);
+  ASSERT_EQ(3, seen_fd);
+  ASSERT_EQ(TIOCGWINSZ, seen_op);
+  ASSERT_EQ(24, w.ws_row);
+  ASSERT_EQ(80, w.ws_col);
+  ASSERT_EQ(0, w.ws_xpixel);
+}
+
+UTEST(termios, tcgetwinsize_reports_the_kernels_error) {
+  reset();
+  fail_with = 9; /* libc's EBADF */
+  struct winsize w = {.ws_row = 7};
+  ASSERT_EQ(-1, sut_tcgetwinsize(-1, &w));
+  ASSERT_EQ(9, sut_errno);
+  ASSERT_EQ(0, w.ws_row);
+}
+
+UTEST(termios, tcsetwinsize_is_not_written) {
+  reset();
+  struct winsize w = {0};
+  ASSERT_EQ(-1, sut_tcsetwinsize(0, &w));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+/* ECHOCTL once shared TOSTOP's bit */
+UTEST(termios, the_local_modes_are_distinct_bits) {
+  const unsigned bits[] = {ISIG, ICANON, XCASE, ECHO, ECHOE,
+                           ECHOK, ECHONL, NOFLSH, TOSTOP, ECHOCTL,
+                           ECHOPRT, ECHOKE, FLUSHO, IEXTEN};
+  unsigned seen = 0;
+  for (size_t i = 0; i < sizeof(bits) / sizeof(bits[0]); i++) {
+    ASSERT_EQ(0u, seen & bits[i]);
+    seen |= bits[i];
+  }
+  ASSERT_EQ(0001000u, ECHOCTL); /* Linux's value */
 }

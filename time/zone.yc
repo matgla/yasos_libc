@@ -34,8 +34,7 @@
 module time.zone;
 
 export public {
-#include <sys/time.h>
-#include <sys/types.h>
+  import sys.types: time_t;
 
   struct tm {
     int tm_sec;
@@ -75,12 +74,17 @@ export public {
   char *?borrows(buf) ctime_r(time_t *timep, out char *buf);
 }
 
-#include <errno.h>
-#include <fcntl.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
+import errno *;
+import stdio: snprintf;
+import stdlib.env: getenv;
+import stdlib.malloc *;
+import string.dup: strdup;
+import string.mem: memchr, memcmp, memcpy, memset;
+import string.str: strchr, strcmp, strlen, strstr;
+import sys.types: ssize_t;
+import unistd: close, read;
+
+import fcntl: open, O_RDONLY;
 
 typedef long long i64;
 
@@ -236,7 +240,7 @@ const char *?view parse_num(char *s, out long *out, long max) {
 
 /* [+-]hh[:mm[:ss]] in seconds. */
 const char *?view parse_time(char *?s, out long *out,
-                                    long max_hours) {
+                             long max_hours) {
   long sign = 1, h, m = 0, sec = 0;
   *out = 0;
   if (!s) {
@@ -613,7 +617,8 @@ int zparse(size_t len) {
     /* The footer: "\n<POSIX TZ>\n", possibly empty. */
     const unsigned char *f = data + body;
     if (tsize == 8 && f < buf + len && *f == '\n') {
-      const unsigned char *?e = memchr(f + 1, '\n', buf + len - (f + 1));
+      const unsigned char *?e = memchr(
+          f + 1, '\n', cast<int(size_t)>(buf + len - (f + 1)));
       if (e && e - f - 1 < 64) {
         char rules[64] = undefined;
         @discard(memcpy(rules, f + 1, cast<int(size_t)>(e - f - 1)));
@@ -761,7 +766,8 @@ void zone_globals(void) {
 
 void tzset(void) {
   const char *?tz = getenv("TZ");
-  if (zone_loaded && (tz ? (!zone_tz_unset && zone_tz && !strcmp(tz, borrow(zone_tz)))
+  if (zone_loaded && (tz ? (!zone_tz_unset && zone_tz &&
+                            !strcmp(tz, borrow(zone_tz)))
                          : zone_tz_unset))
     return;
   zone_reset();

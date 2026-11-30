@@ -1,0 +1,227 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module pthread.mutex;
+
+/* Mutexes of <pthread.h> (POSIX.1-2024).  Stubs returning ENOSYS.
+ * A part of the `pthread` umbrella (pthread.yc), whose C header holds it. */
+
+export public {
+  import sys.types: pthread_mutex_t, pthread_mutexattr_t;
+  import sys._time: timespec, clockid_t;
+
+  /* pthread_mutexattr_settype() */
+  constexpr int PTHREAD_MUTEX_NORMAL = 0;
+  constexpr int PTHREAD_MUTEX_RECURSIVE = 1;
+  constexpr int PTHREAD_MUTEX_ERRORCHECK = 2;
+  constexpr int PTHREAD_MUTEX_DEFAULT = 0;
+
+  /* pthread_mutexattr_setrobust() */
+  constexpr int PTHREAD_MUTEX_STALLED = 0;
+  constexpr int PTHREAD_MUTEX_ROBUST = 1;
+
+  /* pthread_mutexattr_setprotocol() */
+  constexpr int PTHREAD_PRIO_NONE = 0;
+  constexpr int PTHREAD_PRIO_INHERIT = 1;
+  constexpr int PTHREAD_PRIO_PROTECT = 2;
+
+  /* a statically initialised mutex */
+  constexpr pthread_mutex_t PTHREAD_MUTEX_INITIALIZER = {{0}};
+
+  /* --- mutexes --- */
+  @unimplemented("threads are not written yet")
+  int pthread_mutex_init(?out pthread_mutex_t *mutex,
+                         pthread_mutexattr_t *?attr);
+  @unimplemented("threads are not written yet")
+  int pthread_mutex_destroy(inout pthread_mutex_t *mutex);
+  @unimplemented("threads are not written yet")
+  int pthread_mutex_lock(inout pthread_mutex_t *mutex);
+  @unimplemented("threads are not written yet")
+  int pthread_mutex_trylock(inout pthread_mutex_t *mutex);
+  @unimplemented("threads are not written yet")
+  int pthread_mutex_unlock(inout pthread_mutex_t *mutex);
+  @unimplemented("threads are not written yet")
+  int pthread_mutex_consistent(inout pthread_mutex_t *mutex);
+  @unimplemented("threads are not written yet")
+  int pthread_mutex_timedlock(inout pthread_mutex_t *mutex,
+                              struct timespec *abstime);
+  @unimplemented("threads are not written yet")
+  int pthread_mutex_clocklock(inout pthread_mutex_t *mutex, clockid_t clock_id,
+                              struct timespec *abstime);
+  @unimplemented("threads are not written yet")
+  int pthread_mutex_getprioceiling(pthread_mutex_t *mutex,
+                                   ?out int *prioceiling);
+  @unimplemented("threads are not written yet")
+  int pthread_mutex_setprioceiling(inout pthread_mutex_t *mutex,
+                                   int prioceiling, ?out int *?old_ceiling);
+
+  /* --- mutex attributes --- */
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_init(?out pthread_mutexattr_t *attr);
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_destroy(inout pthread_mutexattr_t *attr);
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_getprioceiling(pthread_mutexattr_t *attr,
+                                       ?out int *prioceiling);
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_setprioceiling(inout pthread_mutexattr_t *attr,
+                                       int prioceiling);
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_getprotocol(pthread_mutexattr_t *attr,
+                                    ?out int *protocol);
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_setprotocol(inout pthread_mutexattr_t *attr,
+                                    int protocol);
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_getpshared(pthread_mutexattr_t *attr,
+                                   ?out int *pshared);
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_setpshared(inout pthread_mutexattr_t *attr,
+                                   int pshared);
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_getrobust(pthread_mutexattr_t *attr, ?out int *robust);
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_setrobust(inout pthread_mutexattr_t *attr, int robust);
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_gettype(pthread_mutexattr_t *attr, ?out int *type);
+  @unimplemented("threads are not written yet")
+  int pthread_mutexattr_settype(inout pthread_mutexattr_t *attr, int type);
+}
+
+import errno: ENOSYS;
+
+int pthread_mutex_init(?out pthread_mutex_t *mutex,
+                       pthread_mutexattr_t *?attr) {
+  unused(mutex, attr);
+  return ENOSYS;
+}
+
+int pthread_mutex_destroy(inout pthread_mutex_t *mutex) {
+  unused(mutex);
+  return ENOSYS;
+}
+
+int pthread_mutex_lock(inout pthread_mutex_t *mutex) {
+  unused(mutex);
+  return ENOSYS;
+}
+
+int pthread_mutex_trylock(inout pthread_mutex_t *mutex) {
+  unused(mutex);
+  return ENOSYS;
+}
+
+int pthread_mutex_unlock(inout pthread_mutex_t *mutex) {
+  unused(mutex);
+  return ENOSYS;
+}
+
+int pthread_mutex_consistent(inout pthread_mutex_t *mutex) {
+  unused(mutex);
+  return ENOSYS;
+}
+
+int pthread_mutex_timedlock(inout pthread_mutex_t *mutex,
+                            struct timespec *abstime) {
+  unused(mutex, abstime);
+  return ENOSYS;
+}
+
+int pthread_mutex_clocklock(inout pthread_mutex_t *mutex, clockid_t clock_id,
+                            struct timespec *abstime) {
+  unused(mutex, clock_id, abstime);
+  return ENOSYS;
+}
+
+int pthread_mutex_getprioceiling(pthread_mutex_t *mutex,
+                                 ?out int *prioceiling) {
+  unused(mutex, prioceiling);
+  return ENOSYS;
+}
+
+int pthread_mutex_setprioceiling(inout pthread_mutex_t *mutex, int prioceiling,
+                                 ?out int *?old_ceiling) {
+  unused(mutex, prioceiling, old_ceiling);
+  return ENOSYS;
+}
+
+int pthread_mutexattr_init(?out pthread_mutexattr_t *attr) {
+  unused(attr);
+  return ENOSYS;
+}
+
+int pthread_mutexattr_destroy(inout pthread_mutexattr_t *attr) {
+  unused(attr);
+  return ENOSYS;
+}
+
+int pthread_mutexattr_getprioceiling(pthread_mutexattr_t *attr,
+                                     ?out int *prioceiling) {
+  unused(attr, prioceiling);
+  return ENOSYS;
+}
+
+int pthread_mutexattr_setprioceiling(inout pthread_mutexattr_t *attr,
+                                     int prioceiling) {
+  unused(attr, prioceiling);
+  return ENOSYS;
+}
+
+int pthread_mutexattr_getprotocol(pthread_mutexattr_t *attr,
+                                  ?out int *protocol) {
+  unused(attr, protocol);
+  return ENOSYS;
+}
+
+int pthread_mutexattr_setprotocol(inout pthread_mutexattr_t *attr,
+                                  int protocol) {
+  unused(attr, protocol);
+  return ENOSYS;
+}
+
+int pthread_mutexattr_getpshared(pthread_mutexattr_t *attr, ?out int *pshared) {
+  unused(attr, pshared);
+  return ENOSYS;
+}
+
+int pthread_mutexattr_setpshared(inout pthread_mutexattr_t *attr, int pshared) {
+  unused(attr, pshared);
+  return ENOSYS;
+}
+
+int pthread_mutexattr_getrobust(pthread_mutexattr_t *attr, ?out int *robust) {
+  unused(attr, robust);
+  return ENOSYS;
+}
+
+int pthread_mutexattr_setrobust(inout pthread_mutexattr_t *attr, int robust) {
+  unused(attr, robust);
+  return ENOSYS;
+}
+
+int pthread_mutexattr_gettype(pthread_mutexattr_t *attr, ?out int *type) {
+  unused(attr, type);
+  return ENOSYS;
+}
+
+int pthread_mutexattr_settype(inout pthread_mutexattr_t *attr, int type) {
+  unused(attr, type);
+  return ENOSYS;
+}

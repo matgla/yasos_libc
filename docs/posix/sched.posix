@@ -1,0 +1,18 @@
+# <sched.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/sched.h.html
+pid_t                           # [PS]
+time_t                          # [SS]
+struct timespec
+struct sched_param
+SCHED_FIFO
+SCHED_RR
+SCHED_SPORADIC
+SCHED_OTHER
+sched_get_priority_max          # [PS]
+sched_get_priority_min          # [PS]
+sched_getparam                  # [PS]
+sched_getscheduler              # [PS]
+sched_rr_get_interval           # [PS]
+sched_setparam                  # [PS]
+sched_setscheduler              # [PS]
+sched_yield

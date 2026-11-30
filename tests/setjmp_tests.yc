@@ -1,0 +1,230 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* <setjmp.h> (setjmp.yc, arm/setjmp.yc) against POSIX.1-2024: setjmp,
+ * longjmp, sigsetjmp, siglongjmp. All four run for real on QEMU; no syscall is
+ * involved. arm/setjmp.yc is built here with its FPU part (qemu_suite.sh): s16-s31
+ * and FPSCR, callee-saved by the AAPCS, come back after longjmp. sigprocmask
+ * blocks nothing yet, so the saved mask is the empty set; the tests check that
+ * sigsetjmp saves it only when asked, and that siglongjmp gets through the
+ * restore. The buffers' layout is arm/setjmp.yc's. */
+
+#include <stdint.h>
+
+#include "utest.h"
+
+/* libc's types (setjmp.yc): newlib's jmp_buf has another size. Importing
+ * module setjmp would bring libc's stdint constants over newlib's. */
+typedef uint32_t libc_jmp_buf[28];
+typedef uint32_t libc_sigjmp_buf[64];
+/* arm/setjmp.yc: word 10 says the FPU part was saved; sigjmp_buf word 28 is
+ * savemask, the mask (sigset_t, 32 words) follows */
+#define JB_FPU 10
+#define JB_SAVEMASK 28
+#define JB_MASK 29
+
+/* libc's, renamed by the suite. tcc knows a call returns twice by its name
+ * (leading underscores ignored): keep that name here, and link to sut_*. */
+int _setjmp(out libc_jmp_buf env) __asm__("sut_setjmp");
+@noreturn void sut_longjmp(libc_jmp_buf env, int val);
+int _sigsetjmp(out libc_sigjmp_buf env, int savemask) __asm__("sut_sigsetjmp");
+@noreturn void sut_siglongjmp(libc_sigjmp_buf env, int val);
+
+static libc_jmp_buf env;
+static libc_sigjmp_buf sigenv;
+/* read at run time, so the optimiser cannot fold the locals built from it */
+static volatile int seed = 3;
+
+/* several frames deep, with its own stack and registers in use */
+__attribute__((noinline)) static void jump_from_depth(int depth, int val) {
+  volatile int pad[8] = undefined;
+  for (int i = 0; i < 8; ++i)
+    pad[i] = depth + i;
+  if (depth > 0)
+    jump_from_depth(depth - 1, val);
+  if (pad[0] == 0)
+    sut_longjmp(env, val);
+}
+
+UTEST(setjmp, direct_call_returns_0) {
+  ASSERT_EQ(0, _setjmp(env));
+}
+
+UTEST(setjmp, longjmp_makes_setjmp_return_val) {
+  volatile int jumps = 0;
+  int got = _setjmp(env);
+  if (jumps == 0) {
+    ASSERT_EQ(0, got);
+    jumps = 1;
+    sut_longjmp(env, 42);
+  }
+  ASSERT_EQ(42, got);
+}
+
+UTEST(setjmp, longjmp_0_returns_1) {
+  volatile int jumps = 0;
+  int got = _setjmp(env);
+  if (jumps == 0) {
+    jumps = 1;
+    sut_longjmp(env, 0);
+  }
+  ASSERT_EQ(1, got);
+}
+
+UTEST(setjmp, longjmp_negative_val) {
+  volatile int jumps = 0;
+  int got = _setjmp(env);
+  if (jumps == 0) {
+    jumps = 1;
+    sut_longjmp(env, -1);
+  }
+  ASSERT_EQ(-1, got);
+}
+
+UTEST(setjmp, longjmp_out_of_nested_calls_repeatedly) {
+  volatile int next = 1; /* changed after setjmp (C 7.13.2.1) */
+  int got = _setjmp(env);
+  ASSERT_EQ(next - 1, got);
+  if (next <= 5) {
+    int val = next;
+    next = next + 1;
+    jump_from_depth(6, val);
+  }
+  ASSERT_EQ(6, next);
+}
+
+/* locals not changed after setjmp keep their values (C 7.13.2.1), while the
+ * code between the two returns puts registers and stack slots under pressure */
+__attribute__((noinline)) static int survive(void) {
+  int a = seed + 1, b = seed + 2, c = seed + 3, d = seed + 4, e = seed + 5;
+  int f = seed + 6, g = seed + 7, h = seed + 8, i = seed + 9, j = seed + 10;
+  if (_setjmp(env) == 0) {
+    int p = seed * 11, q = seed * 13, r = seed * 17, s = seed * 19;
+    int t = seed * 23, u = seed * 29, v = seed * 31, w = seed * 37;
+    int x = seed * 41, y = seed * 43, z = seed * 47, k = seed * 53;
+    jump_from_depth(3, p + q + r + s);
+    seed = p + q + r + s + t + u + v + w + x + y + z + k; /* not reached */
+  }
+  return a + 2 * b + 3 * c + 4 * d + 5 * e + 6 * f + 7 * g + 8 * h + 9 * i +
+      10 * j;
+}
+
+UTEST(setjmp, unchanged_locals_survive) {
+  /* sum of n * (3 + n) for n = 1..10 */
+  ASSERT_EQ(550, survive());
+}
+
+UTEST(setjmp, sigsetjmp_direct_call_returns_0) {
+  ASSERT_EQ(0, _sigsetjmp(sigenv, 0));
+  ASSERT_EQ(0, _sigsetjmp(sigenv, 1));
+}
+
+UTEST(setjmp, siglongjmp_makes_sigsetjmp_return_val) {
+  volatile int jumps = 0;
+  int got = _sigsetjmp(sigenv, 1);
+  if (jumps == 0) {
+    ASSERT_EQ(0, got);
+    jumps = 1;
+    sut_siglongjmp(sigenv, 7);
+  }
+  ASSERT_EQ(7, got);
+}
+
+UTEST(setjmp, siglongjmp_0_returns_1) {
+  volatile int jumps = 0;
+  int got = _sigsetjmp(sigenv, 0);
+  if (jumps == 0) {
+    jumps = 1;
+    sut_siglongjmp(sigenv, 0);
+  }
+  ASSERT_EQ(1, got);
+}
+
+UTEST(setjmp, sigsetjmp_saves_the_mask_only_when_asked) {
+  for (int i = 0; i < 64; ++i)
+    sigenv[i] = 0xa5a5a5a5;
+  ASSERT_EQ(0, _sigsetjmp(sigenv, 0));
+  ASSERT_EQ(0U, sigenv[JB_SAVEMASK]);
+  ASSERT_EQ(0xa5a5a5a5, sigenv[JB_MASK]);
+  ASSERT_EQ(0xa5a5a5a5, sigenv[JB_MASK + 31]);
+
+  ASSERT_EQ(0, _sigsetjmp(sigenv, 5));
+  ASSERT_NE(0U, sigenv[JB_SAVEMASK]);
+  for (int i = 0; i < 32; ++i)
+    ASSERT_EQ(0U, sigenv[JB_MASK + i]); /* nothing is blocked */
+  ASSERT_EQ(0xa5a5a5a5, sigenv[JB_MASK + 32]);
+}
+
+UTEST(setjmp, siglongjmp_restores_the_mask_and_returns) {
+  volatile int jumps = 0;
+  int got = _sigsetjmp(sigenv, 1);
+  if (jumps == 0) {
+    jumps = 1;
+    sut_siglongjmp(sigenv, 9);
+  }
+  ASSERT_EQ(9, got);
+  ASSERT_EQ(1, jumps);
+}
+
+/* The FPU's callee-saved registers, set and read by hand: the suite is
+ * soft-float, so nothing else uses them. */
+static void fp_set(uint32_t lo, uint32_t hi, uint32_t fpscr) {
+  __asm__ volatile ("vmov s16, %0\n\tvmov s31, %1\n\tvmsr fpscr, %2"
+                    :
+                    : "r"(lo), "r"(hi), "r"(fpscr));
+}
+
+static uint32_t fp_s16(void) {
+  uint32_t r = 0;
+  __asm__ volatile ("vmov %0, s16" : "=r"(r));
+  return r;
+}
+
+static uint32_t fp_s31(void) {
+  uint32_t r = 0;
+  __asm__ volatile ("vmov %0, s31" : "=r"(r));
+  return r;
+}
+
+static uint32_t fp_fpscr(void) {
+  uint32_t r = 0;
+  __asm__ volatile ("vmrs %0, fpscr" : "=r"(r));
+  return r;
+}
+
+/* FPSCR's rounding mode (bits 22-23): towards zero */
+#define FPSCR_RZ (3U << 22)
+
+UTEST(setjmp, longjmp_restores_s16_s31_and_fpscr) {
+  volatile int jumps = 0;
+  fp_set(0x11111111, 0x22222222, FPSCR_RZ);
+  int got = _setjmp(env);
+  if (jumps == 0) {
+    ASSERT_EQ(1U, env[JB_FPU]);
+    jumps = 1;
+    fp_set(0x33333333, 0x44444444, 0);
+    sut_longjmp(env, 1);
+  }
+  ASSERT_EQ(1, got);
+  ASSERT_EQ(0x11111111U, fp_s16());
+  ASSERT_EQ(0x22222222U, fp_s31());
+  ASSERT_EQ(FPSCR_RZ, fp_fpscr() & (3U << 22));
+  fp_set(0, 0, 0);
+}

@@ -1,3 +1,24 @@
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* locale: */
 // Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -22,9 +43,14 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_LANGINFO_H
 #define YASC_MODULE_LANGINFO_H
-#include <sys/_attrs.h>
-#include <locale.h>
-#include <nl_types.h>
+#include <stddef.h>
+
+#define LC_NUMERIC 0
+#define LC_CTYPE 1
+#define LC_TIME 2
+#define LC_MONETARY 4
+#define LC_MESSAGES 5
+
 
 #define CODESET 1
 #define D_T_FMT 2
@@ -81,7 +107,36 @@
 #define ALT_DIGITS 53
 #define ERA_D_T_FMT 54
 #define ERA_T_FMT 55
+#define ALTMON_1 56
+#define ALTMON_2 57
+#define ALTMON_3 58
+#define ALTMON_4 59
+#define ALTMON_5 60
+#define ALTMON_6 61
+#define ALTMON_7 62
+#define ALTMON_8 63
+#define ALTMON_9 64
+#define ALTMON_10 65
+#define ALTMON_11 66
+#define ALTMON_12 67
+#define ABALTMON_1 68
+#define ABALTMON_2 69
+#define ABALTMON_3 70
+#define ABALTMON_4 71
+#define ABALTMON_5 72
+#define ABALTMON_6 73
+#define ABALTMON_7 74
+#define ABALTMON_8 75
+#define ABALTMON_9 76
+#define ABALTMON_10 77
+#define ABALTMON_11 78
+#define ABALTMON_12 79
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr LC_NUMERIC
+#pragma tcc yasc_constexpr LC_CTYPE
+#pragma tcc yasc_constexpr LC_TIME
+#pragma tcc yasc_constexpr LC_MONETARY
+#pragma tcc yasc_constexpr LC_MESSAGES
 #pragma tcc yasc_constexpr CODESET
 #pragma tcc yasc_constexpr D_T_FMT
 #pragma tcc yasc_constexpr D_FMT
@@ -137,11 +192,37 @@
 #pragma tcc yasc_constexpr ALT_DIGITS
 #pragma tcc yasc_constexpr ERA_D_T_FMT
 #pragma tcc yasc_constexpr ERA_T_FMT
+#pragma tcc yasc_constexpr ALTMON_1
+#pragma tcc yasc_constexpr ALTMON_2
+#pragma tcc yasc_constexpr ALTMON_3
+#pragma tcc yasc_constexpr ALTMON_4
+#pragma tcc yasc_constexpr ALTMON_5
+#pragma tcc yasc_constexpr ALTMON_6
+#pragma tcc yasc_constexpr ALTMON_7
+#pragma tcc yasc_constexpr ALTMON_8
+#pragma tcc yasc_constexpr ALTMON_9
+#pragma tcc yasc_constexpr ALTMON_10
+#pragma tcc yasc_constexpr ALTMON_11
+#pragma tcc yasc_constexpr ALTMON_12
+#pragma tcc yasc_constexpr ABALTMON_1
+#pragma tcc yasc_constexpr ABALTMON_2
+#pragma tcc yasc_constexpr ABALTMON_3
+#pragma tcc yasc_constexpr ABALTMON_4
+#pragma tcc yasc_constexpr ABALTMON_5
+#pragma tcc yasc_constexpr ABALTMON_6
+#pragma tcc yasc_constexpr ABALTMON_7
+#pragma tcc yasc_constexpr ABALTMON_8
+#pragma tcc yasc_constexpr ABALTMON_9
+#pragma tcc yasc_constexpr ABALTMON_10
+#pragma tcc yasc_constexpr ABALTMON_11
+#pragma tcc yasc_constexpr ABALTMON_12
 #endif
 
 #ifdef __YASC__
 #pragma yasc import langinfo
 #else
+typedef unsigned char locale_t;
+typedef int nl_item;
 char * nl_langinfo(nl_item item);
 char * nl_langinfo_l(nl_item item, locale_t locale);
 #endif

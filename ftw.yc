@@ -20,10 +20,11 @@
 
 module ftw;
 
-/* <ftw.h> (POSIX.1-2024, XSI): file tree walks.  Not written yet. */
+/* <ftw.h> (POSIX.1-2024, XSI): file tree walks.  Not written yet: nftw is a
+ * stub marked @unimplemented. */
 
 export public {
-#include <sys/stat.h>
+  import sys.stat *;
 
   struct FTW {
     int base;
@@ -44,11 +45,9 @@ export public {
   constexpr int FTW_MOUNT = 2;
   constexpr int FTW_CHDIR = 4;
   constexpr int FTW_DEPTH = 8;
+  constexpr int FTW_XDEV = 16;
 
-  /* obsolescent: nftw without flags */
-  @unimplemented("ftw is not written yet")
-  int ftw(char *path, int (*fn)(char *path, struct stat *sb, int typeflag),
-          int fd_limit);
+  /* --- walks --- */
   @unimplemented("nftw is not written yet")
   int nftw(char *path,
            int (*fn)(char *path, struct stat *sb, int typeflag,
@@ -57,13 +56,6 @@ export public {
 }
 
 import errno *;
-
-int ftw(char *path, int (*fn)(char *path, struct stat *sb, int typeflag),
-        int fd_limit) {
-  unused(path, fn, fd_limit);
-  errno = ENOSYS;
-  return -1;
-}
 
 int nftw(char *path,
          int (*fn)(char *path, struct stat *sb, int typeflag,

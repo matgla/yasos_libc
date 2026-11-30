@@ -1,4 +1,4 @@
-// Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -20,13 +20,13 @@
 
 module syslog;
 
-#include <stdarg.h>
-
-/* The numbers are musl's and glibc's: priorities 0-7, facilities shifted past
- * them, so a program written against either libc reads the same values. */
-
-/* the mask setlogmask takes: generators of a constant expression, which no
- * yasc form has yet (docs/macros_and_modules.md, Kind 2) */
+/* <syslog.h> (POSIX.1-2024, XSI): openlog() associates later syslog() calls
+ * with a facility and an ident, closelog() closes the connection, setlogmask()
+ * chooses which priorities are written at all.  There is no system log to write
+ * to yet: openlog, syslog and closelog are stubs marked @unimplemented (each
+ * call warns, -Wunimplemented-call) and do nothing; setlogmask keeps its own
+ * mask so programs can set it through LOG_MASK and LOG_UPTO.  The constant
+ * values are musl's and glibc's: POSIX fixes the names, not the numbers. */
 
 export public {
   /* openlog() option bits */
@@ -35,7 +35,6 @@ export public {
   constexpr int LOG_ODELAY = 0x04;
   constexpr int LOG_NDELAY = 0x08;
   constexpr int LOG_NOWAIT = 0x10;
-  constexpr int LOG_PERROR = 0x20;
 
   /* facilities */
   constexpr int LOG_KERN = (0 << 3);
@@ -43,13 +42,10 @@ export public {
   constexpr int LOG_MAIL = (2 << 3);
   constexpr int LOG_DAEMON = (3 << 3);
   constexpr int LOG_AUTH = (4 << 3);
-  constexpr int LOG_SYSLOG = (5 << 3);
   constexpr int LOG_LPR = (6 << 3);
   constexpr int LOG_NEWS = (7 << 3);
   constexpr int LOG_UUCP = (8 << 3);
   constexpr int LOG_CRON = (9 << 3);
-  constexpr int LOG_AUTHPRIV = (10 << 3);
-  constexpr int LOG_FTP = (11 << 3);
   constexpr int LOG_LOCAL0 = (16 << 3);
   constexpr int LOG_LOCAL1 = (17 << 3);
   constexpr int LOG_LOCAL2 = (18 << 3);
@@ -69,45 +65,35 @@ export public {
   constexpr int LOG_INFO = 6;
   constexpr int LOG_DEBUG = 7;
 
-  /* POSIX: ident may be null (the program name is used then) */
-  void openlog(char *?ident, int option, int facility);
-  void syslog(int priority, char *format, ...);
-  void vsyslog(int priority, char *format, va_list ap);
-  void closelog(void);
-  /* the priorities logged from now on (LOG_MASK, LOG_UPTO); 0 keeps the mask */
-  int setlogmask(int mask);
-
+  /* setlogmask() masks: POSIX's LOG_MASK(pri) and LOG_UPTO(pri) macros */
   constexpr int LOG_MASK(int pri) {
     return 1 << pri;
   }
   constexpr int LOG_UPTO(int pri) {
     return (1 << (pri + 1)) - 1;
   }
-}
 
-#include <stdio.h>
+  @unimplemented("there is no system log to open")
+  void openlog(char *?ident, int option, int facility);
+  @unimplemented("there is no system log to write to: write to a file")
+  void syslog(int priority, char *format, ...);
+  @unimplemented("there is no system log connection to close")
+  void closelog(void);
+  int setlogmask(int mask);
+}
 
 /* every priority, until setlogmask narrows it */
 int log_mask = 0xff;
 
 void openlog(char *?ident, int option, int facility) {
   unused(ident, option, facility);
-  printf("TODO: Implement openlog\n");
 }
 
 void syslog(int priority, char *format, ...) {
   unused(priority, format);
-  printf("TODO: Implement syslog\n");
 }
 
-void vsyslog(int priority, char *format, va_list ap) {
-  unused(priority, format, ap);
-  printf("TODO: Implement vsyslog\n");
-}
-
-void closelog(void) {
-  printf("TODO: Implement closelog\n");
-}
+void closelog(void) {}
 
 int setlogmask(int mask) {
   const int old = log_mask;

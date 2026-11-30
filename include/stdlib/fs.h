@@ -24,9 +24,11 @@
 #endif
 #endif
 
+
 #ifdef __YASC__
 #pragma yasc import stdlib.fs
 #else
+typedef __SIZE_TYPE__ size_t;
 int mkstemp(char * t) __attribute__((__nonnull__(1)));
 char * mkdtemp(char * t) __attribute__((__nonnull__(1)));
 __yasc_unimplemented("mkostemp is not written yet") int mkostemp(char * t, int flags) __attribute__((__nonnull__(1)));

@@ -1,0 +1,31 @@
+# <ctype.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/ctype.h.html
+locale_t                        # [CX]
+isalnum
+isalnum_l                       # [CX]
+isalpha
+isalpha_l                       # [CX]
+isblank
+isblank_l                       # [CX]
+iscntrl
+iscntrl_l                       # [CX]
+isdigit
+isdigit_l                       # [CX]
+isgraph
+isgraph_l                       # [CX]
+islower
+islower_l                       # [CX]
+isprint
+isprint_l                       # [CX]
+ispunct
+ispunct_l                       # [CX]
+isspace
+isspace_l                       # [CX]
+isupper
+isupper_l                       # [CX]
+isxdigit
+isxdigit_l                      # [CX]
+tolower
+tolower_l                       # [CX]
+toupper
+toupper_l                       # [CX]

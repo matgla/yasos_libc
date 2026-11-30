@@ -7,7 +7,9 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_UNISTD_IO_H
 #define YASC_MODULE_UNISTD_IO_H
-#include <sys/types.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <endian.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -25,9 +27,7 @@
 #endif
 #endif
 
-#define SEEK_SET 0
-#define SEEK_CUR 1
-#define SEEK_END 2
+
 #define SEEK_DATA 3
 #define SEEK_HOLE 4
 #define STDIN_FILENO 0
@@ -39,9 +39,6 @@
 #define F_TEST 3
 #define POSIX_CLOSE_RESTART 0
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
-#pragma tcc yasc_constexpr SEEK_SET
-#pragma tcc yasc_constexpr SEEK_CUR
-#pragma tcc yasc_constexpr SEEK_END
 #pragma tcc yasc_constexpr SEEK_DATA
 #pragma tcc yasc_constexpr SEEK_HOLE
 #pragma tcc yasc_constexpr STDIN_FILENO
@@ -57,7 +54,15 @@
 #ifdef __YASC__
 #pragma yasc import unistd.io
 #else
+typedef __SIZE_TYPE__ size_t;
+typedef intptr_t ssize_t;
+typedef signed long off_t;
+typedef long long off64_t;
+int close(int fd);
 ssize_t read(int fd, void * buf, size_t n);
+ssize_t write(int fd, void const * buf, size_t n);
+off_t lseek(int fd, off_t offset, int whence);
+off64_t lseek64(int fd, off64_t offset, int whence);
 ssize_t pread(int fd, void * buf, size_t n, off_t offset);
 ssize_t pwrite(int fd, void const * buf, size_t n, off_t offset);
 int pipe(int fds[2]) __attribute__((__nonnull__(1)));

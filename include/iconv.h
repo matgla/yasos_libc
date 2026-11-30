@@ -22,8 +22,6 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_ICONV_H
 #define YASC_MODULE_ICONV_H
-#include <stddef.h>
-#include <stdint.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -41,10 +39,12 @@
 #endif
 #endif
 
+
 #ifdef __YASC__
 #pragma yasc import iconv
 #else
-typedef intptr_t iconv_t;
+typedef __SIZE_TYPE__ size_t;
+typedef __PTRDIFF_TYPE__ iconv_t;
 __yasc_unimplemented("codeset conversion is not written yet") int iconv_close(iconv_t cd);
 __yasc_unimplemented("codeset conversion is not written yet") iconv_t iconv_open(char const * tocode, char const * fromcode) __attribute__((__nonnull__(1, 2)));
 __yasc_unimplemented("codeset conversion is not written yet") size_t iconv(iconv_t cd, char * * inbuf, size_t * inbytesleft, char * * outbuf, size_t * outbytesleft);

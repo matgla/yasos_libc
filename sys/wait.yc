@@ -46,7 +46,7 @@ export public {
   }
 }
 
-import sys.syscall *;
+import internal.syscall *;
 
 pid_t waitpid(pid_t pid, out int *?status, int options) {
   const waitpid_context context = {

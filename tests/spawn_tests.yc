@@ -1,0 +1,376 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* <spawn.h> (spawn.yc), POSIX.1-2024 posix_spawn*(): none is written.  These
+ * functions return an error number, so each stub answers ENOSYS, leaves errno
+ * alone, writes through none of its pointers and makes no syscall.  Each test
+ * hands over objects filled with a pattern and checks they still hold it. */
+
+#include "utest.h"
+#include <string.h>
+
+#include "syscalls_stub.h"
+
+/* libc's <spawn.h>: newlib's types have other shapes */
+#include "../include/spawn.h"
+
+extern int sut_errno;
+
+/* spawn.yc's declarations, without @unimplemented (the suite builds with -Wall
+ * -Werror) */
+int sut_posix_spawn(?out pid_t *?pid, char *path,
+                    posix_spawn_file_actions_t *?file_actions,
+                    posix_spawnattr_t *?attrp,
+                    char *?@(c_api(char *const)) argv[],
+                    char *?@(c_api(char *const)) envp[]);
+int sut_posix_spawnp(?out pid_t *?pid, char *file,
+                     posix_spawn_file_actions_t *?file_actions,
+                     posix_spawnattr_t *?attrp,
+                     char *?@(c_api(char *const)) argv[],
+                     char *?@(c_api(char *const)) envp[]);
+int sut_posix_spawn_file_actions_init(
+    ?out posix_spawn_file_actions_t *file_actions);
+int sut_posix_spawn_file_actions_destroy(
+    drop posix_spawn_file_actions_t *file_actions);
+int sut_posix_spawn_file_actions_addopen(
+    inout posix_spawn_file_actions_t *file_actions,
+    int fildes, char *path, int oflag,
+    mode_t mode);
+int sut_posix_spawn_file_actions_addclose(
+    inout posix_spawn_file_actions_t *file_actions,
+    int fildes);
+int sut_posix_spawn_file_actions_adddup2(
+    inout posix_spawn_file_actions_t *file_actions,
+    int fildes, int newfildes);
+int sut_posix_spawn_file_actions_addchdir(
+    inout posix_spawn_file_actions_t *file_actions,
+    char *path);
+int sut_posix_spawn_file_actions_addfchdir(
+    inout posix_spawn_file_actions_t *file_actions,
+    int fildes);
+int sut_posix_spawnattr_init(?out posix_spawnattr_t *attr);
+int sut_posix_spawnattr_destroy(inout posix_spawnattr_t *attr);
+int sut_posix_spawnattr_getflags(posix_spawnattr_t *attr, ?out short *flags);
+int sut_posix_spawnattr_setflags(inout posix_spawnattr_t *attr, short flags);
+int sut_posix_spawnattr_getpgroup(posix_spawnattr_t *attr, ?out pid_t *pgroup);
+int sut_posix_spawnattr_setpgroup(inout posix_spawnattr_t *attr, pid_t pgroup);
+int sut_posix_spawnattr_getschedparam(posix_spawnattr_t *attr,
+                                      ?out struct sched_param *schedparam);
+int sut_posix_spawnattr_setschedparam(inout posix_spawnattr_t *attr,
+                                      struct sched_param *schedparam);
+int sut_posix_spawnattr_getschedpolicy(posix_spawnattr_t *attr,
+                                       ?out int *schedpolicy);
+int sut_posix_spawnattr_setschedpolicy(inout posix_spawnattr_t *attr,
+                                       int schedpolicy);
+int sut_posix_spawnattr_getsigdefault(posix_spawnattr_t *attr,
+                                      ?out sigset_t *sigdefault);
+int sut_posix_spawnattr_setsigdefault(inout posix_spawnattr_t *attr,
+                                      sigset_t *sigdefault);
+int sut_posix_spawnattr_getsigmask(posix_spawnattr_t *attr,
+                                   ?out sigset_t *sigmask);
+int sut_posix_spawnattr_setsigmask(inout posix_spawnattr_t *attr,
+                                   sigset_t *sigmask);
+
+/* libc's ENOSYS (include/errno.h): newlib numbers it apart */
+constexpr int LIBC_ENOSYS = 38;
+
+static void reset(void) {
+  RESET_FAKE(trigger_supervisor_call);
+  sut_errno = 7;
+}
+
+/* what every stub leaves behind */
+#define ASSERT_REFUSED(call)                                                   \
+  ASSERT_EQ(LIBC_ENOSYS, (call));                                              \
+  ASSERT_EQ(7, sut_errno);                                                     \
+  ASSERT_EQ(0, (int)trigger_supervisor_call_fake.call_count)
+
+/* Whether the `n` bytes at `p` still hold the test's 0x5A fill. */
+static bool untouched(void *p, size_t n) {
+  const unsigned char *bytes = p;
+  for (size_t i = 0; i < n; i++) {
+    if (bytes[i] != 0x5A) {
+      return false;
+    }
+  }
+  return true;
+}
+
+#define FILL(object) @discard(memset(&(object), 0x5A, sizeof(object)))
+#define ASSERT_UNTOUCHED(object)                                               \
+  ASSERT_TRUE(untouched(&(object), sizeof(object)))
+
+UTEST(spawn, posix_spawn_with_no_optional_argument) {
+  reset();
+  char arg0[] = "true";
+  char *?argv[] = {arg0, nullptr};
+  char *?envp[] = {nullptr};
+  ASSERT_REFUSED(sut_posix_spawn(nullptr, "/bin/true", nullptr, nullptr, argv,
+                                 envp));
+}
+
+UTEST(spawn, posix_spawn_leaves_every_object_alone) {
+  reset();
+  pid_t pid = undefined;
+  FILL(pid);
+  posix_spawn_file_actions_t actions = undefined;
+  FILL(actions);
+  posix_spawnattr_t attr = undefined;
+  FILL(attr);
+  char arg0[] = "true";
+  char *?argv[] = {arg0, nullptr};
+  char *?envp[] = {nullptr};
+  ASSERT_REFUSED(sut_posix_spawn(&pid, "/bin/true", &actions, &attr, argv,
+                                 envp));
+  ASSERT_UNTOUCHED(pid);
+  ASSERT_UNTOUCHED(actions);
+  ASSERT_UNTOUCHED(attr);
+}
+
+UTEST(spawn, posix_spawnp_with_no_optional_argument) {
+  reset();
+  char arg0[] = "true";
+  char *?argv[] = {arg0, nullptr};
+  char *?envp[] = {nullptr};
+  ASSERT_REFUSED(sut_posix_spawnp(nullptr, "true", nullptr, nullptr, argv,
+                                  envp));
+}
+
+UTEST(spawn, posix_spawnp_leaves_every_object_alone) {
+  reset();
+  pid_t pid = undefined;
+  FILL(pid);
+  posix_spawn_file_actions_t actions = undefined;
+  FILL(actions);
+  posix_spawnattr_t attr = undefined;
+  FILL(attr);
+  char arg0[] = "true";
+  char *?argv[] = {arg0, nullptr};
+  char *?envp[] = {nullptr};
+  ASSERT_REFUSED(sut_posix_spawnp(&pid, "true", &actions, &attr, argv, envp));
+  ASSERT_UNTOUCHED(pid);
+  ASSERT_UNTOUCHED(actions);
+  ASSERT_UNTOUCHED(attr);
+}
+
+UTEST(spawn, file_actions_init_is_refused) {
+  reset();
+  posix_spawn_file_actions_t actions = undefined;
+  FILL(actions);
+  ASSERT_REFUSED(sut_posix_spawn_file_actions_init(&actions));
+  ASSERT_UNTOUCHED(actions);
+}
+
+UTEST(spawn, file_actions_destroy_is_refused) {
+  reset();
+  posix_spawn_file_actions_t actions = undefined;
+  FILL(actions);
+  ASSERT_REFUSED(sut_posix_spawn_file_actions_destroy(&actions));
+  ASSERT_UNTOUCHED(actions);
+}
+
+UTEST(spawn, file_actions_addopen_is_refused) {
+  reset();
+  posix_spawn_file_actions_t actions = undefined;
+  FILL(actions);
+  ASSERT_REFUSED(sut_posix_spawn_file_actions_addopen(&actions, 0, "/dev/null",
+                                                      0, 0));
+  ASSERT_UNTOUCHED(actions);
+}
+
+UTEST(spawn, file_actions_addclose_is_refused) {
+  reset();
+  posix_spawn_file_actions_t actions = undefined;
+  FILL(actions);
+  ASSERT_REFUSED(sut_posix_spawn_file_actions_addclose(&actions, 0));
+  ASSERT_UNTOUCHED(actions);
+}
+
+UTEST(spawn, file_actions_adddup2_is_refused) {
+  reset();
+  posix_spawn_file_actions_t actions = undefined;
+  FILL(actions);
+  ASSERT_REFUSED(sut_posix_spawn_file_actions_adddup2(&actions, 1, 2));
+  ASSERT_UNTOUCHED(actions);
+}
+
+UTEST(spawn, file_actions_addchdir_is_refused) {
+  reset();
+  posix_spawn_file_actions_t actions = undefined;
+  FILL(actions);
+  ASSERT_REFUSED(sut_posix_spawn_file_actions_addchdir(&actions, "/"));
+  ASSERT_UNTOUCHED(actions);
+}
+
+UTEST(spawn, file_actions_addfchdir_is_refused) {
+  reset();
+  posix_spawn_file_actions_t actions = undefined;
+  FILL(actions);
+  ASSERT_REFUSED(sut_posix_spawn_file_actions_addfchdir(&actions, 3));
+  ASSERT_UNTOUCHED(actions);
+}
+
+UTEST(spawn, attr_init_is_refused) {
+  reset();
+  posix_spawnattr_t attr = undefined;
+  FILL(attr);
+  ASSERT_REFUSED(sut_posix_spawnattr_init(&attr));
+  ASSERT_UNTOUCHED(attr);
+}
+
+UTEST(spawn, attr_destroy_is_refused) {
+  reset();
+  posix_spawnattr_t attr = undefined;
+  FILL(attr);
+  ASSERT_REFUSED(sut_posix_spawnattr_destroy(&attr));
+  ASSERT_UNTOUCHED(attr);
+}
+
+UTEST(spawn, attr_getflags_writes_nothing) {
+  reset();
+  posix_spawnattr_t attr = undefined;
+  FILL(attr);
+  short value = undefined;
+  FILL(value);
+  ASSERT_REFUSED(sut_posix_spawnattr_getflags(&attr, &value));
+  ASSERT_UNTOUCHED(attr);
+  ASSERT_UNTOUCHED(value);
+}
+
+UTEST(spawn, attr_setflags_is_refused) {
+  reset();
+  posix_spawnattr_t attr = undefined;
+  FILL(attr);
+  ASSERT_REFUSED(sut_posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSIGMASK));
+  ASSERT_UNTOUCHED(attr);
+}
+
+UTEST(spawn, attr_getpgroup_writes_nothing) {
+  reset();
+  posix_spawnattr_t attr = undefined;
+  FILL(attr);
+  pid_t value = undefined;
+  FILL(value);
+  ASSERT_REFUSED(sut_posix_spawnattr_getpgroup(&attr, &value));
+  ASSERT_UNTOUCHED(attr);
+  ASSERT_UNTOUCHED(value);
+}
+
+UTEST(spawn, attr_setpgroup_is_refused) {
+  reset();
+  posix_spawnattr_t attr = undefined;
+  FILL(attr);
+  ASSERT_REFUSED(sut_posix_spawnattr_setpgroup(&attr, 0));
+  ASSERT_UNTOUCHED(attr);
+}
+
+UTEST(spawn, attr_getschedparam_writes_nothing) {
+  reset();
+  posix_spawnattr_t attr = undefined;
+  FILL(attr);
+  struct sched_param value = undefined;
+  FILL(value);
+  ASSERT_REFUSED(sut_posix_spawnattr_getschedparam(&attr, &value));
+  ASSERT_UNTOUCHED(attr);
+  ASSERT_UNTOUCHED(value);
+}
+
+UTEST(spawn, attr_setschedparam_is_refused) {
+  reset();
+  posix_spawnattr_t attr = undefined;
+  FILL(attr);
+  struct sched_param value = undefined;
+  FILL(value);
+  ASSERT_REFUSED(sut_posix_spawnattr_setschedparam(&attr, &value));
+  ASSERT_UNTOUCHED(attr);
+  ASSERT_UNTOUCHED(value);
+}
+
+UTEST(spawn, attr_getschedpolicy_writes_nothing) {
+  reset();
+  posix_spawnattr_t attr = undefined;
+  FILL(attr);
+  int value = undefined;
+  FILL(value);
+  ASSERT_REFUSED(sut_posix_spawnattr_getschedpolicy(&attr, &value));
+  ASSERT_UNTOUCHED(attr);
+  ASSERT_UNTOUCHED(value);
+}
+
+UTEST(spawn, attr_setschedpolicy_is_refused) {
+  reset();
+  posix_spawnattr_t attr = undefined;
+  FILL(attr);
+  ASSERT_REFUSED(sut_posix_spawnattr_setschedpolicy(&attr, 1));
+  ASSERT_UNTOUCHED(attr);
+}
+
+UTEST(spawn, attr_getsigdefault_writes_nothing) {
+  reset();
+  posix_spawnattr_t attr = undefined;
+  FILL(attr);
+  sigset_t value = undefined;
+  FILL(value);
+  ASSERT_REFUSED(sut_posix_spawnattr_getsigdefault(&attr, &value));
+  ASSERT_UNTOUCHED(attr);
+  ASSERT_UNTOUCHED(value);
+}
+
+UTEST(spawn, attr_setsigdefault_is_refused) {
+  reset();
+  posix_spawnattr_t attr = undefined;
+  FILL(attr);
+  sigset_t value = undefined;
+  FILL(value);
+  ASSERT_REFUSED(sut_posix_spawnattr_setsigdefault(&attr, &value));
+  ASSERT_UNTOUCHED(attr);
+  ASSERT_UNTOUCHED(value);
+}
+
+UTEST(spawn, attr_getsigmask_writes_nothing) {
+  reset();
+  posix_spawnattr_t attr = undefined;
+  FILL(attr);
+  sigset_t value = undefined;
+  FILL(value);
+  ASSERT_REFUSED(sut_posix_spawnattr_getsigmask(&attr, &value));
+  ASSERT_UNTOUCHED(attr);
+  ASSERT_UNTOUCHED(value);
+}
+
+UTEST(spawn, attr_setsigmask_is_refused) {
+  reset();
+  posix_spawnattr_t attr = undefined;
+  FILL(attr);
+  sigset_t value = undefined;
+  FILL(value);
+  ASSERT_REFUSED(sut_posix_spawnattr_setsigmask(&attr, &value));
+  ASSERT_UNTOUCHED(attr);
+  ASSERT_UNTOUCHED(value);
+}
+
+/* the values <spawn.h> hands to posix_spawnattr_setflags(): distinct bits */
+UTEST(spawn, flags_are_distinct_bits) {
+  ASSERT_EQ(7, __builtin_popcount(
+      POSIX_SPAWN_RESETIDS | POSIX_SPAWN_SETPGROUP |
+      POSIX_SPAWN_SETSCHEDPARAM | POSIX_SPAWN_SETSCHEDULER |
+      POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK |
+      POSIX_SPAWN_SETSID));
+}

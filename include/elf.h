@@ -817,6 +817,8 @@ typedef uint64_t Elf64_Off;
 typedef uint16_t Elf64_Section;
 typedef uint64_t Elf64_Xword;
 typedef int64_t Elf64_Sxword;
+#ifndef __yasc_def_elf_Elf32_Ehdr
+#define __yasc_def_elf_Elf32_Ehdr
 typedef struct {
   unsigned char e_ident[(16)];
   Elf32_Half e_type;
@@ -833,6 +835,9 @@ typedef struct {
   Elf32_Half e_shnum;
   Elf32_Half e_shstrndx;
 } Elf32_Ehdr;
+#endif
+#ifndef __yasc_def_elf_Elf64_Ehdr
+#define __yasc_def_elf_Elf64_Ehdr
 typedef struct {
   unsigned char e_ident[(16)];
   Elf64_Half e_type;
@@ -849,6 +854,9 @@ typedef struct {
   Elf64_Half e_shnum;
   Elf64_Half e_shstrndx;
 } Elf64_Ehdr;
+#endif
+#ifndef __yasc_def_elf_Elf32_Shdr
+#define __yasc_def_elf_Elf32_Shdr
 typedef struct {
   Elf32_Word sh_name;
   Elf32_Word sh_type;
@@ -861,6 +869,9 @@ typedef struct {
   Elf32_Word sh_addralign;
   Elf32_Word sh_entsize;
 } Elf32_Shdr;
+#endif
+#ifndef __yasc_def_elf_Elf64_Shdr
+#define __yasc_def_elf_Elf64_Shdr
 typedef struct {
   Elf64_Word sh_name;
   Elf64_Word sh_type;
@@ -873,6 +884,9 @@ typedef struct {
   Elf64_Xword sh_addralign;
   Elf64_Xword sh_entsize;
 } Elf64_Shdr;
+#endif
+#ifndef __yasc_def_elf_Elf32_Sym
+#define __yasc_def_elf_Elf32_Sym
 typedef struct {
   Elf32_Word st_name;
   Elf32_Addr st_value;
@@ -881,6 +895,9 @@ typedef struct {
   unsigned char st_other;
   Elf32_Section st_shndx;
 } Elf32_Sym;
+#endif
+#ifndef __yasc_def_elf_Elf64_Sym
+#define __yasc_def_elf_Elf64_Sym
 typedef struct {
   Elf64_Word st_name;
   unsigned char st_info;
@@ -889,20 +906,45 @@ typedef struct {
   Elf64_Addr st_value;
   Elf64_Xword st_size;
 } Elf64_Sym;
+#endif
+#ifndef __yasc_def_elf_Elf32_Rel
+#define __yasc_def_elf_Elf32_Rel
 typedef struct {
   Elf32_Addr r_offset;
   Elf32_Word r_info;
 } Elf32_Rel;
+#endif
+#ifndef __yasc_def_elf_Elf32_Rela
+#define __yasc_def_elf_Elf32_Rela
 typedef struct {
   Elf32_Addr r_offset;
   Elf32_Word r_info;
   Elf32_Sword r_addend;
 } Elf32_Rela;
+#endif
+#ifndef __yasc_def_elf_Elf64_Rela
+#define __yasc_def_elf_Elf64_Rela
 typedef struct {
   Elf64_Addr r_offset;
   Elf64_Xword r_info;
   Elf64_Sxword r_addend;
 } Elf64_Rela;
+#endif
+#ifndef __yasc_def_elf_Elf32_Phdr
+#define __yasc_def_elf_Elf32_Phdr
+typedef struct {
+  Elf32_Word p_type;
+  Elf32_Off p_offset;
+  Elf32_Addr p_vaddr;
+  Elf32_Addr p_paddr;
+  Elf32_Word p_filesz;
+  Elf32_Word p_memsz;
+  Elf32_Word p_flags;
+  Elf32_Word p_align;
+} Elf32_Phdr;
+#endif
+#ifndef __yasc_def_elf_Elf64_Phdr
+#define __yasc_def_elf_Elf64_Phdr
 typedef struct {
   Elf64_Word p_type;
   Elf64_Word p_flags;
@@ -913,6 +955,7 @@ typedef struct {
   Elf64_Xword p_memsz;
   Elf64_Xword p_align;
 } Elf64_Phdr;
+#endif
 #define ELF32_ST_BIND(val) (((unsigned char)(val)) >> 4)
 #define ELF32_ST_TYPE(val) (((unsigned char)(val)) & 0xf)
 #define ELF32_ST_INFO(bind, type) (((bind) << 4) + ((type) & 0xf))

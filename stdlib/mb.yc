@@ -25,10 +25,8 @@ module stdlib.mb;
  * the byte (MB_CUR_MAX 1).  A part of the `stdlib` umbrella (stdlib.yc),
  * whose C header holds it. */
 
-#include <stddef.h>
-#include <stdint.h>
-
 export public {
+  import stddef: size_t, wchar_t;
   /* the bytes in a multibyte character: always 1 here */
   constexpr int MB_CUR_MAX = 1;
 
@@ -45,6 +43,9 @@ export public {
   size_t wcstombs(?out char *?s, wchar_t *pwcs, size_t n);
 }
 
+import stdint: SIZE_MAX;
+import errno: errno, ENOSYS;
+
 int mbtowc(?out wchar_t *?pwc, char *?s, size_t n) {
   if (!s)
     return 0; /* no shift states */
@@ -57,20 +58,24 @@ int mbtowc(?out wchar_t *?pwc, char *?s, size_t n) {
 
 int mblen(char *?s, size_t n) {
   unused(s, n);
+  errno = ENOSYS;
   return -1;
 }
 
 int wctomb(?out char *?s, wchar_t wc) {
   unused(s, wc);
+  errno = ENOSYS;
   return -1;
 }
 
 size_t mbstowcs(?out wchar_t *?pwcs, char *s, size_t n) {
   unused(pwcs, s, n);
+  errno = ENOSYS;
   return SIZE_MAX;
 }
 
 size_t wcstombs(?out char *?s, wchar_t *pwcs, size_t n) {
   unused(s, pwcs, n);
+  errno = ENOSYS;
   return SIZE_MAX;
 }

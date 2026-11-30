@@ -22,12 +22,13 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_REGEX_H
 #define YASC_MODULE_REGEX_H
-#include <stddef.h>
+
 
 #define REG_EXTENDED 1
 #define REG_ICASE 2
 #define REG_NEWLINE 4
 #define REG_NOSUB 8
+#define REG_MINIMAL 16
 #define REG_NOTBOL 1
 #define REG_NOTEOL 2
 #define REG_OK 0
@@ -44,12 +45,12 @@
 #define REG_ERANGE 11
 #define REG_ESPACE 12
 #define REG_BADRPT 13
-#define REG_ENOSYS -1
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr REG_EXTENDED
 #pragma tcc yasc_constexpr REG_ICASE
 #pragma tcc yasc_constexpr REG_NEWLINE
 #pragma tcc yasc_constexpr REG_NOSUB
+#pragma tcc yasc_constexpr REG_MINIMAL
 #pragma tcc yasc_constexpr REG_NOTBOL
 #pragma tcc yasc_constexpr REG_NOTEOL
 #pragma tcc yasc_constexpr REG_OK
@@ -66,22 +67,28 @@
 #pragma tcc yasc_constexpr REG_ERANGE
 #pragma tcc yasc_constexpr REG_ESPACE
 #pragma tcc yasc_constexpr REG_BADRPT
-#pragma tcc yasc_constexpr REG_ENOSYS
 #endif
 
 #ifdef __YASC__
 #pragma yasc import regex
 #else
+typedef __SIZE_TYPE__ size_t;
 typedef long regoff_t;
 struct regex_program;
+#ifndef __yasc_def_regex_re_pattern_buffer
+#define __yasc_def_regex_re_pattern_buffer
 typedef struct re_pattern_buffer {
   size_t re_nsub;
   struct regex_program * __program;
 } regex_t;
+#endif
+#ifndef __yasc_def_regex_regmatch_t
+#define __yasc_def_regex_regmatch_t
 typedef struct {
   regoff_t rm_so;
   regoff_t rm_eo;
 } regmatch_t;
+#endif
 int regcomp(regex_t * preg, char const * regex, int cflags) __attribute__((__nonnull__(1, 2)));
 int regexec(regex_t const * preg, char const * string, size_t nmatch, regmatch_t pmatch[], int eflags) __attribute__((__nonnull__(1, 2)));
 void regfree(regex_t * preg) __attribute__((__nonnull__(1)));

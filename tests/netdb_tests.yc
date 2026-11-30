@@ -21,7 +21,9 @@
 /* getaddrinfo/getnameinfo/freeaddrinfo/gai_strerror (netdb.yc): nothing
  * resolves, and that is what this suite records. The promises a real resolver
  * must keep are marked as such: the EAI_* codes <netdb.h> defines, a list only
- * ever handed back on success, gai_strerror never null. */
+ * ever handed back on success, gai_strerror never null. The legacy file-based
+ * lookups (gethostent and friends) are @unimplemented stubs: no entry (null)
+ * with errno ENOSYS, and the void ones only answer ENOSYS. */
 
 #include "utest.h"
 
@@ -37,6 +39,28 @@ const char *borrows(static) sut_gai_strerror(int errcode);
 int sut_getnameinfo(struct sockaddr *?sa, socklen_t salen, char *?node,
                     socklen_t nodelen, char *?service, socklen_t servicelen,
                     int flags);
+
+/* the stubs: same contracts, without @unimplemented (the suite builds with
+ * -Wall -Werror and every call to an @unimplemented declaration would warn) */
+extern int sut_errno;
+struct hostent *?borrows(static) sut_gethostent(void);
+void sut_endhostent(void);
+struct netent *?borrows(static) sut_getnetbyaddr(uint32_t net, int type);
+struct netent *?borrows(static) sut_getnetbyname(char *name);
+struct netent *?borrows(static) sut_getnetent(void);
+void sut_endnetent(void);
+struct protoent *?borrows(static) sut_getprotobyname(char *name);
+struct protoent *?borrows(static) sut_getprotobynumber(int proto);
+struct protoent *?borrows(static) sut_getprotoent(void);
+void sut_endprotoent(void);
+struct servent *?borrows(static) sut_getservbyname(char *name, char *serv);
+struct servent *?borrows(static) sut_getservbyport(int port, char *serv);
+struct servent *?borrows(static) sut_getservent(void);
+void sut_endservent(void);
+void sut_sethostent(int which);
+void sut_setnetent(int which);
+void sut_setprotoent(int which);
+void sut_setservent(int which);
 
 UTEST(netdb, a_code_is_named) {
   const char *text = sut_gai_strerror(EAI_NONAME);
@@ -99,4 +123,70 @@ UTEST(netdb, getnameinfo_translates_nothing_either) {
   /* neither buffer was written: a caller must not read what is not there */
   ASSERT_TRUE(node[0] == 'x');
   ASSERT_TRUE(service[0] == 'y');
+}
+
+UTEST(netdb, the_host_file_answers_no_entry) {
+  sut_errno = 0;
+  ASSERT_TRUE(sut_gethostent() == nullptr);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  sut_errno = 0;
+  sut_sethostent(1);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  sut_errno = 0;
+  sut_endhostent();
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+}
+
+UTEST(netdb, the_network_file_answers_no_entry) {
+  sut_errno = 0;
+  ASSERT_TRUE(sut_getnetbyaddr(1, 2) == nullptr);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_getnetbyname("any.net") == nullptr);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_getnetent() == nullptr);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  sut_errno = 0;
+  sut_setnetent(1);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  sut_errno = 0;
+  sut_endnetent();
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+}
+
+UTEST(netdb, the_protocol_file_answers_no_entry) {
+  sut_errno = 0;
+  ASSERT_TRUE(sut_getprotobyname("any.proto") == nullptr);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_getprotobynumber(2) == nullptr);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_getprotoent() == nullptr);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  sut_errno = 0;
+  sut_setprotoent(1);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  sut_errno = 0;
+  sut_endprotoent();
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+}
+
+UTEST(netdb, the_service_file_answers_no_entry) {
+  sut_errno = 0;
+  ASSERT_TRUE(sut_getservbyname("any.service", "any.proto") == nullptr);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_getservbyport(80, "any.proto") == nullptr);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_getservent() == nullptr);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  sut_errno = 0;
+  sut_setservent(1);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  sut_errno = 0;
+  sut_endservent();
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
 }

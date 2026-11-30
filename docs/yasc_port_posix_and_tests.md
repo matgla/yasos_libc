@@ -35,6 +35,13 @@ any unit test** — listed per module below.
 | committed module units (6) | `MODULE_SRCS := stdint.yc byteswap.yc stdio/file.yc stdio/scanf.yc stdio.yc stdlib.yc` (`Makefile:68`) |
 | plain yasc TUs (15) | `assert atoi complex ctype dbfile dirent dl fcntl fnmatch grp langinfo libgen localtime malloc pwd` — no `module` declaration, hand-written headers |
 
+> **Correction (2026-11-30):** the classification above is out of date. `Makefile:135`
+> now builds `MODULE_SRCS` by looking for `^module ` in every yasc source, so each
+> module unit — `complex` among them — *is* processed by `make headers` and
+> `make headers-check`, and its public header is generated from the module's exports.
+> Re-derive the table before using it; the structural finding below no longer applies
+> as written, since every module unit is now checked against its own exports.
+
 **Structural finding — module wiring is inconsistent.** 16 sources declare
 `module NAME;`, but only the 6 above are in `MODULE_SRCS`. The other ten —
 `math_runtime mkstemp mntent netdb poll qsort rand reallocarray semaphore signal` —
@@ -89,7 +96,7 @@ Two exclusions decide what is *never* verified where:
   (regex left the list on 2026-11-30: `regex.yc` replaced musl's TRE and
   `regex_tests.c` says its expectations, checked against glibc, so it runs on QEMU.)
   The on-target calendar/TZ code (`time/zone.yc`, was `localtime.yc`, 26 KB) has no target coverage at all.
-- `HOST_SKIP = strto_tests math_runtime_tests reallocarray_tests sscanf_tests env_tests`
+- `HOST_SKIP = strto_tests reallocarray_tests sscanf_tests env_tests`
   (`tests/Makefile:26`) — correct by design (yasc-backed), but it means those
   expectations are self-contained golden values, never cross-checked with glibc.
 
@@ -152,7 +159,6 @@ Never referenced by name in any test file (69 of 166). Grouped by module:
 | `fnmatch` does not implement POSIX character classes `[[:alpha:]]`, collating `[.x.]` or equivalence `[=x=]`; accepts `^` as negation (POSIX defines only `!`) | `fnmatch.yc:29`, `bracket()` at `:39-64` |
 | `getgrouplist` swallows open/read errors and returns 1 instead of the BSD −1; `initgroups` truncation path untested | `grp.yc:285`, `:329` |
 | `aligned_alloc` returns NULL for size 0 (legal but differs from glibc); `malloc_usable_size` returns the request, not the block capacity — a decision recorded only in a comment | `stdlib/malloc.yc:1387-1394`, `:1460-1463` |
-| `nl_langinfo(CODESET)` answers `"UTF-8"` for the C locale (should be US-ASCII / `ANSI_X3.4-1968`); `setlocale` in `locale.c:27` returns `"C"` for any input, claiming success POSIX would refuse | `langinfo.yc:31`, `locale.c:27` |
 | `mktime`'s DST-gap result differs from glibc by one hour while the source comment claims glibc/musl parity — unresolved, still open from the earlier pass | `time/zone.yc` (`mktime`) and its comment |
 | `libgen`'s `basename`/`dirname` return `"."` for a NULL argument (undefined in POSIX) — an extension, undocumented at the header | `libgen.yc:70`, `:84` |
 

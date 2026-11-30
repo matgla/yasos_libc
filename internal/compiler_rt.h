@@ -34,12 +34,9 @@
  * install` does not copy, and included by a relative path.  The signatures
  * are the ABI the compilers call.
  *
- * yasc: in a yasc unit (__YASC__) the header says `#pragma yasc` and its
- * pointers are `view` -- borrowed for the call, never freed or kept, not null:
- * the stack-protector seed is only mixed in as a number.  RT_VIEW carries
- * that to regular C, where it is nothing, so one declaration serves both.  It
- * is defined after the pragma: the yasc words of a regular C header stay
- * identifiers, also in its macros (sys/_attrs.h). */
+ * yasc: in a yasc unit (__YASC__) the header says `#pragma yasc`, so its
+ * pointer parameter is a view -- borrowed for the call, never freed or kept,
+ * not null: the stack-protector seed is only mixed in as a number. */
 
 #ifndef _LIBC_INTERNAL_COMPILER_RT_H
 #define _LIBC_INTERNAL_COMPILER_RT_H
@@ -48,9 +45,6 @@
 
 #ifdef __YASC__
 #pragma yasc
-#define RT_VIEW view
-#else
-#define RT_VIEW
 #endif
 
 /* libs/tinycc/lib/ssp.c, in libtcc1.a: -fstack-protector's canary, read in
@@ -58,7 +52,7 @@
  * before the constructors, and a changed canary ends the program
  * (__stack_chk_fail).  Declared here for the callers in this libc. */
 extern uintptr_t __stack_chk_guard;
-void __stack_chk_init(void *RT_VIEW seed);
+void __stack_chk_init(void *seed);
 __attribute__((noreturn)) void __stack_chk_fail(void);
 
 #endif /* _LIBC_INTERNAL_COMPILER_RT_H */

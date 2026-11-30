@@ -24,10 +24,13 @@ module mqueue;
  * call fails with ENOSYS. */
 
 export public {
-#include <fcntl.h>
-#include <signal.h>
-#include <sys/types.h>
-#include <sys/_time.h>
+  import fcntl: O_RDONLY, O_WRONLY, O_RDWR, O_CREAT, O_EXCL, O_NONBLOCK;
+  import stddef: size_t;
+  import sys._time: timespec;
+  import sys.types: ssize_t;
+
+  /* incomplete here: <signal.h> defines it */
+  struct sigevent;
 
   typedef int mqd_t;
 
@@ -39,8 +42,6 @@ export public {
   };
 
   /* --- opening --- */
-  /* oflag with O_CREAT takes a mode_t and a struct mq_attr * after it;
-     (mqd_t)-1 on failure */
   @unimplemented("the kernel has no message queues")
   mqd_t ?owned(mq_close) mq_open(char *name, int oflag, ...);
   @unimplemented("the kernel has no message queues")
@@ -69,7 +70,6 @@ export public {
   @unimplemented("the kernel has no message queues")
   int mq_setattr(mqd_t mqdes, struct mq_attr *mqstat,
                  ?out struct mq_attr *?omqstat);
-  /* notification null: the caller's registration is removed */
   @unimplemented("the kernel has no message queues")
   int mq_notify(mqd_t mqdes, struct sigevent *?notification);
 }

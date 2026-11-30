@@ -20,7 +20,7 @@
 
 #include <sys/utsname.h>
 
-#include "sys/syscall.h"
+#include <private/internal/__syscall.h>
 
 int uname(struct utsname *buf) {
   uname_context context = {

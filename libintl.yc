@@ -20,64 +20,60 @@
 
 module libintl;
 
-/* <libintl.h> (POSIX.1-2024): message catalogs.  Not written yet: there are
- * no catalogs, so every lookup gives back the message it was asked for (the
- * plural form chosen by n, as English chooses it). */
+/* <libintl.h> (POSIX.1-2024): message catalogs.  There are no message
+ * catalogs, so no messages object is ever found, and POSIX says what the
+ * gettext family must do then: return msgid, or msgid_plural when n is not
+ * 1.  That is what these do, so they are written.  What is not written is the
+ * text-domain and codeset state behind them: textdomain, bindtextdomain and
+ * bind_textdomain_codeset are stubs marked @unimplemented (each call warns,
+ * -Wunimplemented-call). */
 
 export public {
+  /* locale_t, which POSIX says <libintl.h> defines as <locale.h> does: an
+   * include, not an import of locale, so <libintl.h> does not gain LC_* names. */
 #include <locale.h>
 
   /* --- domains --- */
-  @unimplemented("message catalogs are not written yet")
+  @unimplemented("no message catalogs: no text domains to keep")
   char *?borrows(static) textdomain(char *?domainname);
-  @unimplemented("message catalogs are not written yet")
-  char *?borrows(static) bindtextdomain(char *domainname, char *?dirname);
-  @unimplemented("message catalogs are not written yet")
-  char *?borrows(static) bind_textdomain_codeset(char *domainname,
+  @unimplemented("no message catalogs: no text domains to keep")
+  char *?borrows(static) bindtextdomain(char *?domainname, char *?dirname);
+  @unimplemented("no message catalogs: no codesets to keep")
+  char *?borrows(static) bind_textdomain_codeset(char *?domainname,
                                                  char *?codeset);
 
-  /* --- lookups --- */
-  @unimplemented("message catalogs are not written yet")
+  /* --- lookups: no messages object, so the argument is the answer --- */
   char *borrows(msgid) gettext(char *msgid);
-  @unimplemented("message catalogs are not written yet")
   char *borrows(msgid) gettext_l(char *msgid, locale_t locale);
-  @unimplemented("message catalogs are not written yet")
   char *borrows(msgid) dgettext(char *?domainname, char *msgid);
-  @unimplemented("message catalogs are not written yet")
   char *borrows(msgid) dgettext_l(char *?domainname, char *msgid,
                                   locale_t locale);
-  @unimplemented("message catalogs are not written yet")
   char *borrows(msgid) dcgettext(char *?domainname, char *msgid,
                                  int category);
-  @unimplemented("message catalogs are not written yet")
   char *borrows(msgid) dcgettext_l(char *?domainname, char *msgid,
                                    int category, locale_t locale);
 
-  /* --- plural lookups: msgid1 for n == 1, else msgid2 --- */
-  @unimplemented("message catalogs are not written yet")
-  char *borrows(msgid1, msgid2)
-  ngettext(char *msgid1, char *msgid2, unsigned long n);
-  @unimplemented("message catalogs are not written yet")
-  char *borrows(msgid1, msgid2)
-  ngettext_l(char *msgid1, char *msgid2, unsigned long n, locale_t locale);
-  @unimplemented("message catalogs are not written yet")
-  char *borrows(msgid1, msgid2) dngettext(char *?domainname, char *msgid1,
-                                          char *msgid2, unsigned long n);
-  @unimplemented("message catalogs are not written yet")
-  char *borrows(msgid1, msgid2)
-  dngettext_l(char *?domainname, char *msgid1, char *msgid2,
+  /* --- plural lookups: msgid for n == 1, msgid_plural otherwise --- */
+  char *borrows(msgid, msgid_plural)
+  ngettext(char *msgid, char *msgid_plural, unsigned long n);
+  char *borrows(msgid, msgid_plural)
+  ngettext_l(char *msgid, char *msgid_plural, unsigned long n,
+             locale_t locale);
+  char *borrows(msgid, msgid_plural)
+  dngettext(char *?domainname, char *msgid, char *msgid_plural,
+            unsigned long n);
+  char *borrows(msgid, msgid_plural)
+  dngettext_l(char *?domainname, char *msgid, char *msgid_plural,
               unsigned long n, locale_t locale);
-  @unimplemented("message catalogs are not written yet")
-  char *borrows(msgid1, msgid2)
-  dcngettext(char *?domainname, char *msgid1, char *msgid2,
+  char *borrows(msgid, msgid_plural)
+  dcngettext(char *?domainname, char *msgid, char *msgid_plural,
              unsigned long n, int category);
-  @unimplemented("message catalogs are not written yet")
-  char *borrows(msgid1, msgid2)
-  dcngettext_l(char *?domainname, char *msgid1, char *msgid2,
+  char *borrows(msgid, msgid_plural)
+  dcngettext_l(char *?domainname, char *msgid, char *msgid_plural,
                unsigned long n, int category, locale_t locale);
 }
 
-import errno *;
+import errno: errno, ENOSYS;
 
 char *?borrows(static) textdomain(char *?domainname) {
   unused(domainname);
@@ -85,13 +81,13 @@ char *?borrows(static) textdomain(char *?domainname) {
   return nullptr;
 }
 
-char *?borrows(static) bindtextdomain(char *domainname, char *?dirname) {
+char *?borrows(static) bindtextdomain(char *?domainname, char *?dirname) {
   unused(domainname, dirname);
   errno = ENOSYS;
   return nullptr;
 }
 
-char *?borrows(static) bind_textdomain_codeset(char *domainname,
+char *?borrows(static) bind_textdomain_codeset(char *?domainname,
                                                char *?codeset) {
   unused(domainname, codeset);
   errno = ENOSYS;
@@ -118,51 +114,54 @@ char *borrows(msgid) dgettext_l(char *?domainname, char *msgid,
   return msgid;
 }
 
-char *borrows(msgid) dcgettext(char *?domainname, char *msgid, int category) {
+char *borrows(msgid) dcgettext(char *?domainname, char *msgid,
+                               int category) {
   unused(domainname, category);
   return msgid;
 }
 
-char *borrows(msgid) dcgettext_l(char *?domainname, char *msgid, int category,
-                                 locale_t locale) {
+char *borrows(msgid) dcgettext_l(char *?domainname, char *msgid,
+                                 int category, locale_t locale) {
   unused(domainname, category, locale);
   return msgid;
 }
 
-char *borrows(msgid1, msgid2)
-ngettext(char *msgid1, char *msgid2, unsigned long n) {
-  return n == 1 ? msgid1 : msgid2;
+char *borrows(msgid, msgid_plural)
+ngettext(char *msgid, char *msgid_plural, unsigned long n) {
+  return n == 1 ? msgid : msgid_plural;
 }
 
-char *borrows(msgid1, msgid2)
-ngettext_l(char *msgid1, char *msgid2, unsigned long n, locale_t locale) {
+char *borrows(msgid, msgid_plural)
+ngettext_l(char *msgid, char *msgid_plural, unsigned long n,
+           locale_t locale) {
   unused(locale);
-  return n == 1 ? msgid1 : msgid2;
+  return n == 1 ? msgid : msgid_plural;
 }
 
-char *borrows(msgid1, msgid2) dngettext(char *?domainname, char *msgid1,
-                                        char *msgid2, unsigned long n) {
+char *borrows(msgid, msgid_plural)
+dngettext(char *?domainname, char *msgid, char *msgid_plural,
+          unsigned long n) {
   unused(domainname);
-  return n == 1 ? msgid1 : msgid2;
+  return n == 1 ? msgid : msgid_plural;
 }
 
-char *borrows(msgid1, msgid2)
-dngettext_l(char *?domainname, char *msgid1, char *msgid2,
+char *borrows(msgid, msgid_plural)
+dngettext_l(char *?domainname, char *msgid, char *msgid_plural,
             unsigned long n, locale_t locale) {
   unused(domainname, locale);
-  return n == 1 ? msgid1 : msgid2;
+  return n == 1 ? msgid : msgid_plural;
 }
 
-char *borrows(msgid1, msgid2) dcngettext(char *?domainname, char *msgid1,
-                                         char *msgid2, unsigned long n,
-                                         int category) {
+char *borrows(msgid, msgid_plural)
+dcngettext(char *?domainname, char *msgid, char *msgid_plural,
+           unsigned long n, int category) {
   unused(domainname, category);
-  return n == 1 ? msgid1 : msgid2;
+  return n == 1 ? msgid : msgid_plural;
 }
 
-char *borrows(msgid1, msgid2)
-dcngettext_l(char *?domainname, char *msgid1, char *msgid2,
+char *borrows(msgid, msgid_plural)
+dcngettext_l(char *?domainname, char *msgid, char *msgid_plural,
              unsigned long n, int category, locale_t locale) {
   unused(domainname, category, locale);
-  return n == 1 ? msgid1 : msgid2;
+  return n == 1 ? msgid : msgid_plural;
 }

@@ -20,11 +20,9 @@
 
 module stdbool;
 
-/* <stdbool.h> (C23 7.18).  C23 makes bool, true and false keywords (tcc's C
- * and yasc are C23); before that they are these.  bool is _Bool everywhere:
- * the rootfs' old `unsigned char` (a value truncated instead of made 0 or 1)
- * is gone -- pico-sdk's `return ctrl & BUSY;` with BUSY = 1 << 26 read as
- * false through it. */
+/* <stdbool.h> (C23 7.18).  C23 and yasc make bool, true and false keywords;
+ * C before that gets them from here.  bool is _Bool everywhere, so a value
+ * becomes 0 or 1 and is never truncated. */
 export public {
   constexpr if (!__cplusplus && __STDC_VERSION__ < 202311L) {
     alias bool = _Bool;
@@ -32,7 +30,5 @@ export public {
     constexpr int false = 0;
   }
 
-  constexpr int TRUE = 1;
-  constexpr int FALSE = 0;
   constexpr int __bool_true_false_are_defined = 1;
 }

@@ -20,9 +20,13 @@
 
 module sys.resource;
 
+/* <sys/resource.h> (POSIX.1-2024): resource limits and usage.  getrusage, getpriority
+ * and setpriority are not written yet.  Beyond POSIX, kept as Linux has them:
+ * prlimit and the RLIMIT_RSS ... RLIMIT_RTTIME resources. */
+
 export public {
-#include <sys/time.h>
-#include <sys/types.h>
+  import sys._time: timeval;
+  import sys.types: id_t, pid_t;
 
   /* 64-bit on every architecture, as musl has it -- NOT `unsigned long`.
    *
@@ -46,6 +50,12 @@ export public {
     long ru_ixrss;           /* integral shared memory size */
   } rusage;
 
+  @unimplemented("the kernel has no process priorities yet")
+  int getpriority(int which, id_t who);
+  @unimplemented("the kernel has no process priorities yet")
+  int setpriority(int which, id_t who, int value);
+
+  @unimplemented("the kernel does not report resource usage")
   int getrusage(int who, out struct rusage *usage);
 
   int getrlimit(int resource, out struct rlimit *old_limit);
@@ -53,9 +63,16 @@ export public {
   int prlimit(pid_t pid, int resource, struct rlimit *?new_limit,
               out struct rlimit *?old_limit);
 
+  /* getpriority() and setpriority() */
+  constexpr int PRIO_PROCESS = 0;
+  constexpr int PRIO_PGRP = 1;
+  constexpr int PRIO_USER = 2;
+
+  /* getrusage() */
   constexpr int RUSAGE_SELF = 1;
   constexpr int RUSAGE_CHILDREN = 2;
 
+  /* getrlimit() resources */
   constexpr int RLIMIT_CPU = 0;
   constexpr int RLIMIT_FSIZE = 1;
   constexpr int RLIMIT_DATA = 2;
@@ -76,4 +93,7 @@ export public {
   constexpr int RLIM_NLIMITS = 16;
 
   constexpr rlim_t RLIM_INFINITY = (~0ULL); /* every bit: ((rlim_t)-1) */
+  /* a saved limit that does not fit rlim_t: none, with 64 bits */
+  constexpr rlim_t RLIM_SAVED_MAX = (~0ULL);
+  constexpr rlim_t RLIM_SAVED_CUR = (~0ULL);
 }

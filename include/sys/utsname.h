@@ -31,6 +31,8 @@
 #ifdef __YASC__
 #pragma yasc import sys.utsname
 #else
+#ifndef __yasc_def_sys_utsname_utsname
+#define __yasc_def_sys_utsname_utsname
 struct utsname {
   char sysname[65];
   char nodename[65];
@@ -38,6 +40,7 @@ struct utsname {
   char version[65];
   char machine[65];
 };
+#endif
 int uname(struct utsname * buf) __attribute__((__nonnull__(1)));
 #endif
 

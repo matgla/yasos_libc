@@ -22,7 +22,22 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_DLFCN_H
 #define YASC_MODULE_DLFCN_H
-#include <sys/_attrs.h>
+
+/* attributes C compilers other than tcc may not know */
+#ifndef __yasc_unimplemented
+#if defined(__TINYC__) && defined(__has_attribute)
+#if __has_attribute(__yasc_unimplemented__)
+#define __yasc_unimplemented(why) __attribute__((__yasc_unimplemented__(why)))
+#endif
+#endif
+#ifndef __yasc_unimplemented
+#if defined(__GNUC__) || defined(__clang__) || defined(__TINYC__)
+#define __yasc_unimplemented(why) __attribute__((__deprecated__("unimplemented: " why)))
+#else
+#define __yasc_unimplemented(why)
+#endif
+#endif
+#endif
 
 #define RTLD_GLOBAL 0x00100
 #define RTLD_LOCAL 0
@@ -40,9 +55,19 @@
 #ifdef __YASC__
 #pragma yasc import dlfcn
 #else
+#ifndef __yasc_def_dlfcn_Dl_info_t
+#define __yasc_def_dlfcn_Dl_info_t
+typedef struct {
+  char * dli_fname;
+  void * dli_fbase;
+  char * dli_sname;
+  void * dli_saddr;
+} Dl_info_t;
+#endif
 int dlclose(void * handle) __attribute__((__nonnull__(1)));
 void * dlopen(char const * path, int mode);
 void * dlsym(void const * handle, char const * name) __attribute__((__nonnull__(2)));
+__yasc_unimplemented("no address lookup: dladdr has no symbol table to search") int dladdr(void const * addr, Dl_info_t * info);
 char * dlerror(void);
 #endif
 

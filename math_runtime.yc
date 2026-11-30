@@ -33,5 +33,5 @@ module math_runtime;
 
 export public {
   import math_runtime.minmax: fmax, fmaxf, fmaxl, fmin, fminf, fminl;
-  import math_runtime.ilogb: ilogb, ilogbf, ilogbl;
+  import math_runtime.ilogb: FP_ILOGB0, FP_ILOGBNAN, ilogb, ilogbf, ilogbl;
 }

@@ -44,10 +44,9 @@ module-side answer:
 - **Status 2026-11-30:** Kind 2 has a yasc form, the constexpr function: a call
   folds to a constant, and the C header gets a macro that `#if` reads (integer
   conversions without casts: `#define UINT64_C(c) ((c) + 0ULL)`).  Attribute
-  macros are attribute aliases (sys/_attrs, sys/cdefs, stdalign's pre-C11
-  keywords); stdlib's const-keeping strto* are `const?` parameters, whose
-  _Generic twin tcc writes; <iso646.h> is tinycc's own header (operator words
-  in yasc).  c_header blocks remain only for what has no yasc form: sys/cdefs'
+  macros are attribute aliases (sys/_attrs, sys/cdefs); stdlib's const-keeping
+  strto* are `const?` parameters, whose _Generic twin tcc writes; <iso646.h> is
+  tinycc's own header (operator words in yasc).  c_header blocks remain only for what has no yasc form: sys/cdefs'
   `__BEGIN_DECLS` (C++ linkage), `__CONCAT`/`__STRING` (pasting) and a host
   libc's `__THROW`; sys/stat's `st_atime` members; sys/syscall/core's C
   prototypes.
@@ -212,11 +211,11 @@ which path the module author used.
 emits *named exports*; `UINT64_C` is a *generator the caller uses*
 (`uint64_t x = UINT64_C(5);`) and must be a **constant expression** (static
 initializers, array bounds, `#if`) — so it cannot be a function, and a generic
-(which emits named things) does not fit it. Its first-class home is a
-**constant-expression function** (`cexpr`): a function that is also a constant
-expression. `cexpr` is the home for `UINT64_C`, `INT32_C`, `ELF32_ST_INFO`,
-`ELF32_R_INFO`. Until `cexpr` lands, those stay macros in the hand-written header
-(the `stdint` choice). Designing `cexpr` is a separate step from the generic.
+(which emits named things) does not fit it. Its home is the **constexpr
+function** (since 2026-11-30), and the pasted suffix is a **`literal`
+parameter** (2026-12-01): `constexpr unsigned long long UINT64_C(literal unsigned
+long long c) { return c; }`, whose C header is `#define UINT64_C(c) c ## ULL`
+(stdint.yc; tinycc docs/yasc_modules.md "Constexpr functions").
 
 **Open questions (resolve before implementing).**
 - **The name-composition operator.** `prefix ## _add` reuses the familiar `##`, but

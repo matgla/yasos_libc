@@ -7,7 +7,9 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_UNISTD_MISC_H
 #define YASC_MODULE_UNISTD_MISC_H
-#include <sys/types.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <endian.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -25,9 +27,13 @@
 #endif
 #endif
 
+
 #ifdef __YASC__
 #pragma yasc import unistd.misc
 #else
+typedef __SIZE_TYPE__ size_t;
+typedef intptr_t ssize_t;
+int isatty(int fd);
 __yasc_unimplemented("the kernel keeps no terminal names") char * ttyname(int fd);
 __yasc_unimplemented("the kernel keeps no terminal names") int ttyname_r(int fd, char buf[], size_t size);
 int gethostname(char name[], size_t size) __attribute__((__nonnull__(1)));

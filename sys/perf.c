@@ -21,7 +21,7 @@
  */
 
 #include "sys/perf.h"
-#include "sys/syscall.h"
+#include <private/internal/__syscall.h>
 
 #include <stdio.h>
 

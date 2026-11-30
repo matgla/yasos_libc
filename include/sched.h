@@ -18,12 +18,20 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+/* sys.types: */
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
 /* C header of yasc module sched (sched.yc), written by tcc -fmodule-header.
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_SCHED_H
 #define YASC_MODULE_SCHED_H
+#include <stdint.h>
+#include <stddef.h>
+#include <endian.h>
 #include <sys/types.h>
-#include <sys/_time.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -41,29 +49,43 @@
 #endif
 #endif
 
+
 #define SCHED_OTHER 0
 #define SCHED_FIFO 1
 #define SCHED_RR 2
+#define SCHED_SPORADIC 3
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr SCHED_OTHER
 #pragma tcc yasc_constexpr SCHED_FIFO
 #pragma tcc yasc_constexpr SCHED_RR
+#pragma tcc yasc_constexpr SCHED_SPORADIC
 #endif
 
 #ifdef __YASC__
 #pragma yasc import sched
 #else
+typedef int32_t pid_t;
+#ifndef __yasc_def_sys__time_timespec
+#define __yasc_def_sys__time_timespec
+struct timespec {
+  time_t tv_sec;
+  long tv_nsec;
+};
+#endif
+#ifndef __yasc_def_sched_sched_param
+#define __yasc_def_sched_sched_param
 struct sched_param {
   int sched_priority;
 };
-__yasc_unimplemented("the scheduler takes no policies") int sched_get_priority_max(int policy);
-__yasc_unimplemented("the scheduler takes no policies") int sched_get_priority_min(int policy);
-__yasc_unimplemented("the scheduler takes no policies") int sched_getscheduler(pid_t pid);
-__yasc_unimplemented("the scheduler takes no policies") int sched_setscheduler(pid_t pid, int policy, struct sched_param const * param) __attribute__((__nonnull__(3)));
-__yasc_unimplemented("the scheduler takes no policies") int sched_getparam(pid_t pid, struct sched_param * param) __attribute__((__nonnull__(2)));
-__yasc_unimplemented("the scheduler takes no policies") int sched_setparam(pid_t pid, struct sched_param const * param) __attribute__((__nonnull__(2)));
-__yasc_unimplemented("the scheduler takes no policies") int sched_rr_get_interval(pid_t pid, struct timespec * interval) __attribute__((__nonnull__(2)));
-__yasc_unimplemented("sched_yield is not written yet") int sched_yield(void);
+#endif
+__yasc_unimplemented("no scheduler: no policies to report or set") int sched_get_priority_max(int policy);
+__yasc_unimplemented("no scheduler: no policies to report or set") int sched_get_priority_min(int policy);
+__yasc_unimplemented("no scheduler: no policies to report or set") int sched_getscheduler(pid_t pid);
+__yasc_unimplemented("no scheduler: no policies to report or set") int sched_setscheduler(pid_t pid, int policy, struct sched_param const * param) __attribute__((__nonnull__(3)));
+__yasc_unimplemented("no scheduler: no priorities to report or set") int sched_getparam(pid_t pid, struct sched_param * param) __attribute__((__nonnull__(2)));
+__yasc_unimplemented("no scheduler: no priorities to report or set") int sched_setparam(pid_t pid, struct sched_param const * param) __attribute__((__nonnull__(2)));
+__yasc_unimplemented("no scheduler: no real-time intervals") int sched_rr_get_interval(pid_t pid, struct timespec * interval) __attribute__((__nonnull__(2)));
+__yasc_unimplemented("no scheduler: nothing to yield between") int sched_yield(void);
 #endif
 
 #endif

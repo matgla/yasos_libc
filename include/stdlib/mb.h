@@ -22,7 +22,6 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_STDLIB_MB_H
 #define YASC_MODULE_STDLIB_MB_H
-#include <stddef.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -40,6 +39,7 @@
 #endif
 #endif
 
+
 #define MB_CUR_MAX 1
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr MB_CUR_MAX
@@ -48,6 +48,8 @@
 #ifdef __YASC__
 #pragma yasc import stdlib.mb
 #else
+typedef __SIZE_TYPE__ size_t;
+typedef __WCHAR_TYPE__ wchar_t;
 int mbtowc(wchar_t * pwc, char const * s, size_t n);
 __yasc_unimplemented("only mbtowc of the multibyte functions is written") int mblen(char const * s, size_t n);
 __yasc_unimplemented("only mbtowc of the multibyte functions is written") int wctomb(char * s, wchar_t wc);

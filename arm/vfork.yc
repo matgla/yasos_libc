@@ -1,0 +1,80 @@
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* vfork(): saves the caller's registers around _vfork_process
+ * (../unistd/proc.yc).
+ *
+ * The FP save below is compiled in only when this library is built for a part
+ * that HAS an FPU (tcc defines __ARM_FP for any -mfpu other than soft). The
+ * runtime CONTROL.FPCA test cannot stand in for that check: on an FPU-less core
+ * -- a Cortex-M23, or QEMU's mps3-an524 Cortex-M33 model, which has no FPU at
+ * all -- FPCA reads 0, which is exactly the branch that runs the vpush, and the
+ * first vfork() then dies with a NOCP UsageFault (CFSR=0x00080000).
+ *
+ * r3 carries "the frame has {s0-s31} above {r4-r11,lr}" to the kernel
+ * (process_vfork_child in source/arch/armv8-m/context_switch.S), so leaving it
+ * at 0 here is what keeps the two sides agreeing on the frame layout.
+ *
+ * .fpu enables the FP instruction encodings (vpush/vpop) regardless of the
+ * -mfpu the library is built with; whether the FP register file is actually
+ * saved is decided at runtime via CONTROL.FPCA.
+ *
+ * Regular C: a naked function's body is the assembly. */
+
+#pragma tcc c_begin
+int vfork(void);
+
+__attribute__((naked)) int vfork(void) {
+  __asm__ volatile(
+#ifdef __ARM_FP
+    ".fpu fpv5-sp-d16\n"
+#endif
+    "mrs r0, control\n"
+    "tst r0, #4\n"
+    "mov r3, #0\n"
+#ifdef __ARM_FP
+    "bne vfork_omit_fpu\n"
+    "mov r3, #1\n"
+    "vpush {s0-s31}\n"
+    "vfork_omit_fpu:\n"
+#endif
+    "push {r4-r11, lr}\n"
+    "mov r2, sp\n"
+    "push {r0}\n"
+
+    "mov r0, lr\n"
+    "mov r1, r11\n"
+    "bl _vfork_process\n"
+    "pop {r1}\n"
+    "pop {r4-r11, lr}\n"
+#ifdef __ARM_FP
+    "cmp r1, #1\n"
+    "bne vfork_omit_load_fpu\n"
+    "vpop {s0-s31}\n"
+    "vfork_omit_load_fpu:\n"
+#endif
+    "push {r0}\n"
+    "mov r0, #1\n" /* unblock context switch */
+    "svc #0\n"
+    "pop {r0}\n"
+    "bx lr\n"
+  );
+}
+#pragma tcc c_end

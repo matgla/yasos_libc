@@ -28,6 +28,8 @@
 #ifdef __YASC__
 #pragma yasc import internal.dbfile
 #else
+#ifndef __yasc_def_internal_dbfile_db_file
+#define __yasc_def_internal_dbfile_db_file
 struct db_file {
   int fd;
   size_t pos, end;
@@ -35,6 +37,7 @@ struct db_file {
   char * line;
   size_t cap;
 };
+#endif
 int __db_open(struct db_file * db, char const * path, char const * builtin) __attribute__((__nonnull__(1, 2, 3)));
 void __db_close(struct db_file * db) __attribute__((__nonnull__(1)));
 int __db_next_line(struct db_file * db) __attribute__((__nonnull__(1)));

@@ -18,49 +18,66 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* <grp.h> over /etc/group (name:password:gid:member,...); without the file,
- * root is the only group.  setgroups is the kernel's (ENOSYS for now). */
-
 module grp;
 
+/* <grp.h>, POSIX.1-2024: the system's groups read from /etc/group
+ * (name:password:gid:member,...), or root alone when there is no such file.
+ * include/grp.h, written by `make headers`, declares exactly what POSIX puts
+ * in <grp.h>.
+ *
+ * Beyond POSIX, kept where glibc and the BSDs have them because programs here
+ * use them: getgrouplist, setgroups and initgroups (toybox's xwrap.c and
+ * groupadd.c, gnulib in make).  setgroups hands the list to the kernel, which
+ * answers ENOSYS today. */
+
 export public {
-import sys.types *;
+  /* the types <grp.h> declares */
+  import stddef: size_t;
+  import sys.types: gid_t;
 
   struct group {
-    const char *c_api(char *) gr_name;   /* group name */
-    const char *c_api(char *) gr_passwd; /* group password */
-    gid_t gr_gid;                        /* group ID */
-    /* NULL-terminated array of pointers to names of group members */
+    const char *c_api(char *) gr_name;
+    const char *c_api(char *) gr_passwd;
+    gid_t gr_gid;
+    /* NULL-terminated names of the group's members */
     const char *?const *?c_api(char **) gr_mem;
   };
 
-  /* Not found: 0 and *result null (_r), or null with errno unchanged. */
+  /* Not found: null, errno unchanged. */
   struct group *?borrows(static) getgrgid(gid_t gid);
   struct group *?borrows(static) getgrnam(char *name);
-  /* ERANGE: buf too small.  inout, not out buf[size]: tinycc
-   * docs/bugs/yasc-c-header-forward-bound.md */
-  int getgrgid_r(gid_t gid, out struct group *grp, inout char *buf, size_t size,
+
+  /* The entry is laid out in BUF: ERANGE when SIZE does not fit it and *RESULT
+   * stays null; otherwise 0 and *RESULT is GRP. */
+  int getgrgid_r(gid_t gid, out struct group *grp, ?out char buf[size],
+                 size_t size,
                  out struct group *?borrows(grp) *result);
-  int getgrnam_r(char *name, out struct group *grp, inout char *buf, size_t size,
+  int getgrnam_r(char *name, out struct group *grp, ?out char buf[size],
+                 size_t size,
                  out struct group *?borrows(grp) *result);
 
+  /* --- every entry, in the file's order --- */
   struct group *?borrows(static) getgrent(void);
   void setgrent(void);
   void endgrent(void);
 
-  /* not POSIX (BSD, glibc) */
-  int getgrouplist(char *user, gid_t group, inout gid_t *?groups, inout int *ngroups);
+  /* Beyond POSIX (see the note above): glibc's and the BSDs' */
+  int getgrouplist(char *user, gid_t group, inout gid_t *?groups,
+                   inout int *ngroups);
   int setgroups(size_t size, gid_t list[?size]);
   int initgroups(char *user, gid_t group);
 }
 
-import internal.dbfile *;
+import internal.dbfile: db_file, __db_open, __db_close, __db_next_line,
+                        __db_fields, __db_id;
 import errno *;
+import limits: NGROUPS_MAX;
 import stdint: uintptr_t;
 import stdlib.malloc: realloc, free;
-import string: memcpy, strcmp, strlen, strncmp;
-import sys.syscall.core: sys_setgroups, trigger_syscall;
-import sys.syscall.proc: setgroups_context;
+import string.mem: memcpy;
+import string.str: strcmp, strlen, strncmp;
+import internal.syscall.core: sys_setgroups, trigger_syscall;
+import internal.syscall.proc: setgroups_context;
 
 const char group_path[] = "/etc/group";
 const char builtin_groups[] = "root:x:0:\n";
@@ -80,7 +97,8 @@ bool parse(inout char *line, out struct fields *f) {
   size_t at[4] = {};
   size_t end = 0;
   unsigned long gid = 0;
-  if (!__db_fields(line, 4, at, &end) || !__db_id(line + at[2], cast<trunc(gid_t)>(-1), &gid))
+  if (!__db_fields(line, 4, at, &end) ||
+      !__db_id(line + at[2], cast<trunc(gid_t)>(-1), &gid))
     return false;
   f->passwd = at[1];
   f->members = at[3];
@@ -106,11 +124,14 @@ size_t count_members(char *s) {
 
 /* worst case, buffer misaligned */
 size_t entry_size(char *line, struct fields *f) {
-  return alignof(char *view) - 1 + (count_members(line + f->members) + 1) * sizeof(char *view) + f->end + 1;
+  return alignof(
+      char *view) - 1 + (count_members(line + f->members) + 1) * sizeof(
+          char *view) + f->end + 1;
 }
 
 /* gr_mem array, then the strings: 0, or ERANGE */
-int fill(char *line, struct fields *f, out struct group *grp, inout char buf[size], size_t size) {
+int fill(char *line, struct fields *f, out struct group *grp,
+         ?out char buf[size], size_t size) {
   const size_t nmem = count_members(line + f->members);
   const size_t misalign = cast<addr(uintptr_t)>(buf) % alignof(char *view);
   const size_t pad = misalign ? alignof(char *view) - misalign : 0;
@@ -145,7 +166,8 @@ int fill(char *line, struct fields *f, out struct group *grp, inout char buf[siz
 }
 
 /* by NAME, or by GID when NAME is null: 1, 0 not found, or -errno */
-int find(inout struct db_file *gf, char *?name, gid_t gid, out struct fields *f) {
+int find(inout struct db_file *gf, char *?name, gid_t gid,
+         out struct fields *f) {
   *f = (struct fields){};
   for (;;) {
     const int r = __db_next_line(gf);
@@ -159,8 +181,9 @@ int find(inout struct db_file *gf, char *?name, gid_t gid, out struct fields *f)
   }
 }
 
-int lookup_r(char *?name, gid_t gid, out struct group *grp, inout char *buf, size_t size,
-                    out struct group *?borrows(grp) *result) {
+int lookup_r(char *?name, gid_t gid, out struct group *grp, ?out char buf[size],
+             size_t size,
+             out struct group *?borrows(grp) *result) {
   *result = nullptr;
   *grp = (struct group){};
   const int saved = errno;
@@ -183,13 +206,15 @@ int lookup_r(char *?name, gid_t gid, out struct group *grp, inout char *buf, siz
   return err;
 }
 
-int getgrnam_r(char *name, out struct group *grp, inout char *buf, size_t size,
+int getgrnam_r(char *name, out struct group *grp, ?out char buf[size],
+               size_t size,
                out struct group *?borrows(grp) *result) {
   *result = nullptr;
   return lookup_r(name, 0, grp, buf, size, result);
 }
 
-int getgrgid_r(gid_t gid, out struct group *grp, inout char *buf, size_t size,
+int getgrgid_r(gid_t gid, out struct group *grp, ?out char buf[size],
+               size_t size,
                out struct group *?borrows(grp) *result) {
   *result = nullptr;
   return lookup_r(nullptr, gid, grp, buf, size, result);
@@ -197,7 +222,8 @@ int getgrgid_r(gid_t gid, out struct group *grp, inout char *buf, size_t size,
 
 /* the entry getgrnam, getgrgid and getgrent return */
 const char *?no_members[] = {nullptr};
-struct group static_group = {.gr_name = "", .gr_passwd = "", .gr_gid = 0, .gr_mem = no_members};
+struct group static_group =
+    {.gr_name = "", .gr_passwd = "", .gr_gid = 0, .gr_mem = no_members};
 char *?owned(free) static_buf;
 size_t static_size;
 
@@ -302,7 +328,8 @@ struct group *?borrows(static) getgrent(void) {
 }
 
 /* glibc's semantics; a read error ends the list early */
-int getgrouplist(char *user, gid_t group, inout gid_t *?groups, inout int *ngroups) {
+int getgrouplist(char *user, gid_t group, inout gid_t *?groups,
+                 inout int *ngroups) {
   const int room = *ngroups;
   int n = 0;
   if (groups && room > 0)

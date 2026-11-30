@@ -20,49 +20,331 @@
 
 module sys.socket;
 
-export public {
-#include <sys/_attrs.h>
+/* <sys/socket.h> (POSIX.1-2024).  The kernel has no network stack, so every
+ * call fails with ENOSYS; the types, constants and CMSG_* are complete. */
 
-#include <netinet/in.h>
-#include <sys/types.h>
+export public {
+  import stddef: size_t;
+  import sys.types: ssize_t;
+  import netinet.in: sa_family_t;
+  import sys.uio: iovec;
+
+  typedef unsigned int socklen_t;
 
   struct sockaddr {
     sa_family_t sa_family; /* Address family */
     char sa_data[];        /* Socket address */
   };
 
+  /* 128 bytes, aligned for any address family's structure */
   struct sockaddr_storage {
     sa_family_t ss_family; /* Address family */
+    char __ss_padding[128 - sizeof(sa_family_t) - sizeof(long long)];
+    long long __ss_align;
   };
 
-  typedef unsigned int socklen_t;
+  struct msghdr {
+    void *?msg_name;       /* optional address */
+    socklen_t msg_namelen; /* size of the address */
+    struct iovec *?msg_iov;
+    int msg_iovlen;     /* elements in msg_iov */
+    void *?msg_control; /* ancillary data */
+    socklen_t msg_controllen;
+    int msg_flags; /* flags of a received message */
+  };
 
-  int ?owned(close) socket(int domain, int type, int protocol);
-  int listen(int view sockfd, int backlog);
-  /* the connection's own descriptor; ADDR and ADDRLEN may be null together */
-  /* a new connection, which the listening socket does not own: closing one
-     leaves the other open */
-  int ?owned(close) accept(int view sockfd, out struct sockaddr *?addr, inout socklen_t *?addrlen);
-  int setsockopt(int view socket, int level, int option_name, void *option_value,
-                 socklen_t option_len);
-  int bind(int view sockfd, struct sockaddr *addr, socklen_t addrlen);
-  int connect(int view sockfd, struct sockaddr *addr, socklen_t addrlen);
-  int shutdown(int view sockfd, int how);
-  /* DEST_ADDR may be null on a connected socket */
-  ssize_t sendto(int view socket, void message[length], size_t length, int flags,
-                 struct sockaddr *?dest_addr, socklen_t dest_len);
-  /* ADDRESS and ADDRESS_LEN may be null together */
-  ssize_t recvfrom(int view socket, out void buffer[length], size_t length, int flags,
-                   out struct sockaddr *?address, inout socklen_t *?address_len);
+  /* the header of one ancillary data object; its data follows */
+  struct cmsghdr {
+    socklen_t cmsg_len; /* bytes, this header included */
+    int cmsg_level;
+    int cmsg_type;
+  };
 
+  struct linger {
+    int l_onoff;  /* whether SO_LINGER is on */
+    int l_linger; /* seconds */
+  };
+
+  /* socket() types, and the flags or-ed into them (Linux's numbers) */
+  constexpr int SOCK_STREAM = 1;
+  constexpr int SOCK_DGRAM = 2;
+  constexpr int SOCK_RAW = 3;
+  constexpr int SOCK_SEQPACKET = 5;
+  constexpr int SOCK_NONBLOCK = 04000;
+  constexpr int SOCK_CLOEXEC = 02000000;
+  constexpr int SOCK_CLOFORK = 040000000;
+
+  /* address families */
+  constexpr int AF_UNSPEC = 0;
+  constexpr int AF_UNIX = 1;
+  constexpr int AF_INET = 2;
+  constexpr int AF_INET6 = 10;
+
+  /* setsockopt() level and options */
   constexpr int SOL_SOCKET = 1;
-
+  constexpr int SO_DEBUG = 1;
   constexpr int SO_REUSEADDR = 2;
+  constexpr int SO_TYPE = 3;
+  constexpr int SO_ERROR = 4;
+  constexpr int SO_DONTROUTE = 5;
+  constexpr int SO_BROADCAST = 6;
+  constexpr int SO_SNDBUF = 7;
+  constexpr int SO_RCVBUF = 8;
+  constexpr int SO_KEEPALIVE = 9;
+  constexpr int SO_OOBINLINE = 10;
+  constexpr int SO_LINGER = 13;
+  constexpr int SO_RCVLOWAT = 18;
+  constexpr int SO_SNDLOWAT = 19;
+  constexpr int SO_RCVTIMEO = 20;
+  constexpr int SO_SNDTIMEO = 21;
+  constexpr int SO_ACCEPTCONN = 30;
+  constexpr int SO_PROTOCOL = 38;
+  constexpr int SO_DOMAIN = 39;
 
+  /* listen() */
+  constexpr int SOMAXCONN = 4096;
+
+  /* send and receive flags */
+  constexpr int MSG_OOB = 0x1;
+  constexpr int MSG_PEEK = 0x2;
+  constexpr int MSG_DONTROUTE = 0x4;
+  constexpr int MSG_CTRUNC = 0x8;
+  constexpr int MSG_TRUNC = 0x20;
+  constexpr int MSG_EOR = 0x80;
+  constexpr int MSG_WAITALL = 0x100;
+  constexpr int MSG_NOSIGNAL = 0x4000;
+  constexpr int MSG_CMSG_CLOFORK = 0x08000000;
+  constexpr int MSG_CMSG_CLOEXEC = 0x40000000;
+
+  /* cmsg_type at SOL_SOCKET */
+  constexpr int SCM_RIGHTS = 1;
+
+  /* shutdown() */
   constexpr int SHUT_RD = 0;
   constexpr int SHUT_WR = 1;
   constexpr int SHUT_RDWR = 2;
 
-  constexpr int AF_INET = 2;
-  constexpr int AF_INET6 = 10;
+  /* --- ancillary data --- */
+  /* LENGTH bytes of data with their header, and with the padding after them */
+  constexpr size_t CMSG_LEN(size_t length) {
+    return sizeof(struct cmsghdr) + length;
+  }
+  constexpr size_t CMSG_SPACE(size_t length) {
+    return sizeof(struct cmsghdr) +
+        ((length + sizeof(size_t) - 1) & ~(sizeof(size_t) - 1));
+  }
+  inline inout unsigned char *borrows(cmsg) CMSG_DATA(
+      inout struct cmsghdr *cmsg) {
+    unsafe {
+      return cast<ptr(unsigned char *)>(cmsg + 1);
+    }
+  }
+  inline inout struct cmsghdr *?borrows(mhdr) CMSG_FIRSTHDR(
+      inout struct msghdr *mhdr) {
+    if (mhdr->msg_controllen < sizeof(struct cmsghdr))
+      return nullptr;
+    unsafe {
+      return cast<ptr(struct cmsghdr *), align>(mhdr->msg_control);
+    }
+  }
+  /* the header after CMSG (the first for a null one), null after the last */
+  inline inout struct cmsghdr *?borrows(mhdr) CMSG_NXTHDR(inout struct msghdr *mhdr,
+                                                          inout struct cmsghdr *?cmsg) {
+    if (cmsg == nullptr)
+      return CMSG_FIRSTHDR(mhdr);
+    if (cmsg->cmsg_len < sizeof(struct cmsghdr))
+      return nullptr;
+    unsafe {
+      auto base = cast<ptr(unsigned char *)>(mhdr->msg_control);
+      auto here = cast<ptr(unsigned char *)>(cmsg);
+      const size_t used = cast<int(size_t)>(here - base);
+      const size_t step =
+          (cmsg->cmsg_len + sizeof(size_t) - 1) & ~(sizeof(size_t) - 1);
+      if (used + step + sizeof(struct cmsghdr) > mhdr->msg_controllen)
+        return nullptr;
+      return cast<ptr(struct cmsghdr *), align>(here + step);
+    }
+  }
+
+  /* --- connections --- */
+  @unimplemented("there is no network stack yet")
+  int ?owned(close) socket(int domain, int type, int protocol);
+  @unimplemented("there is no network stack yet")
+  int socketpair(int domain, int type, int protocol, ?out int sv[2]);
+  @unimplemented("there is no network stack yet")
+  int bind(int view sockfd, struct sockaddr *addr, socklen_t addrlen);
+  @unimplemented("there is no network stack yet")
+  int connect(int view sockfd, struct sockaddr *addr, socklen_t addrlen);
+  @unimplemented("there is no network stack yet")
+  int listen(int view sockfd, int backlog);
+  @unimplemented("there is no network stack yet")
+  int ?owned(close) accept(int view sockfd, ?out struct sockaddr *?addr,
+                           inout socklen_t *?addrlen);
+  @unimplemented("there is no network stack yet")
+  int ?owned(close) accept4(int view sockfd, ?out struct sockaddr *?addr,
+                            inout socklen_t *?addrlen, int flags);
+  @unimplemented("there is no network stack yet")
+  int shutdown(int view sockfd, int how);
+  @unimplemented("there is no network stack yet")
+  int sockatmark(int view sockfd);
+
+  /* --- names and options --- */
+  @unimplemented("there is no network stack yet")
+  int getsockname(int view sockfd, ?out struct sockaddr *addr,
+                  inout socklen_t *addrlen);
+  @unimplemented("there is no network stack yet")
+  int getpeername(int view sockfd, ?out struct sockaddr *addr,
+                  inout socklen_t *addrlen);
+  @unimplemented("there is no network stack yet")
+  int getsockopt(int view socket, int level, int option_name,
+                 ?out void *option_value, inout socklen_t *option_len);
+  @unimplemented("there is no network stack yet")
+  int setsockopt(int view socket, int level, int option_name,
+                 void *option_value,
+                 socklen_t option_len);
+
+  /* --- data --- */
+  @unimplemented("there is no network stack yet")
+  ssize_t send(int view socket, void message[length], size_t length, int flags);
+  @unimplemented("there is no network stack yet")
+  ssize_t sendto(int view socket, void message[length], size_t length,
+                 int flags,
+                 struct sockaddr *?dest_addr, socklen_t dest_len);
+  @unimplemented("there is no network stack yet")
+  ssize_t sendmsg(int view socket, struct msghdr *message, int flags);
+  @unimplemented("there is no network stack yet")
+  ssize_t recv(int view socket, ?out void buffer[length], size_t length,
+               int flags);
+  @unimplemented("there is no network stack yet")
+  ssize_t recvfrom(int view socket, ?out void buffer[length], size_t length,
+                   int flags, ?out struct sockaddr *?address,
+                   inout socklen_t *?address_len);
+  @unimplemented("there is no network stack yet")
+  ssize_t recvmsg(int view socket, inout struct msghdr *message, int flags);
+}
+
+import errno: errno, ENOSYS;
+
+int ?owned(close) socket(int domain, int type, int protocol) {
+  unused(domain, type, protocol);
+  errno = ENOSYS;
+  return -1;
+}
+
+int socketpair(int domain, int type, int protocol, ?out int sv[2]) {
+  unused(domain, type, protocol, sv);
+  errno = ENOSYS;
+  return -1;
+}
+
+int bind(int view sockfd, struct sockaddr *addr, socklen_t addrlen) {
+  unused(sockfd, addr, addrlen);
+  errno = ENOSYS;
+  return -1;
+}
+
+int connect(int view sockfd, struct sockaddr *addr, socklen_t addrlen) {
+  unused(sockfd, addr, addrlen);
+  errno = ENOSYS;
+  return -1;
+}
+
+int listen(int view sockfd, int backlog) {
+  unused(sockfd, backlog);
+  errno = ENOSYS;
+  return -1;
+}
+
+int ?owned(close) accept(int view sockfd, ?out struct sockaddr *?addr,
+                         inout socklen_t *?addrlen) {
+  unused(sockfd, addr, addrlen);
+  errno = ENOSYS;
+  return -1;
+}
+
+int ?owned(close) accept4(int view sockfd, ?out struct sockaddr *?addr,
+                          inout socklen_t *?addrlen, int flags) {
+  unused(sockfd, addr, addrlen, flags);
+  errno = ENOSYS;
+  return -1;
+}
+
+int shutdown(int view sockfd, int how) {
+  unused(sockfd, how);
+  errno = ENOSYS;
+  return -1;
+}
+
+int sockatmark(int view sockfd) {
+  unused(sockfd);
+  errno = ENOSYS;
+  return -1;
+}
+
+int getsockname(int view sockfd, ?out struct sockaddr *addr,
+                inout socklen_t *addrlen) {
+  unused(sockfd, addr, addrlen);
+  errno = ENOSYS;
+  return -1;
+}
+
+int getpeername(int view sockfd, ?out struct sockaddr *addr,
+                inout socklen_t *addrlen) {
+  unused(sockfd, addr, addrlen);
+  errno = ENOSYS;
+  return -1;
+}
+
+int getsockopt(int view socket, int level, int option_name,
+               ?out void *option_value, inout socklen_t *option_len) {
+  unused(socket, level, option_name, option_value, option_len);
+  errno = ENOSYS;
+  return -1;
+}
+
+int setsockopt(int view socket, int level, int option_name, void *option_value,
+               socklen_t option_len) {
+  unused(socket, level, option_name, option_value, option_len);
+  errno = ENOSYS;
+  return -1;
+}
+
+ssize_t send(int view socket, void message[length], size_t length, int flags) {
+  unused(socket, message, length, flags);
+  errno = ENOSYS;
+  return -1;
+}
+
+ssize_t sendto(int view socket, void message[length], size_t length, int flags,
+               struct sockaddr *?dest_addr, socklen_t dest_len) {
+  unused(socket, message, length, flags, dest_addr, dest_len);
+  errno = ENOSYS;
+  return -1;
+}
+
+ssize_t sendmsg(int view socket, struct msghdr *message, int flags) {
+  unused(socket, message, flags);
+  errno = ENOSYS;
+  return -1;
+}
+
+ssize_t recv(int view socket, ?out void buffer[length], size_t length,
+             int flags) {
+  unused(socket, buffer, length, flags);
+  errno = ENOSYS;
+  return -1;
+}
+
+ssize_t recvfrom(int view socket, ?out void buffer[length], size_t length,
+                 int flags, ?out struct sockaddr *?address,
+                 inout socklen_t *?address_len) {
+  unused(socket, buffer, length, flags, address, address_len);
+  errno = ENOSYS;
+  return -1;
+}
+
+ssize_t recvmsg(int view socket, inout struct msghdr *message, int flags) {
+  unused(socket, message, flags);
+  errno = ENOSYS;
+  return -1;
 }

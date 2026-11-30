@@ -27,11 +27,12 @@
 
 #include "utest.h"
 
-char *borrows(static) sut_nl_langinfo(int item);
-char *borrows(static) sut_nl_langinfo_l(int item, char *?locale);
+const char *borrows(static) sut_nl_langinfo(nl_item item);
+const char *borrows(static) sut_nl_langinfo_l(nl_item item, locale_t locale);
 
 UTEST(langinfo, codeset_of_this_c_locale) {
-  ASSERT_STREQ("UTF-8", sut_nl_langinfo(CODESET));
+  /* one byte, one character (MB_CUR_MAX 1): not UTF-8 */
+  ASSERT_STREQ("US-ASCII", sut_nl_langinfo(CODESET));
 }
 
 UTEST(langinfo, date_and_time_formats) {
@@ -73,8 +74,54 @@ UTEST(langinfo, unknown_items_are_empty) {
   ASSERT_STREQ("", sut_nl_langinfo(ALT_DIGITS));
 }
 
+UTEST(langinfo, every_day_and_month_name) {
+  const char *days[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+  for (int i = 0; i < 7; i++)
+    ASSERT_STREQ(days[i], sut_nl_langinfo(DAY_1 + i));
+  const char *abdays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+  for (int i = 0; i < 7; i++)
+    ASSERT_STREQ(abdays[i], sut_nl_langinfo(ABDAY_1 + i));
+  const char *months[] = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
+  for (int i = 0; i < 12; i++)
+    ASSERT_STREQ(months[i], sut_nl_langinfo(MON_1 + i));
+  const char *abmonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+  for (int i = 0; i < 12; i++)
+    ASSERT_STREQ(abmonths[i], sut_nl_langinfo(ABMON_1 + i));
+}
+
+UTEST(langinfo, the_time_format_with_am_and_pm) {
+  ASSERT_STREQ("%I:%M:%S %p", sut_nl_langinfo(T_FMT_AMPM));
+}
+
+UTEST(langinfo, the_c_locale_has_no_eras_or_alternative_names) {
+  /* POSIX XBD 7.3.5: not available in the POSIX locale */
+  ASSERT_STREQ("", sut_nl_langinfo(ERA_D_FMT));
+  ASSERT_STREQ("", sut_nl_langinfo(ERA_D_T_FMT));
+  ASSERT_STREQ("", sut_nl_langinfo(ERA_T_FMT));
+  for (int i = 0; i < 12; i++) {
+    ASSERT_STREQ("", sut_nl_langinfo(ALTMON_1 + i));
+    ASSERT_STREQ("", sut_nl_langinfo(ABALTMON_1 + i));
+  }
+}
+
+UTEST(langinfo, the_currency_symbol_is_empty) {
+  /* no symbol; the '-' says where one would go */
+  ASSERT_STREQ("-", sut_nl_langinfo(CRNCYSTR));
+}
+
+UTEST(langinfo, the_items_are_distinct_and_numbered_in_runs) {
+  ASSERT_EQ(DAY_1 + 6, DAY_7);
+  ASSERT_EQ(MON_1 + 11, MON_12);
+  ASSERT_EQ(ALTMON_1 + 11, ALTMON_12);
+  ASSERT_EQ(ABALTMON_1 + 11, ABALTMON_12);
+  ASSERT_GT(ALTMON_1, ERA_T_FMT);
+  ASSERT_EQ(ALTMON_12 + 1, ABALTMON_1);
+}
+
 UTEST(langinfo, the_locale_argument_changes_nothing) {
   /* only the C locale exists: nl_langinfo_l answers as nl_langinfo does */
-  ASSERT_STREQ(sut_nl_langinfo(D_FMT), sut_nl_langinfo_l(D_FMT, nullptr));
-  ASSERT_STREQ(sut_nl_langinfo(MON_5), sut_nl_langinfo_l(MON_5, nullptr));
+  ASSERT_STREQ(sut_nl_langinfo(D_FMT),
+               sut_nl_langinfo_l(D_FMT, LC_GLOBAL_LOCALE));
+  ASSERT_STREQ(sut_nl_langinfo(MON_5),
+               sut_nl_langinfo_l(MON_5, LC_GLOBAL_LOCALE));
 }

@@ -72,7 +72,6 @@ char *borrows(d) c_strcpy(out char *d, char *s)
   }
 }
 char *borrows(d) c_strlcpy(out char *d, char *s) { @discard(strlcpy(d, s, 8)); @discard(strlcat(d, s, 8)); return d; }
-const char *?borrows(d) c_inet_ntop(void *s, out char *d) { return inet_ntop(AF_INET, s, d, 16); }
 int c_getlogin(void) { char *?l = getlogin(); return l ? *l : 0; }
 int c_accept(void) { int ?owned(close) s = socket(AF_INET, 1, 0); if (s < 0) return -1; if (listen(s, 1)) { @discard(close(s)); return -1; } int ?owned(close) c = accept(s, nullptr, nullptr); if (c >= 0) @discard(close(c)); @discard(close(s)); return 0; }
 /* a plain int (pipe's, until owned out-parameters) and a constant */

@@ -3,11 +3,35 @@
 // Modified by:
 // Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
 
+/* stdint: */
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
 /* C header of yasc module unistd.proc (proc.yc), written by tcc -fmodule-header.
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_UNISTD_PROC_H
 #define YASC_MODULE_UNISTD_PROC_H
-#include <sys/types.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <endian.h>
+#include <limits.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -25,9 +49,11 @@
 #endif
 #endif
 
+
 #ifdef __YASC__
 #pragma yasc import unistd.proc
 #else
+typedef int32_t pid_t;
 extern char * * environ;
 pid_t vfork(void);
 __yasc_unimplemented("no MMU: use vfork() and exec") pid_t fork(void);
@@ -52,8 +78,8 @@ __yasc_unimplemented("no process groups") int tcsetpgrp(int fd, pid_t pgrp);
 __yasc_unimplemented("no scheduler priorities") int nice(int incr);
 __yasc_unimplemented("no timer signals") unsigned alarm(unsigned seconds);
 int pause(void);
-int sleep(int n);
-int usleep(int n);
+unsigned sleep(unsigned seconds);
+int usleep(unsigned usec);
 #endif
 
 #endif

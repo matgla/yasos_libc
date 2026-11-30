@@ -75,8 +75,7 @@ export public {
   int mprotect(inout void *addr, size_t len, int prot);
 }
 
-import syscalls;
-#include <sys/syscall.h>
+import internal.syscall *;
 
 /* A mapping's address is not an object: it is a page-aligned hint in or out of
  * the kernel's own address space, and <sys/mman.h> declares these in C too. */

@@ -24,11 +24,33 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_SYS_PERF_H
 #define YASC_MODULE_SYS_PERF_H
-#include <sys/syscall.h>
 
 #ifdef __YASC__
 #pragma yasc import sys.perf
 #else
+#ifndef __yasc_def_sys_perf_perf_syscall_entry
+#define __yasc_def_sys_perf_perf_syscall_entry
+typedef struct perf_syscall_entry {
+  unsigned int syscall_id;
+  unsigned int call_count;
+  unsigned long long total_cycles;
+  unsigned long long handler_cycles;
+  unsigned int max_cycles;
+  unsigned int bytes;
+} perf_syscall_entry;
+#endif
+#ifndef __yasc_def_sys_perf_perf_dump_context
+#define __yasc_def_sys_perf_perf_dump_context
+typedef struct perf_dump_context {
+  perf_syscall_entry * entries;
+  int max_entries;
+  int * num_entries;
+  int reset;
+  unsigned int cycles_per_us;
+  unsigned int dropped;
+  unsigned long long load_us;
+} perf_dump_context;
+#endif
 int perf_dump(perf_syscall_entry * entries, int max_entries, int * num_entries, int reset);
 int perf_dump_ctx(perf_dump_context * context) __attribute__((__nonnull__(1)));
 void perf_dump_print(int reset);

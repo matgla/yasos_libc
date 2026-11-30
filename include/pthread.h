@@ -18,13 +18,23 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+/* sys.types: */
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
 /* C header of yasc module pthread (pthread.yc), written by tcc -fmodule-header.
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_PTHREAD_H
 #define YASC_MODULE_PTHREAD_H
-#include <sched.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <endian.h>
 #include <sys/types.h>
 #include <sys/_time.h>
+#include <sched.h>
+#include <time.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -42,17 +52,25 @@
 #endif
 #endif
 
+#define PTHREAD_NULL 0ul
+
 #define PTHREAD_CREATE_JOINABLE 0
 #define PTHREAD_CREATE_DETACHED 1
 #define PTHREAD_INHERIT_SCHED 0
 #define PTHREAD_EXPLICIT_SCHED 1
 #define PTHREAD_SCOPE_SYSTEM 0
 #define PTHREAD_SCOPE_PROCESS 1
+#define PTHREAD_PROCESS_PRIVATE 0
+#define PTHREAD_PROCESS_SHARED 1
+
+#define PTHREAD_ONCE_INIT {0}
+
 #define PTHREAD_CANCEL_ENABLE 0
 #define PTHREAD_CANCEL_DISABLE 1
 #define PTHREAD_CANCEL_DEFERRED 0
 #define PTHREAD_CANCEL_ASYNCHRONOUS 1
 #define PTHREAD_CANCELED ((void *)-1)
+
 #define PTHREAD_MUTEX_NORMAL 0
 #define PTHREAD_MUTEX_RECURSIVE 1
 #define PTHREAD_MUTEX_ERRORCHECK 2
@@ -62,21 +80,24 @@
 #define PTHREAD_PRIO_NONE 0
 #define PTHREAD_PRIO_INHERIT 1
 #define PTHREAD_PRIO_PROTECT 2
-#define PTHREAD_PROCESS_PRIVATE 0
-#define PTHREAD_PROCESS_SHARED 1
-#define PTHREAD_BARRIER_SERIAL_THREAD -1
-#define PTHREAD_NULL 0ul
-#define PTHREAD_ONCE_INIT {0}
 #define PTHREAD_MUTEX_INITIALIZER {{0}}
+
 #define PTHREAD_COND_INITIALIZER {{0}}
+
 #define PTHREAD_RWLOCK_INITIALIZER {{0}}
+
+#define PTHREAD_BARRIER_SERIAL_THREAD -1
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr PTHREAD_NULL
 #pragma tcc yasc_constexpr PTHREAD_CREATE_JOINABLE
 #pragma tcc yasc_constexpr PTHREAD_CREATE_DETACHED
 #pragma tcc yasc_constexpr PTHREAD_INHERIT_SCHED
 #pragma tcc yasc_constexpr PTHREAD_EXPLICIT_SCHED
 #pragma tcc yasc_constexpr PTHREAD_SCOPE_SYSTEM
 #pragma tcc yasc_constexpr PTHREAD_SCOPE_PROCESS
+#pragma tcc yasc_constexpr PTHREAD_PROCESS_PRIVATE
+#pragma tcc yasc_constexpr PTHREAD_PROCESS_SHARED
+#pragma tcc yasc_constexpr PTHREAD_ONCE_INIT
 #pragma tcc yasc_constexpr PTHREAD_CANCEL_ENABLE
 #pragma tcc yasc_constexpr PTHREAD_CANCEL_DISABLE
 #pragma tcc yasc_constexpr PTHREAD_CANCEL_DEFERRED
@@ -91,25 +112,84 @@
 #pragma tcc yasc_constexpr PTHREAD_PRIO_NONE
 #pragma tcc yasc_constexpr PTHREAD_PRIO_INHERIT
 #pragma tcc yasc_constexpr PTHREAD_PRIO_PROTECT
-#pragma tcc yasc_constexpr PTHREAD_PROCESS_PRIVATE
-#pragma tcc yasc_constexpr PTHREAD_PROCESS_SHARED
-#pragma tcc yasc_constexpr PTHREAD_BARRIER_SERIAL_THREAD
-#pragma tcc yasc_constexpr PTHREAD_NULL
-#pragma tcc yasc_constexpr PTHREAD_ONCE_INIT
 #pragma tcc yasc_constexpr PTHREAD_MUTEX_INITIALIZER
 #pragma tcc yasc_constexpr PTHREAD_COND_INITIALIZER
 #pragma tcc yasc_constexpr PTHREAD_RWLOCK_INITIALIZER
+#pragma tcc yasc_constexpr PTHREAD_BARRIER_SERIAL_THREAD
 #endif
 
 #ifdef __YASC__
 #pragma yasc import pthread
 #else
+typedef unsigned long pthread_t;
+typedef unsigned int pthread_key_t;
+#ifndef __yasc_def_sys_types_pthread_once
+#define __yasc_def_sys_types_pthread_once
+typedef struct pthread_once {
+  int __done;
+} pthread_once_t;
+#endif
+#ifndef __yasc_def_sys_types_pthread_attr
+#define __yasc_def_sys_types_pthread_attr
+typedef struct pthread_attr {
+  long __data[8];
+} pthread_attr_t;
+#endif
+#ifndef __yasc_def_sys_types_pthread_mutex
+#define __yasc_def_sys_types_pthread_mutex
+typedef struct pthread_mutex {
+  long __data[6];
+} pthread_mutex_t;
+#endif
+#ifndef __yasc_def_sys_types_pthread_mutexattr
+#define __yasc_def_sys_types_pthread_mutexattr
+typedef struct pthread_mutexattr {
+  int __flags;
+} pthread_mutexattr_t;
+#endif
+#ifndef __yasc_def_sys_types_pthread_cond
+#define __yasc_def_sys_types_pthread_cond
+typedef struct pthread_cond {
+  long __data[4];
+} pthread_cond_t;
+#endif
+#ifndef __yasc_def_sys_types_pthread_condattr
+#define __yasc_def_sys_types_pthread_condattr
+typedef struct pthread_condattr {
+  int __flags;
+} pthread_condattr_t;
+#endif
+#ifndef __yasc_def_sys_types_pthread_rwlock
+#define __yasc_def_sys_types_pthread_rwlock
+typedef struct pthread_rwlock {
+  long __data[6];
+} pthread_rwlock_t;
+#endif
+#ifndef __yasc_def_sys_types_pthread_rwlockattr
+#define __yasc_def_sys_types_pthread_rwlockattr
+typedef struct pthread_rwlockattr {
+  int __flags;
+} pthread_rwlockattr_t;
+#endif
+#ifndef __yasc_def_sys_types_pthread_barrier
+#define __yasc_def_sys_types_pthread_barrier
+typedef struct pthread_barrier {
+  long __data[4];
+} pthread_barrier_t;
+#endif
+#ifndef __yasc_def_sys_types_pthread_barrierattr
+#define __yasc_def_sys_types_pthread_barrierattr
+typedef struct pthread_barrierattr {
+  int __flags;
+} pthread_barrierattr_t;
+#endif
+typedef volatile int pthread_spinlock_t;
 __yasc_unimplemented("threads are not written yet") int pthread_create(pthread_t * thread, pthread_attr_t const * attr, void * (* start_routine) (void * arg), void * arg) __attribute__((__nonnull__(1, 3)));
 __yasc_unimplemented("threads are not written yet") int pthread_join(pthread_t thread, void * * value_ptr);
 __yasc_unimplemented("threads are not written yet") int pthread_detach(pthread_t thread);
-__yasc_unimplemented("threads are not written yet") __attribute__((__noreturn__)) void pthread_exit(void const * value_ptr);
-__yasc_unimplemented("threads are not written yet") pthread_t pthread_self(void);
-__yasc_unimplemented("threads are not written yet") int pthread_equal(pthread_t t1, pthread_t t2);
+__attribute__((__noreturn__)) void pthread_exit(void * value_ptr);
+pthread_t pthread_self(void);
+int pthread_equal(pthread_t t1, pthread_t t2);
 __yasc_unimplemented("threads are not written yet") int pthread_atfork(void(* prepare) (void), void(* parent) (void), void(* child) (void));
 __yasc_unimplemented("threads are not written yet") int pthread_getcpuclockid(pthread_t thread, clockid_t * clock_id) __attribute__((__nonnull__(2)));
 __yasc_unimplemented("threads are not written yet") int pthread_attr_init(pthread_attr_t * attr) __attribute__((__nonnull__(1)));
@@ -129,11 +209,11 @@ __yasc_unimplemented("threads are not written yet") int pthread_attr_setstacksiz
 __yasc_unimplemented("threads are not written yet") int pthread_attr_getschedparam(pthread_attr_t const * attr, struct sched_param * param) __attribute__((__nonnull__(1, 2)));
 __yasc_unimplemented("threads are not written yet") int pthread_attr_setschedparam(pthread_attr_t * attr, struct sched_param const * param) __attribute__((__nonnull__(1, 2)));
 __yasc_unimplemented("threads are not written yet") int pthread_attr_getstack(pthread_attr_t const * attr, void * * stackaddr, size_t * stacksize) __attribute__((__nonnull__(1, 2, 3)));
-__yasc_unimplemented("threads are not written yet") int pthread_attr_setstack(pthread_attr_t * attr, void const * stackaddr, size_t stacksize) __attribute__((__nonnull__(1, 2)));
+__yasc_unimplemented("threads are not written yet") int pthread_attr_setstack(pthread_attr_t * attr, void * stackaddr, size_t stacksize) __attribute__((__nonnull__(1, 2)));
 __yasc_unimplemented("threads are not written yet") int pthread_getschedparam(pthread_t thread, int * policy, struct sched_param * param) __attribute__((__nonnull__(2, 3)));
 __yasc_unimplemented("threads are not written yet") int pthread_setschedparam(pthread_t thread, int policy, struct sched_param const * param) __attribute__((__nonnull__(3)));
 __yasc_unimplemented("threads are not written yet") int pthread_setschedprio(pthread_t thread, int prio);
-__yasc_unimplemented("threads are not written yet") int pthread_once(pthread_once_t * once_control, void(* init_routine) (void)) __attribute__((__nonnull__(1, 2)));
+int pthread_once(pthread_once_t * once_control, void(* init_routine) (void)) __attribute__((__nonnull__(1, 2)));
 __yasc_unimplemented("threads are not written yet") int pthread_key_create(pthread_key_t * key, void(* destructor) (void * value)) __attribute__((__nonnull__(1)));
 __yasc_unimplemented("threads are not written yet") int pthread_key_delete(pthread_key_t key);
 __yasc_unimplemented("threads are not written yet") void * pthread_getspecific(pthread_key_t key);
@@ -202,6 +282,7 @@ __yasc_unimplemented("threads are not written yet") int pthread_barrierattr_dest
 __yasc_unimplemented("threads are not written yet") int pthread_barrierattr_getpshared(pthread_barrierattr_t const * attr, int * pshared) __attribute__((__nonnull__(1, 2)));
 __yasc_unimplemented("threads are not written yet") int pthread_barrierattr_setpshared(pthread_barrierattr_t * attr, int pshared) __attribute__((__nonnull__(1)));
 __yasc_unimplemented("threads are not written yet") int pthread_spin_init(pthread_spinlock_t * lock, int pshared) __attribute__((__nonnull__(1)));
+__yasc_unimplemented("threads are not written yet") int pthread_spin_destroy(pthread_spinlock_t * lock) __attribute__((__nonnull__(1)));
 __yasc_unimplemented("threads are not written yet") int pthread_spin_lock(pthread_spinlock_t * lock) __attribute__((__nonnull__(1)));
 __yasc_unimplemented("threads are not written yet") int pthread_spin_trylock(pthread_spinlock_t * lock) __attribute__((__nonnull__(1)));
 __yasc_unimplemented("threads are not written yet") int pthread_spin_unlock(pthread_spinlock_t * lock) __attribute__((__nonnull__(1)));

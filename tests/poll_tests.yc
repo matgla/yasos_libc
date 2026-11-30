@@ -22,7 +22,9 @@
  * does the waiting: libc hands it the descriptor array, the count and the
  * timeout unchanged, and the kernel writes revents back through that same
  * array in place. Nothing about poll was tested before: no poll_tests file
- * existed. The struct and the bit values are libc's (include/poll.h): newlib
+ * existed. ppoll is an @unimplemented stub: one test that it fails with
+ * -1/ENOSYS and touches nothing. The struct and the bit values are libc's
+ * (include/poll.h): newlib
  * has its own <poll.h>. */
 
 #include <errno.h>
@@ -46,6 +48,8 @@ typedef struct poll_context {
 } poll_context;
 
 int sut_poll(inout struct pollfd *ufds, unsigned int nfds, int timeout);
+int sut_ppoll(inout struct pollfd *?ufds, unsigned int nfds,
+              struct timespec *?tmo, sigset_t *?sigmask);
 
 /* what the fake answers, and what it writes back through the array. */
 static unsigned int seen_nfds;
@@ -56,7 +60,10 @@ static int answer_result;
 static int answer_err;
 static short answer_revents[4];
 
+static int calls;
+
 static void fake_syscall(int number, void *args, inout syscall_result *result) {
+  calls++;
   if (number == sys_poll) {
     const auto ctx = cast<ptr(const poll_context *)>(args);
     seen_nfds = ctx->nfds;
@@ -73,6 +80,7 @@ static void fake_syscall(int number, void *args, inout syscall_result *result) {
 }
 
 static void reset(int result, int err) {
+  calls = 0;
   seen_nfds = 999u;
   seen_timeout = -9999;
   seen_first_fd = -1;
@@ -151,4 +159,13 @@ UTEST(poll, the_kernels_failure_is_reported) {
   struct pollfd fds[1] = {{4, POLLIN, 0}};
   ASSERT_EQ(-1, sut_poll(fds, 1u, 0));
   ASSERT_EQ(38, sut_errno);
+}
+
+UTEST(poll, ppoll_is_not_written) {
+  reset(0, 0);
+  struct pollfd fds[1] = {{4, POLLIN, 0}};
+  ASSERT_EQ(-1, sut_ppoll(fds, 1u, nullptr, nullptr));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, fds[0].revents); /* the stub does not touch the array */
+  ASSERT_EQ(0, calls);          /* nor asks the kernel */
 }

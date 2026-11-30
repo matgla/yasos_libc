@@ -1,0 +1,4 @@
+# <netinet/tcp.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/netinet_tcp.h.html
+TCP_NODELAY
+# check: IPPROTO_TCP

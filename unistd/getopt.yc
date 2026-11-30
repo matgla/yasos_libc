@@ -24,9 +24,9 @@ module unistd.getopt;
  * count on beyond them: optind = 0 starts over (GNU), so does optind = 1
  * after a scan has ended. */
 
-#include <stddef.h>
-
 export public {
+  import stddef: size_t;
+
   /* the option's argument: a pointer into the argv getopt was given */
   char *?optarg;
   /* the next argv element; 1 to start, 0 to start over */
@@ -41,7 +41,7 @@ export public {
   int getopt(int argc, char *?@(c_api(char *const)) argv[], char *optstring);
 }
 
-import syscalls: write;
+import unistd.io: write;
 
 /* the character of argv[optind] getopt looks at next; 0: a new element */
 int optpos;

@@ -18,13 +18,41 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+/* sys._time: */
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
 /* C header of yasc module sys.resource (resource.yc), written by tcc -fmodule-header.
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_SYS_RESOURCE_H
 #define YASC_MODULE_SYS_RESOURCE_H
-#include <sys/time.h>
 #include <sys/types.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <endian.h>
 
+/* attributes C compilers other than tcc may not know */
+#ifndef __yasc_unimplemented
+#if defined(__TINYC__) && defined(__has_attribute)
+#if __has_attribute(__yasc_unimplemented__)
+#define __yasc_unimplemented(why) __attribute__((__yasc_unimplemented__(why)))
+#endif
+#endif
+#ifndef __yasc_unimplemented
+#if defined(__GNUC__) || defined(__clang__) || defined(__TINYC__)
+#define __yasc_unimplemented(why) __attribute__((__deprecated__("unimplemented: " why)))
+#else
+#define __yasc_unimplemented(why)
+#endif
+#endif
+#endif
+
+
+#define PRIO_PROCESS 0
+#define PRIO_PGRP 1
+#define PRIO_USER 2
 #define RUSAGE_SELF 1
 #define RUSAGE_CHILDREN 2
 #define RLIMIT_CPU 0
@@ -45,7 +73,12 @@
 #define RLIMIT_RTTIME 15
 #define RLIM_NLIMITS 16
 #define RLIM_INFINITY (~0ULL)
+#define RLIM_SAVED_MAX (~0ULL)
+#define RLIM_SAVED_CUR (~0ULL)
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr PRIO_PROCESS
+#pragma tcc yasc_constexpr PRIO_PGRP
+#pragma tcc yasc_constexpr PRIO_USER
 #pragma tcc yasc_constexpr RUSAGE_SELF
 #pragma tcc yasc_constexpr RUSAGE_CHILDREN
 #pragma tcc yasc_constexpr RLIMIT_CPU
@@ -66,23 +99,42 @@
 #pragma tcc yasc_constexpr RLIMIT_RTTIME
 #pragma tcc yasc_constexpr RLIM_NLIMITS
 #pragma tcc yasc_constexpr RLIM_INFINITY
+#pragma tcc yasc_constexpr RLIM_SAVED_MAX
+#pragma tcc yasc_constexpr RLIM_SAVED_CUR
 #endif
 
 #ifdef __YASC__
 #pragma yasc import sys.resource
 #else
+#ifndef __yasc_def_sys__time_timeval
+#define __yasc_def_sys__time_timeval
+typedef struct timeval {
+  time_t tv_sec;
+  suseconds_t tv_usec;
+} timeval;
+#endif
+typedef int32_t pid_t;
+typedef int32_t id_t;
 typedef unsigned long long rlim_t;
+#ifndef __yasc_def_sys_resource_rlimit
+#define __yasc_def_sys_resource_rlimit
 typedef struct rlimit {
   rlim_t rlim_cur;
   rlim_t rlim_max;
 } rlimit;
+#endif
+#ifndef __yasc_def_sys_resource_rusage
+#define __yasc_def_sys_resource_rusage
 typedef struct rusage {
   struct timeval ru_utime;
   struct timeval ru_stime;
   long ru_maxrss;
   long ru_ixrss;
 } rusage;
-int getrusage(int who, struct rusage * usage) __attribute__((__nonnull__(2)));
+#endif
+__yasc_unimplemented("the kernel has no process priorities yet") int getpriority(int which, id_t who);
+__yasc_unimplemented("the kernel has no process priorities yet") int setpriority(int which, id_t who, int value);
+__yasc_unimplemented("the kernel does not report resource usage") int getrusage(int who, struct rusage * usage) __attribute__((__nonnull__(2)));
 int getrlimit(int resource, struct rlimit * old_limit) __attribute__((__nonnull__(2)));
 int setrlimit(int resource, struct rlimit const * new_limit) __attribute__((__nonnull__(2)));
 int prlimit(pid_t pid, int resource, struct rlimit const * new_limit, struct rlimit * old_limit);

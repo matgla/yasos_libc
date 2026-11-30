@@ -20,31 +20,38 @@
 
 module fmtmsg;
 
-/* <fmtmsg.h> (POSIX.1-2024, XSI): formatted messages on standard error or
- * the console.  Not written yet. */
+/* <fmtmsg.h> (POSIX.1-2024, XSI option): formatted messages on standard error
+ * or the system console.  A small single-topic header: one module, no parts.
+ * fmtmsg() is not written yet, so it is a stub marked @unimplemented (every
+ * call warns, -Wunimplemented-call); fprintf is the path that works here.  The
+ * constants are POSIX's: their names and types as the page's table gives them,
+ * the MM_* bit values System V's, which every implementation uses. */
 
 export public {
   /* classification: the source of the condition */
   constexpr long MM_HARD = 0x001;
   constexpr long MM_SOFT = 0x002;
   constexpr long MM_FIRM = 0x004;
+  /* classification: which software detected it */
   constexpr long MM_APPL = 0x008;
   constexpr long MM_UTIL = 0x010;
   constexpr long MM_OPSYS = 0x020;
+  /* classification: whether the application can recover */
   constexpr long MM_RECOVER = 0x040;
   constexpr long MM_NRECOV = 0x080;
-  /* classification: where to write it */
+  /* classification: where to display the message */
   constexpr long MM_PRINT = 0x100;
   constexpr long MM_CONSOLE = 0x200;
 
-  /* severity */
+  /* severity: MM_NOSEV supplies none, the rest print their word */
   constexpr int MM_NOSEV = 0;
   constexpr int MM_HALT = 1;
   constexpr int MM_ERROR = 2;
   constexpr int MM_WARNING = 3;
   constexpr int MM_INFO = 4;
 
-  /* the null value of each argument */
+  /* the null value of each argument: label, severity, class, text, action, tag
+   * (the page's table: char *, int, long, char *, char *, char *) */
   constexpr char *?MM_NULLLBL = nullptr;
   constexpr int MM_NULLSEV = 0;
   constexpr long MM_NULLMC = 0;
@@ -58,11 +65,14 @@ export public {
   constexpr int MM_NOMSG = 1;
   constexpr int MM_NOCON = 4;
 
-  @unimplemented("fmtmsg is not written yet")
+  @unimplemented("fmtmsg is not written yet: use fprintf")
   int fmtmsg(long classification, char *?label, int severity, char *?text,
              char *?action, char *?tag);
 }
 
+/* The stub writes to neither standard error nor the console and reports
+   complete failure; POSIX's ERRORS section for fmtmsg() is "None", so errno
+   is left alone as well. */
 int fmtmsg(long classification, char *?label, int severity, char *?text,
            char *?action, char *?tag) {
   unused(classification, label, severity, text, action, tag);

@@ -1,0 +1,162 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module string.error;
+
+/* The error and signal messages of <string.h> (POSIX.1-2024).  A part of the
+ * `string` umbrella (string.yc), whose C header holds it. */
+
+export public {
+  import stddef: size_t;
+  import locale: locale_t;
+
+  /* a fixed message, "Unknown error" for an unknown number */
+  char *borrows(static) strerror(int errnum);
+  @unimplemented("only the C locale: use strerror")
+  char *?borrows(static) strerror_l(int errnum, locale_t locale);
+  @unimplemented("not written: use strerror")
+  int strerror_r(int errnum, ?out char buf[buflen], size_t buflen);
+  @unimplemented("signal names are not written")
+  char *?borrows(static) strsignal(int signum);
+}
+
+import errno *;
+
+char *borrows(static) strerror(int errnum) {
+  const char *msg;
+  switch (errnum) {
+  case 0:
+    msg = "Success";
+    break;
+  case EPERM:
+    msg = "Operation not permitted";
+    break;
+  case ENOENT:
+    msg = "No such file or directory";
+    break;
+  case ESRCH:
+    msg = "No such process";
+    break;
+  case EINTR:
+    msg = "Interrupted system call";
+    break;
+  case EIO:
+    msg = "I/O error";
+    break;
+  case ENXIO:
+    msg = "No such device or address";
+    break;
+  case E2BIG:
+    msg = "Argument list too long";
+    break;
+  case ENOEXEC:
+    msg = "Exec format error";
+    break;
+  case EBADF:
+    msg = "Bad file number";
+    break;
+  case ECHILD:
+    msg = "No child processes";
+    break;
+  case EAGAIN:
+    msg = "Try again";
+    break;
+  case ENOMEM:
+    msg = "Out of memory";
+    break;
+  case EACCES:
+    msg = "Permission denied";
+    break;
+  case EFAULT:
+    msg = "Bad address";
+    break;
+  case ENOTBLK:
+    msg = "Block device required";
+    break;
+  case EBUSY:
+    msg = "Device or resource busy";
+    break;
+  case EEXIST:
+    msg = "File exists";
+    break;
+  case EXDEV:
+    msg = "Cross-device link";
+    break;
+  case ENODEV:
+    msg = "No such device";
+    break;
+  case ENOTDIR:
+    msg = "Not a directory";
+    break;
+  case EISDIR:
+    msg = "Is a directory";
+    break;
+  case EINVAL:
+    msg = "Invalid argument";
+    break;
+  case ENFILE:
+    msg = "File table overflow";
+    break;
+  case EMFILE:
+    msg = "Too many open files";
+    break;
+  case ENOTTY:
+    msg = "Not a typewriter";
+    break;
+  case ETXTBSY:
+    msg = "Text file busy";
+    break;
+  case EFBIG:
+    msg = "File too large";
+    break;
+  case ENOSPC:
+    msg = "No space left on device";
+    break;
+  case ESPIPE:
+    msg = "Illegal seek";
+    break;
+  case EROFS:
+    msg = "Read-only file system";
+    break;
+  case EMLINK:
+    msg = "Too many links";
+    break;
+  case EPIPE:
+    msg = "Broken pipe";
+    break;
+  case EDOM:
+    msg = "Math argument out of domain of func";
+    break;
+  case ERANGE:
+    msg = "Math result not representable";
+    break;
+  case ELOOP:
+    msg = "Too many symbolic links encountered";
+    break;
+  default:
+    msg = "Unknown error";
+    break;
+  }
+  /* POSIX keeps strerror's type char * for an interface that predates const:
+     the messages are string literals in flash and stay read-only. */
+  return unsafe_cast<ptr(char *), const>(msg);
+}
+
+char *?borrows(static) strerror_l(int errnum, locale_t locale) {
+  unused(errnum, locale);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+int strerror_r(int errnum, ?out char buf[buflen], size_t buflen) {
+  unused(errnum, buf, buflen);
+  return ENOSYS;
+}
+
+char *?borrows(static) strsignal(int signum) {
+  unused(signum);
+  errno = ENOSYS;
+  return nullptr;
+}

@@ -27,17 +27,17 @@ module math_runtime.ilogb;
  * float widens to double exactly, and long double is double on this target
  * (the ARM EABI): one implementation answers for all three. */
 
-#include <limits.h>
-
 export public {
+  /* ilogb() of zero and of NaN; of an infinity it is INT_MAX */
+  constexpr int FP_ILOGB0 = (-__INT_MAX__);
+  constexpr int FP_ILOGBNAN = __INT_MAX__;
+
   int ilogb(double x);
   int ilogbf(float x);
   int ilogbl(long double x);
 }
 
-/* zero and NaN, as <math.h> (libm) names them; infinity is INT_MAX */
-constexpr int FP_ILOGB0 = -INT_MAX;
-constexpr int FP_ILOGBNAN = INT_MAX;
+import limits: INT_MAX;
 
 constexpr int EXPONENT_BIAS = 1023;
 constexpr unsigned long long FRACTION_MASK = 0x000fffffffffffffull;

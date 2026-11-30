@@ -43,21 +43,21 @@
 #ifdef __YASC__
 #pragma yasc import libintl
 #else
-__yasc_unimplemented("message catalogs are not written yet") char * textdomain(char const * domainname);
-__yasc_unimplemented("message catalogs are not written yet") char * bindtextdomain(char const * domainname, char const * dirname) __attribute__((__nonnull__(1)));
-__yasc_unimplemented("message catalogs are not written yet") char * bind_textdomain_codeset(char const * domainname, char const * codeset) __attribute__((__nonnull__(1)));
-__yasc_unimplemented("message catalogs are not written yet") char * gettext(char const * msgid) __attribute__((__nonnull__(1)));
-__yasc_unimplemented("message catalogs are not written yet") char * gettext_l(char const * msgid, locale_t locale) __attribute__((__nonnull__(1)));
-__yasc_unimplemented("message catalogs are not written yet") char * dgettext(char const * domainname, char const * msgid) __attribute__((__nonnull__(2)));
-__yasc_unimplemented("message catalogs are not written yet") char * dgettext_l(char const * domainname, char const * msgid, locale_t locale) __attribute__((__nonnull__(2)));
-__yasc_unimplemented("message catalogs are not written yet") char * dcgettext(char const * domainname, char const * msgid, int category) __attribute__((__nonnull__(2)));
-__yasc_unimplemented("message catalogs are not written yet") char * dcgettext_l(char const * domainname, char const * msgid, int category, locale_t locale) __attribute__((__nonnull__(2)));
-__yasc_unimplemented("message catalogs are not written yet") char * ngettext(char const * msgid1, char const * msgid2, unsigned long n) __attribute__((__nonnull__(1, 2)));
-__yasc_unimplemented("message catalogs are not written yet") char * ngettext_l(char const * msgid1, char const * msgid2, unsigned long n, locale_t locale) __attribute__((__nonnull__(1, 2)));
-__yasc_unimplemented("message catalogs are not written yet") char * dngettext(char const * domainname, char const * msgid1, char const * msgid2, unsigned long n) __attribute__((__nonnull__(2, 3)));
-__yasc_unimplemented("message catalogs are not written yet") char * dngettext_l(char const * domainname, char const * msgid1, char const * msgid2, unsigned long n, locale_t locale) __attribute__((__nonnull__(2, 3)));
-__yasc_unimplemented("message catalogs are not written yet") char * dcngettext(char const * domainname, char const * msgid1, char const * msgid2, unsigned long n, int category) __attribute__((__nonnull__(2, 3)));
-__yasc_unimplemented("message catalogs are not written yet") char * dcngettext_l(char const * domainname, char const * msgid1, char const * msgid2, unsigned long n, int category, locale_t locale) __attribute__((__nonnull__(2, 3)));
+__yasc_unimplemented("no message catalogs: no text domains to keep") char * textdomain(char const * domainname);
+__yasc_unimplemented("no message catalogs: no text domains to keep") char * bindtextdomain(char const * domainname, char const * dirname);
+__yasc_unimplemented("no message catalogs: no codesets to keep") char * bind_textdomain_codeset(char const * domainname, char const * codeset);
+char * gettext(char const * msgid) __attribute__((__nonnull__(1)));
+char * gettext_l(char const * msgid, locale_t locale) __attribute__((__nonnull__(1)));
+char * dgettext(char const * domainname, char const * msgid) __attribute__((__nonnull__(2)));
+char * dgettext_l(char const * domainname, char const * msgid, locale_t locale) __attribute__((__nonnull__(2)));
+char * dcgettext(char const * domainname, char const * msgid, int category) __attribute__((__nonnull__(2)));
+char * dcgettext_l(char const * domainname, char const * msgid, int category, locale_t locale) __attribute__((__nonnull__(2)));
+char * ngettext(char const * msgid, char const * msgid_plural, unsigned long n) __attribute__((__nonnull__(1, 2)));
+char * ngettext_l(char const * msgid, char const * msgid_plural, unsigned long n, locale_t locale) __attribute__((__nonnull__(1, 2)));
+char * dngettext(char const * domainname, char const * msgid, char const * msgid_plural, unsigned long n) __attribute__((__nonnull__(2, 3)));
+char * dngettext_l(char const * domainname, char const * msgid, char const * msgid_plural, unsigned long n, locale_t locale) __attribute__((__nonnull__(2, 3)));
+char * dcngettext(char const * domainname, char const * msgid, char const * msgid_plural, unsigned long n, int category) __attribute__((__nonnull__(2, 3)));
+char * dcngettext_l(char const * domainname, char const * msgid, char const * msgid_plural, unsigned long n, int category, locale_t locale) __attribute__((__nonnull__(2, 3)));
 #endif
 
 #endif

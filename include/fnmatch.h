@@ -28,16 +28,18 @@
 #define FNM_PERIOD (1 << 2)
 #define FNM_LEADING_DIR (1 << 3)
 #define FNM_CASEFOLD (1 << 4)
-#define FNM_NOMATCH 1
+#define FNM_IGNORECASE FNM_CASEFOLD
 #define FNM_FILE_NAME FNM_PATHNAME
+#define FNM_NOMATCH 1
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr FNM_PATHNAME
 #pragma tcc yasc_constexpr FNM_NOESCAPE
 #pragma tcc yasc_constexpr FNM_PERIOD
 #pragma tcc yasc_constexpr FNM_LEADING_DIR
 #pragma tcc yasc_constexpr FNM_CASEFOLD
-#pragma tcc yasc_constexpr FNM_NOMATCH
+#pragma tcc yasc_constexpr FNM_IGNORECASE
 #pragma tcc yasc_constexpr FNM_FILE_NAME
+#pragma tcc yasc_constexpr FNM_NOMATCH
 #endif
 
 #ifdef __YASC__

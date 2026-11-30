@@ -1,0 +1,125 @@
+# <signal.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/signal.h.html
+SIG_DFL
+SIG_ERR
+SIG_IGN
+pthread_t                       # [CX]
+size_t                          # [CX]
+uid_t                           # [CX]
+struct timespec                 # [CX]
+sig_atomic_t
+sigset_t
+pid_t
+pthread_attr_t                  # [CX]
+struct sigevent                 # [CX]
+SIGEV_NONE                      # [CX]
+SIGEV_SIGNAL                    # [CX]
+SIGEV_THREAD                    # [CX]
+union sigval                    # [CX]
+SIG2STR_MAX                     # [CX]
+SIGABRT
+SIGALRM
+SIGBUS
+SIGCHLD
+SIGCONT
+SIGFPE
+SIGHUP
+SIGILL
+SIGINT
+SIGKILL
+SIGPIPE
+SIGQUIT
+SIGSEGV
+SIGSTOP
+SIGTERM
+SIGTSTP
+SIGTTIN
+SIGTTOU
+SIGUSR1
+SIGUSR2
+SIGWINCH
+SIGSYS                          # [XSI]
+SIGTRAP                         # [XSI]
+SIGURG
+SIGVTALRM                       # [XSI]
+SIGXCPU                         # [XSI]
+SIGXFSZ                         # [XSI]
+struct sigaction                # [CX]
+siginfo_t                       # [CX]
+SIG_BLOCK
+SIG_UNBLOCK
+SIG_SETMASK
+SA_NOCLDSTOP
+SA_ONSTACK
+SA_RESETHAND
+SA_RESTART
+SA_SIGINFO
+SA_NOCLDWAIT
+SA_NODEFER
+SS_ONSTACK
+SS_DISABLE
+MINSIGSTKSZ
+SIGSTKSZ
+mcontext_t                      # [CX]
+ucontext_t                      # [CX]
+stack_t                         # [CX]
+ILL_ILLOPC                      # [CX]
+ILL_ILLOPN                      # [CX]
+ILL_ILLADR                      # [CX]
+ILL_ILLTRP                      # [CX]
+ILL_PRVOPC                      # [CX]
+ILL_PRVREG                      # [CX]
+ILL_COPROC                      # [CX]
+ILL_BADSTK                      # [CX]
+FPE_INTDIV                      # [CX]
+FPE_INTOVF                      # [CX]
+FPE_FLTDIV                      # [CX]
+FPE_FLTOVF                      # [CX]
+FPE_FLTUND                      # [CX]
+FPE_FLTRES                      # [CX]
+FPE_FLTINV                      # [CX]
+FPE_FLTSUB                      # [CX]
+SEGV_MAPERR                     # [CX]
+SEGV_ACCERR                     # [CX]
+BUS_ADRALN                      # [CX]
+BUS_ADRERR                      # [CX]
+BUS_OBJERR                      # [CX]
+TRAP_BRKPT                      # [CX XSI]
+TRAP_TRACE                      # [CX XSI]
+CLD_EXITED                      # [CX XSI]
+CLD_KILLED                      # [CX XSI]
+CLD_DUMPED                      # [CX XSI]
+CLD_TRAPPED                     # [CX XSI]
+CLD_STOPPED                     # [CX XSI]
+CLD_CONTINUED                   # [CX XSI]
+SI_USER                         # [CX XSI]
+SI_QUEUE                        # [CX XSI]
+SI_TIMER                        # [CX XSI]
+SI_ASYNCIO                      # [CX XSI]
+SI_MESGQ                        # [CX XSI]
+kill                            # [CX XSI]
+killpg                          # [CX XSI]
+psiginfo                        # [CX XSI]
+psignal                         # [CX XSI]
+pthread_kill                    # [CX XSI]
+pthread_sigmask                 # [CX XSI]
+raise                           # [CX XSI]
+sig2str                         # [CX XSI]
+sigaction                       # [CX XSI]
+sigaddset                       # [CX XSI]
+sigaltstack                     # [CX XSI]
+sigdelset                       # [CX XSI]
+sigemptyset                     # [CX XSI]
+sigfillset                      # [CX XSI]
+sigismember                     # [CX XSI]
+signal                          # [CX XSI]
+sigpending                      # [CX XSI]
+sigprocmask                     # [CX XSI]
+sigqueue                        # [CX XSI]
+sigsuspend                      # [CX XSI]
+sigtimedwait                    # [CX XSI]
+sigwait                         # [CX XSI]
+sigwaitinfo                     # [CX XSI]
+str2sig                         # [CX XSI]
+# check: Code
+# check: NSIG_MAX

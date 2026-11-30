@@ -7,12 +7,14 @@ module unistd.misc;
 
 /* The rest of <unistd.h> (POSIX.1-2024): terminal names, the host name and
  * id, entropy, and XSI's swab, crypt and encrypt.  A part of the `unistd`
- * umbrella (unistd.yc), whose C header holds it.  isatty is syscalls.yc's. */
-
-#include <sys/types.h>
+ * umbrella (unistd.yc), whose C header holds it. */
 
 export public {
+  import stddef: size_t;
+  import sys.types: ssize_t;
+
   /* --- terminals --- */
+  int isatty(int view fd);
   @unimplemented("the kernel keeps no terminal names")
   char *?borrows(static) ttyname(int fd);
   @unimplemented("the kernel keeps no terminal names")
@@ -20,7 +22,8 @@ export public {
 
   /* --- the system --- */
   int gethostname(?out char name[size], size_t size);
-  @unimplemented("the host name is fixed") int sethostname(char *name, size_t size);
+  @unimplemented("the host name is fixed") int sethostname(char *name,
+                                                           size_t size);
   @unimplemented("there is no host id") long gethostid(void);
   /* LENGTH up to GETENTROPY_MAX (<limits.h>) bytes from the kernel */
   @unimplemented("the kernel has no entropy source yet")
@@ -29,17 +32,23 @@ export public {
   /* --- XSI --- */
   /* NBYTES (rounded down to even) bytes of SRC into DEST, each pair swapped */
   void swab(void *src, out void *dest, ssize_t nbytes);
-  @unimplemented("there is no DES encryption") char *?borrows(static) crypt(char *key, char *salt);
-  @unimplemented("there is no DES encryption") void encrypt(inout char block[64], int edflag);
+  @unimplemented("there is no DES encryption") char *?borrows(static) crypt(
+      char *key, char *salt);
+  @unimplemented("there is no DES encryption") void encrypt(
+      inout char block[64], int edflag);
 }
 
-#include <errno.h>
-#include <limits.h>
-#include <string.h>
-#include <sys/syscall.h>
+import string.mem: memcpy;
+import string.str: strlen;
+import internal.syscall *;
 
 import errno *;
-import syscalls: isatty;
+import limits: GETENTROPY_MAX;
+
+int isatty(int view fd) {
+  int number = cast<as(int)>(fd);
+  return trigger_syscall(sys_isatty, &number);
+}
 
 char *?borrows(static) ttyname(int fd) {
   errno = isatty(fd) ? ENOSYS : ENOTTY;

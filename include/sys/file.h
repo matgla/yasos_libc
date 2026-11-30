@@ -23,10 +23,26 @@
 #ifndef YASC_MODULE_SYS_FILE_H
 #define YASC_MODULE_SYS_FILE_H
 
+/* attributes C compilers other than tcc may not know */
+#ifndef __yasc_unimplemented
+#if defined(__TINYC__) && defined(__has_attribute)
+#if __has_attribute(__yasc_unimplemented__)
+#define __yasc_unimplemented(why) __attribute__((__yasc_unimplemented__(why)))
+#endif
+#endif
+#ifndef __yasc_unimplemented
+#if defined(__GNUC__) || defined(__clang__) || defined(__TINYC__)
+#define __yasc_unimplemented(why) __attribute__((__deprecated__("unimplemented: " why)))
+#else
+#define __yasc_unimplemented(why)
+#endif
+#endif
+#endif
+
 #ifdef __YASC__
 #pragma yasc import sys.file
 #else
-int flock(int fd, int op);
+__yasc_unimplemented("flock is not written yet: use fcntl record locks") int flock(int fd, int op);
 #endif
 
 #endif

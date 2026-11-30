@@ -67,9 +67,12 @@
 #ifdef __YASC__
 #pragma yasc import fenv
 #else
+#ifndef __yasc_def_fenv_fenv
+#define __yasc_def_fenv_fenv
 typedef struct fenv {
   unsigned int __fpscr;
 } fenv_t;
+#endif
 typedef unsigned int fexcept_t;
 extern const fenv_t __fe_dfl_env;
 __yasc_unimplemented("the floating-point environment is not reached yet") int feclearexcept(int excepts);

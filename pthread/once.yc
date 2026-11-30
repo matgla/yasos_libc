@@ -1,0 +1,81 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module pthread.once;
+
+/* One-time initialisation and thread-specific data of <pthread.h>
+ * (POSIX.1-2024).  pthread_once works for the one thread there is; no key can
+ * be created.
+ * A part of the `pthread` umbrella (pthread.yc), whose C header holds it. */
+
+export public {
+  import sys.types: pthread_once_t, pthread_key_t;
+
+  /* pthread_once() */
+  constexpr pthread_once_t PTHREAD_ONCE_INIT = {0};
+
+  /* --- once --- */
+  int pthread_once(inout pthread_once_t *once_control,
+                   void (*init_routine)(void));
+
+  /* --- keys --- */
+  @unimplemented("threads are not written yet")
+  int pthread_key_create(?out pthread_key_t *key,
+                         void (*?destructor)(inout void *?value));
+  @unimplemented("threads are not written yet")
+  int pthread_key_delete(pthread_key_t key);
+  @unimplemented("threads are not written yet")
+  void *?borrows(static) pthread_getspecific(pthread_key_t key);
+  @unimplemented("threads are not written yet")
+  int pthread_setspecific(pthread_key_t key, void *?value);
+}
+
+import errno: ENOSYS;
+
+int pthread_once(inout pthread_once_t *once_control,
+                 void (*init_routine)(void)) {
+  /* one thread: the first call runs init_routine */
+  if (!once_control->__done) {
+    once_control->__done = 1;
+    init_routine();
+  }
+  return 0;
+}
+
+int pthread_key_create(?out pthread_key_t *key,
+                       void (*?destructor)(inout void *?value)) {
+  unused(key, destructor);
+  return ENOSYS;
+}
+
+int pthread_key_delete(pthread_key_t key) {
+  unused(key);
+  return ENOSYS;
+}
+
+void *?borrows(static) pthread_getspecific(pthread_key_t key) {
+  unused(key);
+  return nullptr;
+}
+
+int pthread_setspecific(pthread_key_t key, void *?value) {
+  unused(key, value);
+  return ENOSYS;
+}

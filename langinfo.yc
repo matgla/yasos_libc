@@ -1,4 +1,4 @@
-// Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -20,20 +20,27 @@
 
 module langinfo;
 
-export public {
-#include <sys/_attrs.h>
-#include <locale.h>
-#include <nl_types.h>
+/* <langinfo.h> (POSIX.1-2024): the items nl_langinfo() answers. Only the C
+ * locale exists, so every item has one fixed answer. */
 
-  /* nl_langinfo items (POSIX <langinfo.h>). Only the C locale exists, so every
-   * item has one fixed answer (langinfo.yc). */
+export public {
+  /* the categories each item belongs to, as POSIX lists them */
+  import locale: locale_t, LC_CTYPE, LC_TIME, LC_NUMERIC, LC_MESSAGES,
+                 LC_MONETARY;
+  import nl_types: nl_item;
+
+  /* LC_CTYPE */
   constexpr int CODESET = 1;
+
+  /* LC_TIME: formats */
   constexpr int D_T_FMT = 2;
   constexpr int D_FMT = 3;
   constexpr int T_FMT = 4;
   constexpr int T_FMT_AMPM = 5;
   constexpr int AM_STR = 6;
   constexpr int PM_STR = 7;
+
+  /* LC_TIME: days */
   constexpr int DAY_1 = 8;
   constexpr int DAY_2 = 9;
   constexpr int DAY_3 = 10;
@@ -48,6 +55,8 @@ export public {
   constexpr int ABDAY_5 = 19;
   constexpr int ABDAY_6 = 20;
   constexpr int ABDAY_7 = 21;
+
+  /* LC_TIME: months */
   constexpr int MON_1 = 22;
   constexpr int MON_2 = 23;
   constexpr int MON_3 = 24;
@@ -72,31 +81,64 @@ export public {
   constexpr int ABMON_10 = 43;
   constexpr int ABMON_11 = 44;
   constexpr int ABMON_12 = 45;
+
+  /* LC_NUMERIC */
   constexpr int RADIXCHAR = 46;
   constexpr int THOUSEP = 47;
+
+  /* LC_MESSAGES */
   constexpr int YESEXPR = 48;
   constexpr int NOEXPR = 49;
+
+  /* LC_MONETARY */
   constexpr int CRNCYSTR = 50;
+
+  /* LC_TIME: eras and alternative digits */
   constexpr int ERA = 51;
   constexpr int ERA_D_FMT = 52;
   constexpr int ALT_DIGITS = 53;
   constexpr int ERA_D_T_FMT = 54;
   constexpr int ERA_T_FMT = 55;
 
+  /* LC_TIME: alternative month names (%OB, %Ob) */
+  constexpr int ALTMON_1 = 56;
+  constexpr int ALTMON_2 = 57;
+  constexpr int ALTMON_3 = 58;
+  constexpr int ALTMON_4 = 59;
+  constexpr int ALTMON_5 = 60;
+  constexpr int ALTMON_6 = 61;
+  constexpr int ALTMON_7 = 62;
+  constexpr int ALTMON_8 = 63;
+  constexpr int ALTMON_9 = 64;
+  constexpr int ALTMON_10 = 65;
+  constexpr int ALTMON_11 = 66;
+  constexpr int ALTMON_12 = 67;
+  constexpr int ABALTMON_1 = 68;
+  constexpr int ABALTMON_2 = 69;
+  constexpr int ABALTMON_3 = 70;
+  constexpr int ABALTMON_4 = 71;
+  constexpr int ABALTMON_5 = 72;
+  constexpr int ABALTMON_6 = 73;
+  constexpr int ABALTMON_7 = 74;
+  constexpr int ABALTMON_8 = 75;
+  constexpr int ABALTMON_9 = 76;
+  constexpr int ABALTMON_10 = 77;
+  constexpr int ABALTMON_11 = 78;
+  constexpr int ABALTMON_12 = 79;
+
+  /* --- items --- */
   const char *@(borrows(static), c_api(char *)) nl_langinfo(nl_item item);
-  const char *@(borrows(static), c_api(char *)) nl_langinfo_l(nl_item item, locale_t locale);
+  const char *@(borrows(static), c_api(char *))
+  nl_langinfo_l(nl_item item, locale_t locale);
 }
 
 #include "internal/rorel.h"
 
-#include <stddef.h>
-
-#include <stdio.h>
-
-/* The C locale's answer for each item (POSIX, XBD 7.3); "" for the items the
- * C locale leaves empty and for anything unknown. */
+/* The C locale's answer for each item (POSIX, XBD 7.3). Items it leaves empty
+ * or does not have (eras, ALTMON_x, ABALTMON_x) and unknown ones answer "".
+ * The locale is single-byte (MB_CUR_MAX 1, stdlib/mb.yc), never UTF-8. */
 const char *ROREL const c_locale_items[] = {
-    [CODESET] = "UTF-8",
+    [CODESET] = "US-ASCII",
     [D_T_FMT] = "%a %b %e %H:%M:%S %Y",
     [D_FMT] = "%m/%d/%y",
     [T_FMT] = "%H:%M:%S",
@@ -158,7 +200,6 @@ const char *@(borrows(static), c_api(char *)) nl_langinfo(nl_item item) {
 }
 
 const char *@(borrows(static), c_api(char *))
-    nl_langinfo_l(nl_item item, locale_t locale) {
-  (void)locale;
+nl_langinfo_l(nl_item item, unused locale_t locale) {
   return nl_langinfo(item);
 }

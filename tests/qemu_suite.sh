@@ -53,7 +53,10 @@ srcs=
 for rel in $MODULE_SRCS; do
   srcs="$srcs $libc/$rel"
 done
-for src in "$libc"/*.c "$libc"/*.yc "$libc"/sys/*.c "$libc"/arpa/*.c "$libc"/stdio/*.c "$libc"/stdio/*.yc; do
+# arm/setjmp.yc: <setjmp.h>'s functions, the one assembly source tested here
+for src in "$libc"/*.c "$libc"/*.yc "$libc"/sys/*.c "$libc"/arpa/*.c "$libc"/stdio/*.c "$libc"/stdio/*.yc \
+  "$libc"/arm/setjmp.yc; do
+  [ -f "$src" ] || continue # a glob that matched nothing stays as written
   case " $MODULE_SRCS " in
     *" ${src#"$libc"/} "*) ;;
     *) srcs="$srcs $src" ;;
@@ -69,12 +72,26 @@ for src in $all; do
   srcs="$srcs $src"
 done
 
+# A header-only module compiles no object above: write its interface here, or a
+# test that includes its header takes the one installed in the rootfs, which may
+# be another compiler's.
+for rel in $MODULE_SRCS; do
+  src=$libc/$rel
+  [ -f "${src%.yc}.c" ] || continue
+  compile "libc ($rel interface)" -ccompat -fmodule-dir="$out/modules" $cflags -fmodule-interface -c "$src" \
+    -o "$out/interface.o"
+done
+
 objs=
 for src in $srcs; do
   rel=${src#"$libc"/}
-  obj=$out/libc/$(echo "$rel" | tr / _ | sed 's/\.y*c$/.o/')
+  obj=$out/libc/$(echo "$rel" | tr / _ | sed 's/\.y*c$/.o/; s/\.S$/.o/')
   # -ccompat for all: a .yc is yasc whatever the flags say, as in the rootfs
-  compile "libc ($rel)" -ccompat -fmodule-dir="$out/modules" $cflags -c "$src" -o "$obj"
+  # setjmp.yc with its FPU part, as the boards with an FPU build it (the
+  # harness's boot enables the FPU; nothing else here touches it)
+  fpu=
+  case $rel in arm/setjmp.yc) fpu="-mfloat-abi=softfp -mfpu=fpv5-sp-d16" ;; esac
+  compile "libc ($rel)" -ccompat -fmodule-dir="$out/modules" $cflags $fpu -c "$src" -o "$obj"
   objs="$objs $obj"
 done
 
@@ -86,15 +103,15 @@ rm -f "$out/libc_sut.a"
 arm-none-eabi-ar rcs "$out/libc_sut.a" $objs
 
 # The tests build against newlib's headers, plus the few of libc's that newlib
-# does not have: sys/_attrs.h (libc's headers reach for it),
-# sys/syscall_ids.h (sys/syscall/core.h's syscall count), sys/mman.h (the
-# tests' "host" mmap, qemu_shim.c) and sys/syscall.h with its parts
-# (syscalls_stub.h reaches the same
-# files by a relative path, and an include guard only folds the two when both
-# are this tree's) -- from this tree, not the copies the cross finds installed
-# in the rootfs.
-mkdir -p "$out/inc/sys"
-for h in sys/_attrs.h sys/syscall_ids.h sys/mman.h sys/syscall.h sys/syscall; do
+# does not have: sys/_attrs.h (libc's headers reach for it), sys/mman.h (the
+# tests' "host" mmap, qemu_shim.c), and libc's system call interface,
+# private/internal (__syscall.h, its parts and the syscall count) with
+# sys/perf.h, whose records it uses (syscalls_stub.h reaches the same files by
+# a relative path, and an include guard only folds the two when both are this
+# tree's) -- from this tree, not the copies the cross finds installed in the
+# rootfs.
+mkdir -p "$out/inc/sys" "$out/inc/private"
+for h in sys/_attrs.h sys/mman.h sys/perf.h private/internal; do
   ln -sfn "$libc/include/$h" "$out/inc/$h"
 done
 
@@ -121,10 +138,32 @@ for t in "$here"/*_tests.yc; do
   # These name types that their libc module takes from another (netdb.yc:
   # socklen_t; langinfo.yc: nl_item, locale_t), which only libc's own headers
   # give: built against those.  complex_tests.yc: newlib's <complex.h> has no
-  # CMPLX; iso646_bool_tests.yc: libc's <stdbool.h> (TRUE, FALSE)
+  # CMPLX; iso646_bool_tests.yc: libc's <stdbool.h>; ftw_tests.yc:
+  # libc's struct stat and <ftw.h>; inttypes_tests.yc: libc's PRI*/SCN* (utest.h
+  # includes <inttypes.h>, newlib's would define them first); ndbm_tests.yc:
+  # datum/DBM are libc's shapes, <ndbm.h> includes <sys/types.h> and the
+  # headers its mode_t spelling needs; poll_tests.yc: ppoll's struct timespec
+  # and sigset_t come from libc's sys/_time.h through <poll.h>, and newlib's
+  # <time.h> defines CLOCK_REALTIME as a plain macro, which only clashes with
+  # that module's constexpr; pthread_tests.yc: libc's pthread types and
+  # constants; sched_tests.yc: struct sched_param, struct timespec and the
+  # SCHED_* constants are libc's <sched.h>, newlib has its own without them;
+  # semaphore_tests.yc: struct timespec and SEM_FAILED are libc's <semaphore.h>'s;
+  # search_tests.yc: ENTRY, ACTION and VISIT are libc's <search.h>'s;
+  # spawn_tests.yc: the posix_spawn types are libc's <spawn.h>'s; uchar_tests.yc:
+  # libc's <uchar.h> and its mbstate_t
+  # utmpx_tests.yc: struct utmpx and its constants are libc's <utmpx.h>'s
+  # utime_tests.yc: struct utimbuf is over libc's time_t (<utime.h>)
+  # netinet_in_tests.yc, arpa_inet_tests.yc: newlib has no <netinet/in.h>, nor an
+  # <arpa/inet.h>
+  # time_tests.yc: struct tm, struct itimerspec and CLOCK_* are libc's <time.h>'s
   inc=
   case $b in
-    netdb_tests.yc | langinfo_tests.yc | complex_tests.yc | iso646_bool_tests.yc) inc="-I$libc/include" ;;
+    netdb_tests.yc | langinfo_tests.yc | complex_tests.yc | iso646_bool_tests.yc | ftw_tests.yc | \
+      inttypes_tests.yc | ndbm_tests.yc | poll_tests.yc | pthread_tests.yc | \
+      sched_tests.yc | semaphore_tests.yc | search_tests.yc | spawn_tests.yc | stdint_tests.yc | \
+      threads_tests.yc | uchar_tests.yc | utmpx_tests.yc | utime_tests.yc | time_tests.yc | \
+      netinet_in_tests.yc | arpa_inet_tests.yc | sys_*_tests.yc) inc="-I$libc/include" ;;
   esac
   compile "$b (yasc)" $inc $yasc_cflags -fmodule-dir="$out/modules" -c "$t" -o "$out/${b%.yc}.o"
   own="$own $out/${b%.yc}.o"

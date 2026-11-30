@@ -18,12 +18,22 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+/* sys.types: */
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
 /* C header of yasc module threads (threads.yc), written by tcc -fmodule-header.
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_THREADS_H
 #define YASC_MODULE_THREADS_H
+#include <stdint.h>
+#include <stddef.h>
+#include <endian.h>
 #include <sys/types.h>
 #include <sys/_time.h>
+#include <time.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -41,66 +51,71 @@
 #endif
 #endif
 
-#define mtx_plain 0
-#define mtx_recursive 1
-#define mtx_timed 2
 #define thrd_success 0
 #define thrd_busy 1
 #define thrd_error 2
 #define thrd_nomem 3
 #define thrd_timedout 4
-#define TSS_DTOR_ITERATIONS 4
+
 #define ONCE_FLAG_INIT {0}
+
+#define mtx_plain 0
+#define mtx_recursive 1
+#define mtx_timed 2
+
+#define TSS_DTOR_ITERATIONS 4
+
 #if ! __cplusplus && __STDC_VERSION__ < 202311L
 #ifndef __YASC__
 #define thread_local _Thread_local
 #endif
 #endif
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
-#pragma tcc yasc_constexpr mtx_plain
-#pragma tcc yasc_constexpr mtx_recursive
-#pragma tcc yasc_constexpr mtx_timed
 #pragma tcc yasc_constexpr thrd_success
 #pragma tcc yasc_constexpr thrd_busy
 #pragma tcc yasc_constexpr thrd_error
 #pragma tcc yasc_constexpr thrd_nomem
 #pragma tcc yasc_constexpr thrd_timedout
-#pragma tcc yasc_constexpr TSS_DTOR_ITERATIONS
 #pragma tcc yasc_constexpr ONCE_FLAG_INIT
+#pragma tcc yasc_constexpr mtx_plain
+#pragma tcc yasc_constexpr mtx_recursive
+#pragma tcc yasc_constexpr mtx_timed
+#pragma tcc yasc_constexpr TSS_DTOR_ITERATIONS
 #endif
 
 #ifdef __YASC__
 #pragma yasc import threads
 #else
+typedef unsigned long pthread_t;
 typedef pthread_t thrd_t;
-typedef pthread_once_t once_flag;
-typedef pthread_mutex_t mtx_t;
-typedef pthread_cond_t cnd_t;
-typedef pthread_key_t tss_t;
 typedef int(* thrd_start_t) (void * arg);
-typedef void(* tss_dtor_t) (void * val);
 __yasc_unimplemented("threads are not written yet") int thrd_create(thrd_t * thr, thrd_start_t func, void * arg) __attribute__((__nonnull__(1, 2)));
-__yasc_unimplemented("threads are not written yet") thrd_t thrd_current(void);
+thrd_t thrd_current(void);
 __yasc_unimplemented("threads are not written yet") int thrd_detach(thrd_t thr);
-__yasc_unimplemented("threads are not written yet") int thrd_equal(thrd_t thr0, thrd_t thr1);
-__yasc_unimplemented("threads are not written yet") __attribute__((__noreturn__)) void thrd_exit(int res);
+int thrd_equal(thrd_t thr0, thrd_t thr1);
+__attribute__((__noreturn__)) void thrd_exit(int res);
 __yasc_unimplemented("threads are not written yet") int thrd_join(thrd_t thr, int * res);
 __yasc_unimplemented("threads are not written yet") int thrd_sleep(struct timespec const * duration, struct timespec * remaining) __attribute__((__nonnull__(1)));
-__yasc_unimplemented("threads are not written yet") void thrd_yield(void);
-__yasc_unimplemented("threads are not written yet") void call_once(once_flag * flag, void(* func) (void)) __attribute__((__nonnull__(1, 2)));
+void thrd_yield(void);
+typedef pthread_once_t once_flag;
+void call_once(once_flag * flag, void(* func) (void)) __attribute__((__nonnull__(1, 2)));
+typedef pthread_mutex_t mtx_t;
 __yasc_unimplemented("threads are not written yet") int mtx_init(mtx_t * mtx, int type) __attribute__((__nonnull__(1)));
 __yasc_unimplemented("threads are not written yet") void mtx_destroy(mtx_t * mtx) __attribute__((__nonnull__(1)));
 __yasc_unimplemented("threads are not written yet") int mtx_lock(mtx_t * mtx) __attribute__((__nonnull__(1)));
 __yasc_unimplemented("threads are not written yet") int mtx_timedlock(mtx_t * mtx, struct timespec const * ts) __attribute__((__nonnull__(1, 2)));
 __yasc_unimplemented("threads are not written yet") int mtx_trylock(mtx_t * mtx) __attribute__((__nonnull__(1)));
 __yasc_unimplemented("threads are not written yet") int mtx_unlock(mtx_t * mtx) __attribute__((__nonnull__(1)));
+typedef pthread_cond_t cnd_t;
 __yasc_unimplemented("threads are not written yet") int cnd_init(cnd_t * cond) __attribute__((__nonnull__(1)));
 __yasc_unimplemented("threads are not written yet") void cnd_destroy(cnd_t * cond) __attribute__((__nonnull__(1)));
 __yasc_unimplemented("threads are not written yet") int cnd_signal(cnd_t * cond) __attribute__((__nonnull__(1)));
 __yasc_unimplemented("threads are not written yet") int cnd_broadcast(cnd_t * cond) __attribute__((__nonnull__(1)));
 __yasc_unimplemented("threads are not written yet") int cnd_wait(cnd_t * cond, mtx_t * mtx) __attribute__((__nonnull__(1, 2)));
 __yasc_unimplemented("threads are not written yet") int cnd_timedwait(cnd_t * cond, mtx_t * mtx, struct timespec const * ts) __attribute__((__nonnull__(1, 2, 3)));
-__yasc_unimplemented("threads are not written yet") int tss_create(tss_t * key, tss_dtor_t dtor) __attribute__((__nonnull__(1, 2)));
+typedef pthread_key_t tss_t;
+typedef void(* tss_dtor_t) (void * val);
+__yasc_unimplemented("threads are not written yet") int tss_create(tss_t * key, tss_dtor_t dtor) __attribute__((__nonnull__(1)));
 __yasc_unimplemented("threads are not written yet") void tss_delete(tss_t key);
 __yasc_unimplemented("threads are not written yet") void * tss_get(tss_t key);
 __yasc_unimplemented("threads are not written yet") int tss_set(tss_t key, void * val);

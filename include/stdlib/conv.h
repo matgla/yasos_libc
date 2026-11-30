@@ -34,38 +34,38 @@ long long atoll(char const * s) __attribute__((__nonnull__(1)));
 double atof(char const * s) __attribute__((__nonnull__(1)));
 long strtol(char const * s, char * * endptr, int base) __attribute__((__nonnull__(1)));
 #if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
-long __yasc_cg_strtol(const char *, const char **, int) __asm__("strtol");
-#define strtol(s, endptr, base) _Generic((endptr), const char **: __yasc_cg_strtol, default: strtol)(s, endptr, base)
+long __yasc_cg_strtol(char const * s, const char * * endptr, int base) __asm__("strtol");
+#define strtol(s, endptr, base) _Generic((endptr), const char * *: __yasc_cg_strtol, default: strtol)(s, endptr, base)
 #endif
 long long strtoll(char const * s, char * * endptr, int base) __attribute__((__nonnull__(1)));
 #if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
-long long __yasc_cg_strtoll(const char *, const char **, int) __asm__("strtoll");
-#define strtoll(s, endptr, base) _Generic((endptr), const char **: __yasc_cg_strtoll, default: strtoll)(s, endptr, base)
+long long __yasc_cg_strtoll(char const * s, const char * * endptr, int base) __asm__("strtoll");
+#define strtoll(s, endptr, base) _Generic((endptr), const char * *: __yasc_cg_strtoll, default: strtoll)(s, endptr, base)
 #endif
 unsigned long strtoul(char const * s, char * * endptr, int base) __attribute__((__nonnull__(1)));
 #if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
-unsigned long __yasc_cg_strtoul(const char *, const char **, int) __asm__("strtoul");
-#define strtoul(s, endptr, base) _Generic((endptr), const char **: __yasc_cg_strtoul, default: strtoul)(s, endptr, base)
+unsigned long __yasc_cg_strtoul(char const * s, const char * * endptr, int base) __asm__("strtoul");
+#define strtoul(s, endptr, base) _Generic((endptr), const char * *: __yasc_cg_strtoul, default: strtoul)(s, endptr, base)
 #endif
 unsigned long long strtoull(char const * s, char * * endptr, int base) __attribute__((__nonnull__(1)));
 #if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
-unsigned long long __yasc_cg_strtoull(const char *, const char **, int) __asm__("strtoull");
-#define strtoull(s, endptr, base) _Generic((endptr), const char **: __yasc_cg_strtoull, default: strtoull)(s, endptr, base)
+unsigned long long __yasc_cg_strtoull(char const * s, const char * * endptr, int base) __asm__("strtoull");
+#define strtoull(s, endptr, base) _Generic((endptr), const char * *: __yasc_cg_strtoull, default: strtoull)(s, endptr, base)
 #endif
 double strtod(char const * s, char * * endptr) __attribute__((__nonnull__(1)));
 #if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
-double __yasc_cg_strtod(const char *, const char **) __asm__("strtod");
-#define strtod(s, endptr) _Generic((endptr), const char **: __yasc_cg_strtod, default: strtod)(s, endptr)
+double __yasc_cg_strtod(char const * s, const char * * endptr) __asm__("strtod");
+#define strtod(s, endptr) _Generic((endptr), const char * *: __yasc_cg_strtod, default: strtod)(s, endptr)
 #endif
 float strtof(char const * s, char * * endptr) __attribute__((__nonnull__(1)));
 #if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
-float __yasc_cg_strtof(const char *, const char **) __asm__("strtof");
-#define strtof(s, endptr) _Generic((endptr), const char **: __yasc_cg_strtof, default: strtof)(s, endptr)
+float __yasc_cg_strtof(char const * s, const char * * endptr) __asm__("strtof");
+#define strtof(s, endptr) _Generic((endptr), const char * *: __yasc_cg_strtof, default: strtof)(s, endptr)
 #endif
 long double strtold(char const * s, char * * endptr) __attribute__((__nonnull__(1)));
 #if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
-long double __yasc_cg_strtold(const char *, const char **) __asm__("strtold");
-#define strtold(s, endptr) _Generic((endptr), const char **: __yasc_cg_strtold, default: strtold)(s, endptr)
+long double __yasc_cg_strtold(char const * s, const char * * endptr) __asm__("strtold");
+#define strtold(s, endptr) _Generic((endptr), const char * *: __yasc_cg_strtold, default: strtold)(s, endptr)
 #endif
 __yasc_unimplemented("radix-64 conversions are not written yet") long a64l(char const * s) __attribute__((__nonnull__(1)));
 __yasc_unimplemented("radix-64 conversions are not written yet") char * l64a(long value);

@@ -20,54 +20,81 @@
 
 module uchar;
 
-/* <uchar.h> (C17 7.28, POSIX.1-2024): UTF-16 and UTF-32 characters.  Not
- * written yet (wchar.yc converts wchar_t). */
+/* <uchar.h> (C23 7.30, POSIX.1-2024): UTF-8, UTF-16 and UTF-32 characters.
+ * None of the conversions is written yet (<wchar.h> converts wchar_t): each is a
+ * stub marked @unimplemented that fails with (size_t)-1 and ENOSYS. */
 
 export public {
-#include <stddef.h>
-#include <stdint.h>
-#include <wchar.h>
+  import stddef: size_t;
+  import wchar.types: mbstate_t;
 
-  typedef uint_least16_t char16_t;
-  typedef uint_least32_t char32_t;
+  typedef unsigned char char8_t;
+  /* <stdint.h>'s uint_least16_t and uint_least32_t, without its names */
+  typedef __UINT_LEAST16_TYPE__ char16_t;
+  typedef __UINT_LEAST32_TYPE__ char32_t;
 
-  /* ps null: a state of the function's own */
-  @unimplemented("char16_t/char32_t conversions are not written yet")
-  size_t mbrtoc16(?out char16_t *?pc16, char *?s, size_t n,
+  constexpr long __STDC_VERSION_UCHAR_H__ = 202311L;
+
+  /* --- UTF-8 --- */
+  @unimplemented("char8_t conversions are not written yet")
+  size_t mbrtoc8(?out char8_t *?pc8, char s[?n], size_t n,
+                 inout mbstate_t *?ps);
+  @unimplemented("char8_t conversions are not written yet")
+  size_t c8rtomb(?out char *?s, char8_t c8, inout mbstate_t *?ps);
+
+  /* --- UTF-16 --- */
+  @unimplemented("char16_t conversions are not written yet")
+  size_t mbrtoc16(?out char16_t *?pc16, char s[?n], size_t n,
                   inout mbstate_t *?ps);
-  @unimplemented("char16_t/char32_t conversions are not written yet")
+  @unimplemented("char16_t conversions are not written yet")
   size_t c16rtomb(?out char *?s, char16_t c16, inout mbstate_t *?ps);
-  @unimplemented("char16_t/char32_t conversions are not written yet")
-  size_t mbrtoc32(?out char32_t *?pc32, char *?s, size_t n,
+
+  /* --- UTF-32 --- */
+  @unimplemented("char32_t conversions are not written yet")
+  size_t mbrtoc32(?out char32_t *?pc32, char s[?n], size_t n,
                   inout mbstate_t *?ps);
-  @unimplemented("char16_t/char32_t conversions are not written yet")
+  @unimplemented("char32_t conversions are not written yet")
   size_t c32rtomb(?out char *?s, char32_t c32, inout mbstate_t *?ps);
 }
 
-import errno *;
+import errno: errno, ENOSYS;
+import stdint: SIZE_MAX;
 
-size_t mbrtoc16(?out char16_t *?pc16, char *?s, size_t n,
+size_t mbrtoc8(?out char8_t *?pc8, char s[?n], size_t n,
+               inout mbstate_t *?ps) {
+  unused(pc8, s, n, ps);
+  errno = ENOSYS;
+  return SIZE_MAX; /* (size_t)-1 */
+}
+
+size_t c8rtomb(?out char *?s, char8_t c8, inout mbstate_t *?ps) {
+  unused(s, c8, ps);
+  errno = ENOSYS;
+  return SIZE_MAX; /* (size_t)-1 */
+}
+
+size_t mbrtoc16(?out char16_t *?pc16, char s[?n], size_t n,
                 inout mbstate_t *?ps) {
   unused(pc16, s, n, ps);
-  errno = EILSEQ;
+  errno = ENOSYS;
   return SIZE_MAX; /* (size_t)-1 */
 }
 
 size_t c16rtomb(?out char *?s, char16_t c16, inout mbstate_t *?ps) {
   unused(s, c16, ps);
-  errno = EILSEQ;
-  return SIZE_MAX;
+  errno = ENOSYS;
+  return SIZE_MAX; /* (size_t)-1 */
 }
 
-size_t mbrtoc32(?out char32_t *?pc32, char *?s, size_t n,
+size_t mbrtoc32(?out char32_t *?pc32, char s[?n], size_t n,
                 inout mbstate_t *?ps) {
   unused(pc32, s, n, ps);
-  errno = EILSEQ;
-  return SIZE_MAX;
+  errno = ENOSYS;
+  return SIZE_MAX; /* (size_t)-1 */
 }
 
 size_t c32rtomb(?out char *?s, char32_t c32, inout mbstate_t *?ps) {
   unused(s, c32, ps);
-  errno = EILSEQ;
-  return SIZE_MAX;
+  errno = ENOSYS;
+  return SIZE_MAX; /* (size_t)-1 */
 }

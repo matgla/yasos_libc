@@ -18,12 +18,19 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+/* sys.types: */
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
 /* C header of yasc module ndbm (ndbm.yc), written by tcc -fmodule-header.
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_NDBM_H
 #define YASC_MODULE_NDBM_H
+#include <stdint.h>
 #include <stddef.h>
-#include <sys/types.h>
+#include <endian.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -41,6 +48,7 @@
 #endif
 #endif
 
+
 #define DBM_INSERT 0
 #define DBM_REPLACE 1
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
@@ -51,10 +59,15 @@
 #ifdef __YASC__
 #pragma yasc import ndbm
 #else
-typedef struct datum {
+typedef __SIZE_TYPE__ size_t;
+typedef uint16_t mode_t;
+#ifndef __yasc_def_ndbm_datum
+#define __yasc_def_ndbm_datum
+typedef struct {
   void * dptr;
   size_t dsize;
 } datum;
+#endif
 typedef struct dbm DBM;
 __yasc_unimplemented("ndbm is not written yet") void dbm_close(DBM * db);
 __yasc_unimplemented("ndbm is not written yet") DBM * dbm_open(char const * file, int open_flags, mode_t file_mode) __attribute__((__nonnull__(1)));

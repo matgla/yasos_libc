@@ -23,16 +23,22 @@
 
 module setjmp;
 
+/* <setjmp.h> (POSIX.1-2024): non-local jumps. The four functions are written
+ * in assembly (arm/setjmp.yc, which lays out the buffers), for Arm only. */
+
 export public {
-#include <stdint.h>
+  import stdint: uint32_t;
 
-#ifdef __arm__
-  typedef uint32_t jmp_buf[16];
-  typedef jmp_buf sigjmp_buf;
-#endif
+  constexpr if (__arm__) {
+    typedef uint32_t jmp_buf[28];
+    typedef uint32_t sigjmp_buf[64];
+  }
 
+  /* --- jumps --- */
   int setjmp(out jmp_buf env);
   @noreturn void longjmp(jmp_buf env, int val);
-  @noreturn void siglongjmp(sigjmp_buf env, int val);
+
+  /* --- jumps with the signal mask --- */
   int sigsetjmp(out sigjmp_buf env, int savemask);
+  @noreturn void siglongjmp(sigjmp_buf env, int val);
 }

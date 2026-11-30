@@ -31,6 +31,16 @@ module regex;
  *                that consume a byte, assert something about a position,
  *                note a position, or fork the thread of execution.
  *
+ * In an ERE a '?' after a repetition makes it take the shortest match, and
+ * REG_MINIMAL makes that every repetition's default ('?' then asks for the
+ * longest).  A pattern with such a repetition is not ranked by POSIX's
+ * longest rule: each fork says which way comes first -- one more iteration
+ * for a repetition that takes the longest, leaving for one that takes the
+ * shortest, the alternative written first -- and the first match in that order
+ * is the answer, the leftmost start before anything else.  An alternation in
+ * such a pattern therefore takes its first alternative that matches, not its
+ * longest.
+ *
  * regexec runs the program in one of two ways:
  *
  *   - a parallel matcher (Pike's VM): every thread advances one byte at a
@@ -58,9 +68,9 @@ module regex;
  * back-references in an ERE, as glibc takes them.
  */
 
-#include <stddef.h>
-
 export public {
+  import stddef: size_t;
+
   typedef long regoff_t;
 
   struct regex_program;
@@ -80,12 +90,13 @@ export public {
   constexpr int REG_ICASE = 2;    /* letters match either case */
   constexpr int REG_NEWLINE = 4;  /* lines: ^ $ at newlines, . [^x] skip them */
   constexpr int REG_NOSUB = 8;    /* regexec reports only whether it matched */
+  constexpr int REG_MINIMAL = 16; /* ERE: repetitions take the shortest */
 
   /* regexec's flags */
   constexpr int REG_NOTBOL = 1; /* the subject does not start a line */
   constexpr int REG_NOTEOL = 2; /* nor does it end one */
 
-  /* the answers */
+  /* the answers; REG_OK is not POSIX's */
   constexpr int REG_OK = 0;
   constexpr int REG_NOMATCH = 1;
   constexpr int REG_BADPAT = 2;
@@ -100,19 +111,21 @@ export public {
   constexpr int REG_ERANGE = 11;
   constexpr int REG_ESPACE = 12;
   constexpr int REG_BADRPT = 13;
-  constexpr int REG_ENOSYS = -1;
 
   int regcomp(out regex_t owned(regfree) *preg, char *regex, int cflags);
-  int regexec(regex_t *preg, char *string, size_t nmatch, ?out regmatch_t pmatch[?nmatch], int eflags);
+  int regexec(regex_t *preg, char *string, size_t nmatch,
+              ?out regmatch_t pmatch[?nmatch], int eflags);
   void regfree(drop regex_t owned(regfree) *preg);
-  size_t regerror(int errcode, regex_t *?preg, ?out char errbuf[?errbuf_size], size_t errbuf_size);
+  size_t regerror(int errcode, regex_t *?preg, ?out char errbuf[?errbuf_size],
+                  size_t errbuf_size);
 }
 
-#include <ctype.h>
-#include <limits.h>
-#include <stdbool.h>
-#include <stdlib.h>
-#include <string.h>
+import ctype: isalnum, isalpha, isblank, iscntrl, isdigit, isgraph, islower,
+              isprint, ispunct, isspace, isupper, isxdigit, tolower, toupper;
+import limits: INT_MAX, RE_DUP_MAX;
+import stdlib.malloc: free, malloc;
+import string.mem: memcmp, memcpy, memmove;
+import string.str: strlen;
 
 /* The most instructions one expression may compile to: (a{255}){255} would
  * take 65 thousand, more memory than the matcher can count on here. */
@@ -184,6 +197,7 @@ struct regex_program {
   int *owned(free) tag_of; /* tag_of[n]: subexpression n's tag (n = 0 .. ngroups) */
   int nregs;               /* loop registers */
   bool backrefs;           /* it has \N: the backtracking matcher runs it */
+  bool minimal;            /* a repetition takes the shortest: the first match in order */
   int ncode;
   struct inst *owned(free) code;
   int nsets;
@@ -213,6 +227,7 @@ struct node {
   int tag; /* N_GROUP, N_REPEAT, N_ALT: where it starts and ends is noted;
               an N_REPEAT's first iteration has tag + 1 */
   int min, max;
+  bool shortest; /* N_REPEAT: as few iterations as will do */
   int child;
   int next;
 };
@@ -230,7 +245,8 @@ struct parser {
   int depth;       /* groups open (repetitions count while they are parsed) */
   int nregs;
   bool backrefs;
-  int error; /* the first error (REG_OK while there is none) */
+  bool minimal; /* a repetition takes the shortest */
+  int error;    /* the first error (REG_OK while there is none) */
 };
 
 int fail(inout struct parser *ps, int error) {
@@ -243,7 +259,7 @@ int new_node(inout struct parser *ps, enum kind kind, int value) {
   if (ps->nnodes == ps->max_nodes)
     return fail(ps, REG_ESPACE);
   const int n = ps->nnodes++;
-  ps->nodes[n] = (struct node){.kind = kind, .value = value, .tag = 0, .min = 0, .max = 0, .child = -1, .next = -1};
+  ps->nodes[n] = (struct node){.kind = kind, .value = value, .tag = 0, .min = 0, .max = 0, .shortest = false, .child = -1, .next = -1};
   return n;
 }
 
@@ -678,7 +694,9 @@ bool parse_interval(inout struct parser *ps, out int *min, out int *max) {
       return false;
   }
   if (ps->ere ? *ps->p != '}' : (ps->p[0] != '\\' || ps->p[1] != '}')) {
-    const bool ended = ps->ere ? *ps->p == '\0' : (ps->p[0] == '\0' || (ps->p[0] == '\\' && ps->p[1] == '\0'));
+    const bool ended = ps->ere ? *ps->p == '\0' : (ps->p[0] == '\0' ||
+                                                   (ps->p[0] == '\\' &&
+                                                    ps->p[1] == '\0'));
     @discard(fail(ps, ended ? REG_EBRACE : REG_BADBR));
     return false;
   }
@@ -695,7 +713,8 @@ bool parse_interval(inout struct parser *ps, out int *min, out int *max) {
 /* An atom and the repetitions after it. */
 int parse_piece(inout struct parser *ps, bool at_start) {
   /* a BRE's '*' first in a branch is the character */
-  int n = !ps->ere && at_start && *ps->p == '*' ? new_node(ps, N_CHAR, *ps->p++) : parse_atom(ps, at_start);
+  int n = !ps->ere && at_start &&
+      *ps->p == '*' ? new_node(ps, N_CHAR, *ps->p++) : parse_atom(ps, at_start);
   /* nor does it repeat a leading ^: it is the character after it */
   if (!ps->ere && at_start && n >= 0 && ps->nodes[n].kind == N_ASSERT)
     return n;
@@ -729,6 +748,16 @@ int parse_piece(inout struct parser *ps, bool at_start) {
     } else {
       break;
     }
+    /* an ERE's '?' after the symbol turns around what REG_MINIMAL chose */
+    bool shortest = false;
+    if (ps->ere) {
+      shortest = (ps->cflags & REG_MINIMAL) != 0;
+      if (*ps->p == '?') {
+        ps->p++;
+        shortest = !shortest;
+      }
+      ps->minimal = ps->minimal || shortest;
+    }
     if (ps->depth + ++repeats > MAX_DEPTH)
       return fail(ps, REG_ESPACE);
     const int r = new_node(ps, N_REPEAT, max < 0 ? ps->nregs++ : 0);
@@ -737,6 +766,7 @@ int parse_piece(inout struct parser *ps, bool at_start) {
     ps->nodes[r].child = n;
     ps->nodes[r].min = min;
     ps->nodes[r].max = max;
+    ps->nodes[r].shortest = shortest;
     n = r;
   }
   return n;
@@ -787,7 +817,8 @@ int parse(inout struct parser *ps) {
 
 /* Numbers the tags of node N and below in pattern order, from *COUNT on,
  * and notes each subexpression's in TAG_OF. */
-void number_tags(inout struct node *nodes, int n, inout int *count, inout int *tag_of) {
+void number_tags(inout struct node *nodes, int n, inout int *count,
+                 inout int *tag_of) {
   struct node *node = &nodes[n];
   if (node->kind == N_GROUP || node->kind == N_REPEAT || node->kind == N_ALT) {
     node->tag = *count;
@@ -867,6 +898,15 @@ void patch_y(inout struct emitter *e, int chain, int target) {
 
 void emit_node(inout struct emitter *e, int n);
 
+/* A fork of a repetition at the next instruction: into the copy that follows,
+ * or to OUT (or the chain through it) -- the first way tried is x, the copy,
+ * unless the repetition takes the shortest. */
+int emit_fork(inout struct emitter *e, struct node *node, int out) {
+  if (node->shortest)
+    return emit(e, OP_SPLIT, out, e->pc + 1);
+  return emit(e, OP_SPLIT, e->pc + 1, out);
+}
+
 /* One copy of a repetition's body, noting where the first iteration starts
  * and ends. */
 void emit_iteration(inout struct emitter *e, struct node *node) {
@@ -882,21 +922,27 @@ void emit_repeat(inout struct emitter *e, struct node *node) {
     emit_iteration(e, node);
   if (node->max < 0) {
     /* loop: SPLIT body, out; body: MARK; child; CHECK out; JMP loop; out: */
-    const int loop = emit(e, OP_SPLIT, e->pc + 1, -1);
+    const int loop = emit_fork(e, node, -1);
     emit(e, OP_MARK, node->value, 0);
     emit_iteration(e, node);
     const int check = emit(e, OP_CHECK, node->value, -1);
     emit(e, OP_JMP, loop, 0);
-    e->code[loop].y = e->pc;
+    if (node->shortest)
+      e->code[loop].x = e->pc;
+    else
+      e->code[loop].y = e->pc;
     e->code[check].y = e->pc;
   } else {
     /* each optional copy: SPLIT copy, end; copy */
     int skips = -1;
     for (int i = node->min; i < node->max; i++) {
-      skips = emit(e, OP_SPLIT, e->pc + 1, skips);
+      skips = emit_fork(e, node, skips);
       emit_iteration(e, node);
     }
-    patch_y(e, skips, e->pc);
+    if (node->shortest)
+      patch_x(e, skips, e->pc);
+    else
+      patch_y(e, skips, e->pc);
   }
   emit(e, OP_SAVE, 2 * node->tag + 1, 0);
 }
@@ -962,10 +1008,13 @@ struct regex_program *?owned(free) build(struct parser *ps, int root) {
   const long size = code_size(ps->nodes, root) + 3; /* SAVE 0, ..., SAVE 1, MATCH */
   if (size > MAX_CODE)
     return nullptr;
-  struct inst *?owned(free) code = malloc(cast<int(size_t)>(size) * sizeof(struct inst));
-  int *?owned(free) tag_of = malloc(cast<int(size_t)>(ps->ngroups + 1) * sizeof(int));
+  struct inst *?owned(free) code =
+      malloc(cast<int(size_t)>(size) * sizeof(struct inst));
+  int *?owned(free) tag_of =
+      malloc(cast<int(size_t)>(ps->ngroups + 1) * sizeof(int));
   const size_t sets = cast<int(size_t)>(ps->nsets) * sizeof(struct set);
-  struct regex_program *?owned(free) prog = malloc(sizeof(struct regex_program) + sets);
+  struct regex_program *?owned(free) prog =
+      malloc(sizeof(struct regex_program) + sets);
   if (!code || !tag_of || !prog) {
     free(code);
     free(tag_of);
@@ -978,7 +1027,8 @@ struct regex_program *?owned(free) build(struct parser *ps, int root) {
   tag_of[0] = 0;
   number_tags(ps->nodes, root, &ntags, tag_of);
 
-  struct emitter e = {.nodes = ps->nodes, .tag_of = tag_of, .code = code, .pc = 0};
+  struct emitter e =
+      {.nodes = ps->nodes, .tag_of = tag_of, .code = code, .pc = 0};
   emit(&e, OP_SAVE, 0, 0);
   emit_node(&e, root);
   emit(&e, OP_SAVE, 1, 0);
@@ -990,6 +1040,7 @@ struct regex_program *?owned(free) build(struct parser *ps, int root) {
   prog->tag_of = move(tag_of);
   prog->nregs = ps->nregs;
   prog->backrefs = ps->backrefs;
+  prog->minimal = ps->minimal;
   prog->ncode = e.pc;
   prog->code = move(code);
   prog->nsets = ps->nsets;
@@ -1033,6 +1084,7 @@ int regcomp(out regex_t owned(regfree) *preg, char *regex, int cflags) {
       .depth = 0,
       .nregs = 0,
       .backrefs = false,
+      .minimal = false,
       .error = REG_OK,
   };
   const int root = parse(&ps);
@@ -1074,7 +1126,8 @@ int byte_at(char *s, long pos) {
 }
 
 /* Whether assertion OP holds at POS of S. */
-bool holds(struct regex_program *prog, enum op op, char *s, long pos, int eflags) {
+bool holds(struct regex_program *prog, enum op op, char *s, long pos,
+           int eflags) {
   const int before = pos > 0 ? cast<as(unsigned char)>(s[pos - 1]) : -1;
   const int after = byte_at(s, pos);
   const bool lines = (prog->cflags & REG_NEWLINE) != 0;
@@ -1100,7 +1153,8 @@ bool holds(struct regex_program *prog, enum op op, char *s, long pos, int eflags
 bool takes(struct regex_program *prog, struct inst *in, int c) {
   switch (in->op) {
   case OP_CHAR:
-    return c == in->x || ((prog->cflags & REG_ICASE) && tolower(c) == tolower(in->x));
+    return c == in->x ||
+        ((prog->cflags & REG_ICASE) && tolower(c) == tolower(in->x));
   case OP_ANY:
     return !(c == '\n' && (prog->cflags & REG_NEWLINE));
   case OP_SET:
@@ -1192,7 +1246,8 @@ bool has_thread(struct threads *t, int pc) {
 
 /* Puts a thread with CAPS at PC unless a preferred one is there already;
  * its successors follow in add_thread. */
-void enter(inout struct pike *v, inout struct threads *t, int pc, regoff_t *caps) {
+void enter(inout struct pike *v, inout struct threads *t, int pc,
+           regoff_t *caps) {
   regoff_t *slot = t->caps + pc * v->ncap;
   if (!has_thread(t, pc)) {
     t->index[pc] = t->n;
@@ -1212,7 +1267,8 @@ void enter(inout struct pike *v, inout struct threads *t, int pc, regoff_t *caps
  * a byte at POS: through jumps, saves and assertions that hold.  A thread
  * that arrives where a preferred one is already stops; one preferred over
  * the one there replaces it and goes on again. */
-void add_thread(inout struct pike *v, inout struct threads *t, int pc, regoff_t *caps, long pos) {
+void add_thread(inout struct pike *v, inout struct threads *t, int pc,
+                regoff_t *caps, long pos) {
   struct regex_program *prog = v->m->prog;
   enter(v, t, pc, caps);
   while (v->nwork > 0) {
@@ -1268,7 +1324,8 @@ int run_parallel(inout struct search *m) {
   /* two thread lists, the work list and its flags, the scratch and fresh
    * captures: all regoff_t, from one allocation */
   const size_t list = cast<int(size_t)>(ncode) * cast<int(size_t)>(2 + ncap);
-  const size_t total = 2 * list + 2 * cast<int(size_t)>(ncode) + 2 * cast<int(size_t)>(ncap);
+  const size_t total =
+      2 * list + 2 * cast<int(size_t)>(ncode) + 2 * cast<int(size_t)>(ncap);
   regoff_t *?owned(free) mem = malloc(total * sizeof(regoff_t));
   if (!mem)
     return REG_ESPACE;
@@ -1276,9 +1333,11 @@ int run_parallel(inout struct search *m) {
     mem[i] = -1;
 
   regoff_t *p = mem;
-  struct threads a = {.pcs = p, .index = p + ncode, .caps = p + 2 * ncode, .n = 0};
+  struct threads a =
+      {.pcs = p, .index = p + ncode, .caps = p + 2 * ncode, .n = 0};
   p += list;
-  struct threads b = {.pcs = p, .index = p + ncode, .caps = p + 2 * ncode, .n = 0};
+  struct threads b =
+      {.pcs = p, .index = p + ncode, .caps = p + 2 * ncode, .n = 0};
   p += list;
   struct pike v = {.m = m, .ncap = ncap, .work = p, .waiting = p + ncode, .nwork = 0, .scratch = p + 2 * ncode};
   for (int i = 0; i < ncode; i++)
@@ -1309,6 +1368,153 @@ int run_parallel(inout struct search *m) {
       } else if (c >= 0 && takes(m->prog, in, c)) {
         add_thread(&v, next, pc + 1, caps, pos + 1);
       }
+    }
+    if (c < 0 || (m->quick && m->found))
+      break;
+    struct threads *done = now;
+    now = next;
+    next = done;
+  }
+  free(mem);
+  return m->found ? REG_OK : REG_NOMATCH;
+}
+
+/* ==== the ordered matcher =================================================== */
+
+/* The parallel matcher for a pattern with a shortest repetition: the threads
+ * of a list are in the order the forks put them in, the first one to reach an
+ * instruction keeps it, and a match ends every thread after it.  `stack` is
+ * what is left to do, two regoff_t each: an instruction not followed yet
+ * (its number, 0), or a capture slot to set back (-1 - slot, its value). */
+struct ordered {
+  struct search *m;
+  int ncap;
+  regoff_t *stack;
+  int depth;
+};
+
+void keep(inout struct ordered *v, regoff_t what, regoff_t value) {
+  v->stack[v->depth++] = what;
+  v->stack[v->depth++] = value;
+}
+
+/* Sets slot X of CAPS to VALUE until the way that did it has been followed. */
+void set_slot(inout struct ordered *v, inout regoff_t *caps, int x,
+              regoff_t value) {
+  keep(v, -1 - x, caps[x]);
+  caps[x] = value;
+}
+
+/* A thread at PC and every thread it reaches without consuming a byte at POS,
+ * first way first.  CAPS is changed on the way and is as before at the end.
+ * An instruction is followed once, so the stack holds at most two entries for
+ * each. */
+void follow(inout struct ordered *v, inout struct threads *t, int pc,
+            inout regoff_t *caps, long pos) {
+  struct regex_program *prog = v->m->prog;
+  keep(v, pc, 0);
+  while (v->depth > 0) {
+    v->depth -= 2;
+    const regoff_t what = v->stack[v->depth];
+    if (what < 0) {
+      caps[-1 - what] = v->stack[v->depth + 1];
+      continue;
+    }
+    int at = cast<int(regoff_t)>(what);
+    while (!has_thread(t, at)) {
+      t->index[at] = t->n;
+      t->pcs[t->n++] = at;
+      struct inst *in = &prog->code[at];
+      const int x = in->x;
+      if (in->op == OP_JMP) {
+        at = x;
+      } else if (in->op == OP_SPLIT) {
+        keep(v, in->y, 0);
+        at = x;
+      } else if (in->op == OP_SAVE) {
+        if (x < v->ncap) {
+          set_slot(v, caps, x, pos);
+          if (x % 2 == 0)
+            set_slot(v, caps, x + 1, -1);
+        }
+        at++;
+      } else if (in->op == OP_RESET) {
+        if (x < v->ncap) {
+          set_slot(v, caps, x, -1);
+          set_slot(v, caps, x + 1, -1);
+        }
+        at++;
+      } else if (in->op == OP_SAVE_ONCE) {
+        if (x < v->ncap && caps[x] < 0)
+          set_slot(v, caps, x, pos);
+        at++;
+      } else if (in->op == OP_MARK) {
+        at++;
+      } else if (in->op == OP_CHECK) {
+        /* the loop's fork already passed at this position: the iteration was
+           empty, so leave (the JMP after this goes back to the fork) */
+        at = has_thread(t, prog->code[at + 1].x) ? in->y : at + 1;
+      } else if (in->op >= OP_BOL && in->op <= OP_NOT_EDGE) {
+        if (!holds(prog, in->op, v->m->s, pos, v->m->eflags))
+          break;
+        at++;
+      } else {
+        /* consumes a byte or matches */
+        @discard(memcpy(t->caps + at * v->ncap, caps,
+                        cast<int(size_t)>(v->ncap) * sizeof(regoff_t)));
+        break;
+      }
+    }
+  }
+}
+
+int run_ordered(inout struct search *m) {
+  const int ncode = m->prog->ncode;
+  const int ncap = m->ncap;
+  /* two thread lists, the stack and fresh captures, from one allocation */
+  const size_t list = cast<int(size_t)>(ncode) * cast<int(size_t)>(2 + ncap);
+  const size_t stack = 4 * cast<int(size_t)>(ncode) + 2;
+  const size_t total = 2 * list + stack + cast<int(size_t)>(ncap);
+  regoff_t *?owned(free) mem = malloc(total * sizeof(regoff_t));
+  if (!mem)
+    return REG_ESPACE;
+  for (size_t i = 0; i < total; i++)
+    mem[i] = -1;
+
+  regoff_t *p = mem;
+  struct threads a =
+      {.pcs = p, .index = p + ncode, .caps = p + 2 * ncode, .n = 0};
+  p += list;
+  struct threads b =
+      {.pcs = p, .index = p + ncode, .caps = p + 2 * ncode, .n = 0};
+  p += list;
+  struct ordered v = {.m = m, .ncap = ncap, .stack = p, .depth = 0};
+  regoff_t *fresh = p + stack;
+
+  struct threads *now = &a;
+  struct threads *next = &b;
+  for (long pos = 0;; pos++) {
+    /* a later start comes after every earlier one, and after a match not at
+       all */
+    if (!m->found)
+      follow(&v, now, 0, fresh, pos);
+    if (now->n == 0 && m->found)
+      break;
+    const int c = byte_at(m->s, pos);
+    next->n = 0;
+    for (int i = 0; i < now->n; i++) {
+      const int pc = cast<int(regoff_t)>(now->pcs[i]);
+      struct inst *in = &m->prog->code[pc];
+      regoff_t *caps = now->caps + pc * ncap;
+      if (in->op == OP_MATCH) {
+        /* preferred to the match before: its thread came ahead of that one */
+        @discard(memcpy(m->best, caps,
+                        cast<int(size_t)>(ncap) * sizeof(regoff_t)));
+        m->found = true;
+        break;
+      }
+      if (c >= 0 && takes(m->prog, in, c))
+        follow(&v, next, pc + 1, caps, pos + 1);
     }
     if (c < 0 || (m->quick && m->found))
       break;
@@ -1417,13 +1623,15 @@ bool backtrack_from(inout struct backtrack *b, long start) {
     case OP_SAVE:
       /* a start forgets the end: note both */
       if (!push(b, U_CAPTURE, in->x, b->caps[in->x]) ||
-          (in->x % 2 == 0 && !push(b, U_CAPTURE, in->x + 1, b->caps[in->x + 1])))
+          (in->x % 2 == 0 &&
+           !push(b, U_CAPTURE, in->x + 1, b->caps[in->x + 1])))
         return false;
       save(b->caps, m->ncap, in->x, pos);
       pc++;
       break;
     case OP_RESET:
-      if (!push(b, U_CAPTURE, in->x, b->caps[in->x]) || !push(b, U_CAPTURE, in->x + 1, b->caps[in->x + 1]))
+      if (!push(b, U_CAPTURE, in->x, b->caps[in->x]) ||
+          !push(b, U_CAPTURE, in->x + 1, b->caps[in->x + 1]))
         return false;
       b->caps[in->x] = b->caps[in->x + 1] = -1;
       pc++;
@@ -1447,7 +1655,8 @@ bool backtrack_from(inout struct backtrack *b, long start) {
       break;
     case OP_MATCH:
       offer(m, b->caps);
-      if (m->quick)
+      /* in a pattern with a shortest repetition the first way is the answer */
+      if (m->quick || prog->minimal)
         return true;
       ok = false; /* look for a match POSIX prefers */
       break;
@@ -1481,7 +1690,8 @@ bool backtrack_from(inout struct backtrack *b, long start) {
 }
 
 int run_backtracking(inout struct search *m) {
-  const size_t slots = cast<int(size_t)>(m->ncap) + cast<int(size_t)>(m->prog->nregs);
+  const size_t slots =
+      cast<int(size_t)>(m->ncap) + cast<int(size_t)>(m->prog->nregs);
   regoff_t *?owned(free) mem = malloc((slots + 1) * sizeof(regoff_t));
   if (!mem)
     return REG_ESPACE;
@@ -1507,7 +1717,8 @@ int run_backtracking(inout struct search *m) {
 
 /* ==== regexec, regerror ==================================================== */
 
-int regexec(regex_t *preg, char *string, size_t nmatch, ?out regmatch_t pmatch[?nmatch], int eflags) {
+int regexec(regex_t *preg, char *string, size_t nmatch,
+            ?out regmatch_t pmatch[?nmatch], int eflags) {
   struct regex_program *?prog = preg->__program;
   if (!prog)
     return REG_BADPAT;
@@ -1516,12 +1727,19 @@ int regexec(regex_t *preg, char *string, size_t nmatch, ?out regmatch_t pmatch[?
    * whether it matches counts (backtracking also needs them for \N) */
   const int ncap = quick && !prog->backrefs ? 2 : 2 * prog->ntags;
 
-  regoff_t *?owned(free) best = malloc(cast<int(size_t)>(ncap) * sizeof(regoff_t));
+  regoff_t *?owned(free) best =
+      malloc(cast<int(size_t)>(ncap) * sizeof(regoff_t));
   if (!best)
     return REG_ESPACE;
   unset(best, ncap);
   struct search m = {.prog = prog, .s = string, .eflags = eflags, .ncap = ncap, .quick = quick, .best = best, .found = false};
-  const int rc = prog->backrefs ? run_backtracking(&m) : run_parallel(&m);
+  int rc;
+  if (prog->backrefs)
+    rc = run_backtracking(&m);
+  else if (prog->minimal)
+    rc = run_ordered(&m);
+  else
+    rc = run_parallel(&m);
   if (rc == REG_OK && !quick && pmatch) {
     for (size_t i = 0; i < nmatch; i++) {
       const bool known = i <= cast<int(size_t)>(prog->ngroups);
@@ -1534,7 +1752,8 @@ int regexec(regex_t *preg, char *string, size_t nmatch, ?out regmatch_t pmatch[?
   return rc;
 }
 
-size_t regerror(int errcode, regex_t *?preg, ?out char errbuf[?errbuf_size], size_t errbuf_size) {
+size_t regerror(int errcode, regex_t *?preg, ?out char errbuf[?errbuf_size],
+                size_t errbuf_size) {
   unused(preg);
   static const char *const messages[] = {
       "Success",
@@ -1553,7 +1772,8 @@ size_t regerror(int errcode, regex_t *?preg, ?out char errbuf[?errbuf_size], siz
       "Repetition not preceded by valid expression",
   };
   const char *message = "Unknown error";
-  if (errcode >= 0 && errcode < cast<int(int)>(sizeof(messages) / sizeof(messages[0])))
+  if (errcode >= 0 &&
+      errcode < cast<int(int)>(sizeof(messages) / sizeof(messages[0])))
     message = messages[errcode];
   const size_t need = strlen(message) + 1;
   if (errbuf && errbuf_size > 0) {

@@ -1,0 +1,20 @@
+# <endian.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/endian.h.html
+BYTE_ORDER
+LITTLE_ENDIAN
+BIG_ENDIAN
+be16toh
+be32toh
+be64toh
+htobe16
+htobe32
+htobe64
+htole16
+htole32
+htole64
+le16toh
+le32toh
+le64toh
+uint16_t
+uint32_t
+uint64_t

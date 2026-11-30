@@ -20,7 +20,7 @@
 
 #include <sys/resource.h>
 
-#include <sys/syscall.h>
+#include <private/internal/__syscall.h>
 
 int prlimit(pid_t pid, int resource, const struct rlimit *new_limit,
             struct rlimit *old_limit) {

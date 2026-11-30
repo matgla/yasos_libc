@@ -42,7 +42,7 @@
 #define LONG_MIN (-2147483647l - 1)
 #define LONG_MAX 2147483647l
 #define ULONG_MAX 4294967295ul
-#define SIZE_MAX 0xfffffffflu
+#define SIZE_MAX 0xffffffffu
 #endif
 #define LOGIN_NAME_MAX 32
 #define _POSIX_NGROUPS_MAX 8

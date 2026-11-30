@@ -1,0 +1,171 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* hcreate/hdestroy/hsearch/lfind/lsearch/tsearch/tfind/tdelete/twalk/insque/
+ * remque (search.yc) against POSIX.1-2024 <search.h> and XSH "The Search
+ * Functions": none are written yet, and this suite records that each reports
+ * failure the way POSIX's own convention does for it - hcreate answers 0, the
+ * ENTRY and node lookups answer null - plus errno = ENOSYS, which is ours:
+ * these functions keep no errors of their own. Nothing here reaches the
+ * kernel, even a real implementation would not: the tables are memory. ENTRY,
+ * ACTION, VISIT and posix_tnode are libc's <search.h>'s shapes; newlib's
+ * would differ. */
+
+#include "utest.h"
+
+/* libc's <search.h> (search.yc): ENTRY, ACTION, VISIT and posix_tnode are
+ * only libc's shapes. */
+#include "../include/search.h"
+
+extern int sut_errno;
+
+/* The module's contracts, without @unimplemented: calling the declared stubs
+ * would warn -Wunimplemented-call and -Werror would stop compiling. */
+int sut_hcreate(size_t nel);
+void sut_hdestroy(void);
+ENTRY *?borrows(static) sut_hsearch(ENTRY item, ACTION action);
+void *?borrows(base) sut_lfind(void *key, void *base, size_t *nelp,
+                               size_t width,
+                               int (*compar)(void *a, void *b));
+void *?borrows(base) sut_lsearch(void *key, inout void *base,
+                                 inout size_t *nelp,
+                                 size_t width, int (*compar)(void *a, void *b));
+posix_tnode *?borrows(rootp) sut_tsearch(void *key, inout posix_tnode *?*rootp,
+                                         int (*compar)(void *a, void *b));
+posix_tnode *?borrows(rootp) sut_tfind(void *key, posix_tnode *?*rootp,
+                                       int (*compar)(void *a, void *b));
+void *?borrows(rootp) sut_tdelete(void *key, inout posix_tnode *?*rootp,
+                                  int (*compar)(void *a, void *b));
+void sut_twalk(posix_tnode *?root,
+               void (*action)(posix_tnode * node, VISIT which, int depth));
+void sut_insque(inout void *element, inout void *?pred);
+void sut_remque(inout void *element);
+
+/* the stubs never call the comparator: it only has to exist and fit */
+static int compare(void *a, void *b) {
+  unused(a, b);
+  return 0;
+}
+
+static int visits;
+
+static void visit(posix_tnode *node, VISIT which, int depth) {
+  unused(node, which, depth);
+  visits++;
+}
+
+UTEST(search, hcreate_fails) {
+  ASSERT_EQ(0, sut_hcreate(16)); /* POSIX: 0 when the table is not made */
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+}
+
+UTEST(search, hdestroy_does_nothing) {
+  sut_errno = 0; /* what errno was before the call */
+  sut_hdestroy();
+  ASSERT_EQ(0, sut_errno);
+}
+
+UTEST(search, hsearch_finds_nothing) {
+  char key[] = "k";
+  ENTRY item = {key, nullptr};
+  ENTRY *?got = sut_hsearch(item, FIND);
+  ASSERT_TRUE(got == nullptr); /* POSIX: null when not found */
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+}
+
+UTEST(search, lfind_finds_nothing) {
+  int key = 1;
+  void *?array[] = {nullptr};
+  size_t n = 0;
+  void *?got = sut_lfind(&key, array, &n, sizeof key, compare);
+  ASSERT_TRUE(got == nullptr); /* POSIX: null when not found */
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0u, n); /* the count is left alone */
+}
+
+UTEST(search, lsearch_appends_nothing) {
+  int key = 1;
+  void *?array[] = {nullptr};
+  size_t n = 0;
+  void *?got = sut_lsearch(&key, array, &n, sizeof key, compare);
+  ASSERT_TRUE(got == nullptr); /* POSIX: null, though the answer is a node */
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0u, n); /* nothing was appended */
+}
+
+UTEST(search, tsearch_adds_nothing) {
+  int key = 7;
+  posix_tnode *?root = nullptr;
+  posix_tnode *?got = sut_tsearch(&key, &root, compare);
+  ASSERT_TRUE(got == nullptr); /* POSIX: null when no node was added */
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_TRUE(root == nullptr); /* the root pointer is left alone */
+}
+
+UTEST(search, tfind_finds_nothing) {
+  int key = 7;
+  posix_tnode *?root = nullptr;
+  posix_tnode *?got = sut_tfind(&key, &root, compare);
+  ASSERT_TRUE(got == nullptr); /* POSIX: null when not found */
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+}
+
+UTEST(search, tdelete_deletes_nothing) {
+  int key = 7;
+  posix_tnode *?root = nullptr;
+  void *?got = sut_tdelete(&key, &root, compare);
+  ASSERT_TRUE(got == nullptr); /* POSIX: null when the key is not there */
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_TRUE(root == nullptr);
+}
+
+UTEST(search, twalk_visits_nothing) {
+  sut_errno = 0; /* what errno was before the call */
+  visits = 0;
+  sut_twalk(nullptr, visit);
+  ASSERT_EQ(0, visits); /* no tree: the action runs for no node */
+  ASSERT_EQ(0, sut_errno);
+}
+
+UTEST(search, insque_links_nothing) {
+  sut_errno = 0; /* what errno was before the call */
+  struct element {
+    void *?next;
+    void *?prev;
+  };
+  struct element e = {nullptr, nullptr};
+  sut_insque(&e, nullptr);
+  ASSERT_TRUE(e.next == nullptr); /* the forward pointer is left alone */
+  ASSERT_TRUE(e.prev == nullptr);
+  ASSERT_EQ(0, sut_errno);
+}
+
+UTEST(search, remque_unlinks_nothing) {
+  sut_errno = 0; /* what errno was before the call */
+  struct element {
+    void *?next;
+    void *?prev;
+  };
+  struct element e = {nullptr, nullptr};
+  sut_remque(&e);
+  ASSERT_TRUE(e.next == nullptr);
+  ASSERT_TRUE(e.prev == nullptr);
+  ASSERT_EQ(0, sut_errno);
+}

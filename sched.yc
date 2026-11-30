@@ -20,40 +20,46 @@
 
 module sched;
 
-/* <sched.h> (POSIX.1-2024): process scheduling.  Not written yet: the
- * kernel's scheduler takes no policies or priorities from processes. */
+/* <sched.h> (POSIX.1-2024): process scheduling.  Nothing is written yet: the
+ * kernel's scheduler takes no policies or priorities from processes, so every
+ * function is a stub marked @unimplemented (each call warns, -Wunimplemented-
+ * call). */
 
 export public {
-#include <sys/types.h>
-#include <sys/_time.h>
+  import sys.types: pid_t;
+  import sys._time: timespec;
 
   struct sched_param {
     int sched_priority;
   };
 
-  /* scheduling policies */
+  /* scheduling policies: POSIX requires unique values, the numbers here are
+   * ours (as is SCHED_SPORADIC: no SPA scheduler exists here either) */
   constexpr int SCHED_OTHER = 0;
   constexpr int SCHED_FIFO = 1;
   constexpr int SCHED_RR = 2;
+  constexpr int SCHED_SPORADIC = 3;
 
   /* --- policies --- */
-  @unimplemented("the scheduler takes no policies")
+  @unimplemented("no scheduler: no policies to report or set")
   int sched_get_priority_max(int policy);
-  @unimplemented("the scheduler takes no policies")
+  @unimplemented("no scheduler: no policies to report or set")
   int sched_get_priority_min(int policy);
-  @unimplemented("the scheduler takes no policies")
+  @unimplemented("no scheduler: no policies to report or set")
   int sched_getscheduler(pid_t pid);
-  @unimplemented("the scheduler takes no policies")
+  @unimplemented("no scheduler: no policies to report or set")
   int sched_setscheduler(pid_t pid, int policy, struct sched_param *param);
-  @unimplemented("the scheduler takes no policies")
+
+  /* --- priorities and the real-time interval --- */
+  @unimplemented("no scheduler: no priorities to report or set")
   int sched_getparam(pid_t pid, ?out struct sched_param *param);
-  @unimplemented("the scheduler takes no policies")
+  @unimplemented("no scheduler: no priorities to report or set")
   int sched_setparam(pid_t pid, struct sched_param *param);
-  @unimplemented("the scheduler takes no policies")
+  @unimplemented("no scheduler: no real-time intervals")
   int sched_rr_get_interval(pid_t pid, ?out struct timespec *interval);
 
   /* --- yielding --- */
-  @unimplemented("sched_yield is not written yet")
+  @unimplemented("no scheduler: nothing to yield between")
   int sched_yield(void);
 }
 

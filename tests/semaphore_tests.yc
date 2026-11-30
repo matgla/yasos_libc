@@ -18,17 +18,21 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* sem_init, sem_wait, sem_trywait, sem_post, sem_destroy (semaphore.yc, a yasc
- * module: `make qemu` runs this on QEMU).  The count is real: a wait takes one
- * away when there is one to take and reports EAGAIN when it would have to
- * block (this libc has no thread that could hold the call), a post gives one
- * back.  pshared has no meaning in one address space and is not used. */
+/* <semaphore.h> (semaphore.yc) against POSIX.1-2024.  sem_init, sem_wait,
+ * sem_trywait, sem_post and sem_destroy keep a real count: a wait takes one
+ * away when there is one to take and reports EAGAIN when it would have to block
+ * (this libc has no thread that could post it); pshared is not used.  The named
+ * semaphores, the timed waits and sem_getvalue are stubs. */
 
 #include "../include/semaphore.h"
 
 #include <errno.h>
 
 #include "utest.h"
+
+/* libc's numbers, which newlib's <errno.h> does not share */
+#define LIBC_ENOSYS 38
+#define LIBC_EOVERFLOW 75
 
 extern int sut_errno;
 
@@ -37,6 +41,13 @@ int sut_sem_wait(sem_t *sem);
 int sut_sem_trywait(sem_t *sem);
 int sut_sem_post(sem_t *sem);
 int sut_sem_destroy(sem_t *sem);
+sem_t *?owned(sut_sem_close) sut_sem_open(char *name, int oflag, ...);
+int sut_sem_close(drop sem_t *owned(sut_sem_close) sem);
+int sut_sem_unlink(char *name);
+int sut_sem_timedwait(inout sem_t *sem, struct timespec *abstime);
+int sut_sem_clockwait(inout sem_t *sem, clockid_t clock_id,
+                      struct timespec *abstime);
+int sut_sem_getvalue(inout sem_t *sem, ?out int *sval);
 
 UTEST(semaphore, init_counts_the_value) {
   sem_t s = undefined;
@@ -88,4 +99,64 @@ UTEST(semaphore, wait_never_goes_negative) {
   ASSERT_EQ(-1, sut_sem_trywait(&s));
   ASSERT_EQ(0, sut_sem_post(&s));
   ASSERT_EQ(0, sut_sem_trywait(&s));
+}
+
+UTEST(semaphore, post_past_the_maximum_overflows) {
+  sem_t s = undefined;
+  ASSERT_EQ(0, sut_sem_init(&s, 0, 0x7fffffffu));
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_sem_post(&s));
+  ASSERT_EQ(LIBC_EOVERFLOW, sut_errno);
+  ASSERT_EQ(0x7fffffff, s.value);
+}
+
+UTEST(semaphore, open_is_not_written) {
+  sut_errno = 0;
+  sem_t *?owned s = sut_sem_open("/s", O_CREAT | O_EXCL, 0600, 1u);
+  defer {
+    if (s)
+      @discard(sut_sem_close(s));
+  }
+  ASSERT_TRUE(s == SEM_FAILED);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+}
+
+UTEST(semaphore, close_is_not_written) {
+  sem_t s = undefined;
+  ASSERT_EQ(0, sut_sem_init(&s, 0, 0u));
+  sut_errno = 0;
+  /* nothing here ever came from sem_open */
+  unsafe {
+    ASSERT_EQ(-1, sut_sem_close(&s));
+  }
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+}
+
+UTEST(semaphore, unlink_is_not_written) {
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_sem_unlink("/s"));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+}
+
+UTEST(semaphore, timed_waits_are_not_written) {
+  sem_t s = undefined;
+  struct timespec when = {0};
+  ASSERT_EQ(0, sut_sem_init(&s, 0, 1u));
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_sem_timedwait(&s, &when));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_sem_clockwait(&s, 0, &when));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(1, s.value);
+}
+
+UTEST(semaphore, getvalue_is_not_written) {
+  sem_t s = undefined;
+  int value = 1234;
+  ASSERT_EQ(0, sut_sem_init(&s, 0, 1u));
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_sem_getvalue(&s, &value));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(1234, value);
 }

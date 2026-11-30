@@ -60,6 +60,8 @@
 #ifdef __YASC__
 #pragma yasc import ar
 #else
+#ifndef __yasc_def_ar_ar_hdr
+#define __yasc_def_ar_ar_hdr
 struct ar_hdr {
   char ar_name[16];
   char ar_date[12];
@@ -69,6 +71,7 @@ struct ar_hdr {
   char ar_size[10];
   char ar_fmag[2];
 };
+#endif
 #endif
 
 #endif

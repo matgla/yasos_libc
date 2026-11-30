@@ -20,13 +20,11 @@
 
 module stdalign;
 
-export public {
-  /* Before C11: the keywords as gcc and tcc attributes */
-  constexpr if (__STDC_VERSION__ < 201112L && (__GNUC__ || __TINYC__)) {
-    alias _Alignas(t) = __attribute__((__aligned__(t)));
-    alias _Alignof(t) = __alignof__(t);
-  }
+/* <stdalign.h> (POSIX.1-2024, C17 7.15): alignas, alignof and the two macros
+ * saying they are defined.  _Alignas and _Alignof are the compiler's keywords,
+ * in the older C modes too. */
 
+export public {
   /* C23 and C++ make alignas and alignof keywords of their own */
   constexpr if (!__cplusplus && __STDC_VERSION__ < 202311L) {
     alias alignas = _Alignas;

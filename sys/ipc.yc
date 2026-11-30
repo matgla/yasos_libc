@@ -25,7 +25,7 @@ module sys.ipc;
  * IPC, so ftok, which only names an object for them, is a stub too. */
 
 export public {
-#include <sys/types.h>
+  import sys.types: uid_t, gid_t, mode_t, key_t;
 
   struct ipc_perm {
     uid_t uid;

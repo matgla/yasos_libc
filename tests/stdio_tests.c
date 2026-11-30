@@ -150,7 +150,7 @@ static void freopen_syscalls(int number, const void *args,
     result->err = -1;
     return;
   case sys_open: {
-    const open_context *ctx = (const open_context *)args;
+    const open_context *__yl_view ctx = args;
     freopen_open_fd = 11;
     freopen_open_flags = ctx->flags;
     strncpy(freopen_open_path, ctx->path, sizeof(freopen_open_path) - 1);
@@ -264,7 +264,8 @@ static int feof_input_len;
 static int feof_input_pos;
 static int feof_read_fails;
 
-static void feof_syscalls(int number, const void *args, syscall_result *result) {
+static void feof_syscalls(int number, const void *args,
+                          syscall_result *result) {
   result->err = 0;
   result->result = 0;
   if (number == sys_mmap) {

@@ -22,9 +22,86 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_UNISTD_CONF_H
 #define YASC_MODULE_UNISTD_CONF_H
-#include <sys/types.h>
+
 
 #define _POSIX_VERSION 200112L
+#define _POSIX2_VERSION 200112L
+#define _XOPEN_VERSION 600
+#define _POSIX_ADVISORY_INFO -1
+#define _POSIX_ASYNCHRONOUS_IO -1
+#define _POSIX_BARRIERS -1
+#define _POSIX_CHOWN_RESTRICTED -1
+#define _POSIX_CLOCK_SELECTION -1
+#define _POSIX_CPUTIME -1
+#define _POSIX_DEVICE_CONTROL -1
+#define _POSIX_FSYNC -1
+#define _POSIX_IPV6 -1
+#define _POSIX_JOB_CONTROL -1
+#define _POSIX_MAPPED_FILES -1
+#define _POSIX_MEMLOCK -1
+#define _POSIX_MEMLOCK_RANGE -1
+#define _POSIX_MEMORY_PROTECTION -1
+#define _POSIX_MESSAGE_PASSING -1
+#define _POSIX_MONOTONIC_CLOCK -1
+#define _POSIX_NO_TRUNC -1
+#define _POSIX_PRIORITIZED_IO -1
+#define _POSIX_PRIORITY_SCHEDULING -1
+#define _POSIX_RAW_SOCKETS -1
+#define _POSIX_READER_WRITER_LOCKS -1
+#define _POSIX_REALTIME_SIGNALS -1
+#define _POSIX_REGEXP 1
+#define _POSIX_SAVED_IDS -1
+#define _POSIX_SEMAPHORES -1
+#define _POSIX_SHARED_MEMORY_OBJECTS -1
+#define _POSIX_SHELL 1
+#define _POSIX_SPAWN -1
+#define _POSIX_SPIN_LOCKS -1
+#define _POSIX_SPORADIC_SERVER -1
+#define _POSIX_SYNCHRONIZED_IO -1
+#define _POSIX_THREAD_ATTR_STACKADDR -1
+#define _POSIX_THREAD_ATTR_STACKSIZE -1
+#define _POSIX_THREAD_CPUTIME -1
+#define _POSIX_THREAD_PRIO_INHERIT -1
+#define _POSIX_THREAD_PRIO_PROTECT -1
+#define _POSIX_THREAD_PRIORITY_SCHEDULING -1
+#define _POSIX_THREAD_PROCESS_SHARED -1
+#define _POSIX_THREAD_ROBUST_PRIO_INHERIT -1
+#define _POSIX_THREAD_ROBUST_PRIO_PROTECT -1
+#define _POSIX_THREAD_SAFE_FUNCTIONS -1
+#define _POSIX_THREAD_SPORADIC_SERVER -1
+#define _POSIX_THREADS -1
+#define _POSIX_TIMEOUTS -1
+#define _POSIX_TIMERS -1
+#define _POSIX_TYPED_MEMORY_OBJECTS -1
+#define _POSIX_V7_ILP32_OFF32 -1
+#define _POSIX_V7_ILP32_OFFBIG -1
+#define _POSIX_V7_LP64_OFF64 -1
+#define _POSIX_V7_LPBIG_OFFBIG -1
+#define _POSIX_V8_ILP32_OFF32 -1
+#define _POSIX_V8_ILP32_OFFBIG -1
+#define _POSIX_V8_LP64_OFF64 -1
+#define _POSIX_V8_LPBIG_OFFBIG -1
+#define _POSIX2_C_BIND -1
+#define _POSIX2_C_DEV -1
+#define _POSIX2_CHAR_TERM -1
+#define _POSIX2_FORT_RUN -1
+#define _POSIX2_LOCALEDEF -1
+#define _POSIX2_SW_DEV -1
+#define _POSIX2_UPE -1
+#define _POSIX2_SYMLINKS -1
+#define _XOPEN_CRYPT -1
+#define _XOPEN_ENH_I18N -1
+#define _XOPEN_REALTIME -1
+#define _XOPEN_REALTIME_THREADS -1
+#define _XOPEN_SHM -1
+#define _XOPEN_UNIX -1
+#define _XOPEN_UUCP -1
+#define _POSIX_ASYNC_IO -1
+#define _POSIX_FALLOC -1
+#define _POSIX_PRIO_IO -1
+#define _POSIX_SYNC_IO -1
+#define _POSIX_TIMESTAMP_RESOLUTION -1
+#define _POSIX_VDISABLE 0
 #define _SC_ARG_MAX 1
 #define _SC_PAGESIZE 2
 #define _SC_CLK_TCK 3
@@ -190,8 +267,89 @@
 #define _CS_POSIX_V7_LPBIG_OFFBIG_CFLAGS 27
 #define _CS_POSIX_V7_LPBIG_OFFBIG_LDFLAGS 28
 #define _CS_POSIX_V7_LPBIG_OFFBIG_LIBS 29
+#define _CS_POSIX_V8_THREADS_CFLAGS 30
+#define _CS_POSIX_V8_THREADS_LDFLAGS 31
+#define _CS_POSIX_V7_THREADS_CFLAGS 32
+#define _CS_POSIX_V7_THREADS_LDFLAGS 33
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr _POSIX_VERSION
+#pragma tcc yasc_constexpr _POSIX2_VERSION
+#pragma tcc yasc_constexpr _XOPEN_VERSION
+#pragma tcc yasc_constexpr _POSIX_ADVISORY_INFO
+#pragma tcc yasc_constexpr _POSIX_ASYNCHRONOUS_IO
+#pragma tcc yasc_constexpr _POSIX_BARRIERS
+#pragma tcc yasc_constexpr _POSIX_CHOWN_RESTRICTED
+#pragma tcc yasc_constexpr _POSIX_CLOCK_SELECTION
+#pragma tcc yasc_constexpr _POSIX_CPUTIME
+#pragma tcc yasc_constexpr _POSIX_DEVICE_CONTROL
+#pragma tcc yasc_constexpr _POSIX_FSYNC
+#pragma tcc yasc_constexpr _POSIX_IPV6
+#pragma tcc yasc_constexpr _POSIX_JOB_CONTROL
+#pragma tcc yasc_constexpr _POSIX_MAPPED_FILES
+#pragma tcc yasc_constexpr _POSIX_MEMLOCK
+#pragma tcc yasc_constexpr _POSIX_MEMLOCK_RANGE
+#pragma tcc yasc_constexpr _POSIX_MEMORY_PROTECTION
+#pragma tcc yasc_constexpr _POSIX_MESSAGE_PASSING
+#pragma tcc yasc_constexpr _POSIX_MONOTONIC_CLOCK
+#pragma tcc yasc_constexpr _POSIX_NO_TRUNC
+#pragma tcc yasc_constexpr _POSIX_PRIORITIZED_IO
+#pragma tcc yasc_constexpr _POSIX_PRIORITY_SCHEDULING
+#pragma tcc yasc_constexpr _POSIX_RAW_SOCKETS
+#pragma tcc yasc_constexpr _POSIX_READER_WRITER_LOCKS
+#pragma tcc yasc_constexpr _POSIX_REALTIME_SIGNALS
+#pragma tcc yasc_constexpr _POSIX_REGEXP
+#pragma tcc yasc_constexpr _POSIX_SAVED_IDS
+#pragma tcc yasc_constexpr _POSIX_SEMAPHORES
+#pragma tcc yasc_constexpr _POSIX_SHARED_MEMORY_OBJECTS
+#pragma tcc yasc_constexpr _POSIX_SHELL
+#pragma tcc yasc_constexpr _POSIX_SPAWN
+#pragma tcc yasc_constexpr _POSIX_SPIN_LOCKS
+#pragma tcc yasc_constexpr _POSIX_SPORADIC_SERVER
+#pragma tcc yasc_constexpr _POSIX_SYNCHRONIZED_IO
+#pragma tcc yasc_constexpr _POSIX_THREAD_ATTR_STACKADDR
+#pragma tcc yasc_constexpr _POSIX_THREAD_ATTR_STACKSIZE
+#pragma tcc yasc_constexpr _POSIX_THREAD_CPUTIME
+#pragma tcc yasc_constexpr _POSIX_THREAD_PRIO_INHERIT
+#pragma tcc yasc_constexpr _POSIX_THREAD_PRIO_PROTECT
+#pragma tcc yasc_constexpr _POSIX_THREAD_PRIORITY_SCHEDULING
+#pragma tcc yasc_constexpr _POSIX_THREAD_PROCESS_SHARED
+#pragma tcc yasc_constexpr _POSIX_THREAD_ROBUST_PRIO_INHERIT
+#pragma tcc yasc_constexpr _POSIX_THREAD_ROBUST_PRIO_PROTECT
+#pragma tcc yasc_constexpr _POSIX_THREAD_SAFE_FUNCTIONS
+#pragma tcc yasc_constexpr _POSIX_THREAD_SPORADIC_SERVER
+#pragma tcc yasc_constexpr _POSIX_THREADS
+#pragma tcc yasc_constexpr _POSIX_TIMEOUTS
+#pragma tcc yasc_constexpr _POSIX_TIMERS
+#pragma tcc yasc_constexpr _POSIX_TYPED_MEMORY_OBJECTS
+#pragma tcc yasc_constexpr _POSIX_V7_ILP32_OFF32
+#pragma tcc yasc_constexpr _POSIX_V7_ILP32_OFFBIG
+#pragma tcc yasc_constexpr _POSIX_V7_LP64_OFF64
+#pragma tcc yasc_constexpr _POSIX_V7_LPBIG_OFFBIG
+#pragma tcc yasc_constexpr _POSIX_V8_ILP32_OFF32
+#pragma tcc yasc_constexpr _POSIX_V8_ILP32_OFFBIG
+#pragma tcc yasc_constexpr _POSIX_V8_LP64_OFF64
+#pragma tcc yasc_constexpr _POSIX_V8_LPBIG_OFFBIG
+#pragma tcc yasc_constexpr _POSIX2_C_BIND
+#pragma tcc yasc_constexpr _POSIX2_C_DEV
+#pragma tcc yasc_constexpr _POSIX2_CHAR_TERM
+#pragma tcc yasc_constexpr _POSIX2_FORT_RUN
+#pragma tcc yasc_constexpr _POSIX2_LOCALEDEF
+#pragma tcc yasc_constexpr _POSIX2_SW_DEV
+#pragma tcc yasc_constexpr _POSIX2_UPE
+#pragma tcc yasc_constexpr _POSIX2_SYMLINKS
+#pragma tcc yasc_constexpr _XOPEN_CRYPT
+#pragma tcc yasc_constexpr _XOPEN_ENH_I18N
+#pragma tcc yasc_constexpr _XOPEN_REALTIME
+#pragma tcc yasc_constexpr _XOPEN_REALTIME_THREADS
+#pragma tcc yasc_constexpr _XOPEN_SHM
+#pragma tcc yasc_constexpr _XOPEN_UNIX
+#pragma tcc yasc_constexpr _XOPEN_UUCP
+#pragma tcc yasc_constexpr _POSIX_ASYNC_IO
+#pragma tcc yasc_constexpr _POSIX_FALLOC
+#pragma tcc yasc_constexpr _POSIX_PRIO_IO
+#pragma tcc yasc_constexpr _POSIX_SYNC_IO
+#pragma tcc yasc_constexpr _POSIX_TIMESTAMP_RESOLUTION
+#pragma tcc yasc_constexpr _POSIX_VDISABLE
 #pragma tcc yasc_constexpr _SC_ARG_MAX
 #pragma tcc yasc_constexpr _SC_PAGESIZE
 #pragma tcc yasc_constexpr _SC_CLK_TCK
@@ -357,11 +515,16 @@
 #pragma tcc yasc_constexpr _CS_POSIX_V7_LPBIG_OFFBIG_CFLAGS
 #pragma tcc yasc_constexpr _CS_POSIX_V7_LPBIG_OFFBIG_LDFLAGS
 #pragma tcc yasc_constexpr _CS_POSIX_V7_LPBIG_OFFBIG_LIBS
+#pragma tcc yasc_constexpr _CS_POSIX_V8_THREADS_CFLAGS
+#pragma tcc yasc_constexpr _CS_POSIX_V8_THREADS_LDFLAGS
+#pragma tcc yasc_constexpr _CS_POSIX_V7_THREADS_CFLAGS
+#pragma tcc yasc_constexpr _CS_POSIX_V7_THREADS_LDFLAGS
 #endif
 
 #ifdef __YASC__
 #pragma yasc import unistd.conf
 #else
+typedef __SIZE_TYPE__ size_t;
 long sysconf(int name);
 long pathconf(char const * path, int name) __attribute__((__nonnull__(1)));
 long fpathconf(int fd, int name);

@@ -20,5 +20,37 @@
 
 module pty;
 
+/* `<pty.h>` (BSD, glibc; neither POSIX nor C): a pseudo-terminal pair in one
+ * call.  The kernel has none yet, so both calls fail (ENOSYS).  The POSIX
+ * pseudo-terminal calls are in <stdlib.h> (stdlib/pty.yc). */
+
 export public {
+  /* struct termios, struct winsize */
+  import termios: termios, winsize, tcflag_t, cc_t;
+  import sys.types: pid_t;
+
+  /* both sides of a new pair, the slave's name into NAME; 0, or -1 */
+  @unimplemented("the kernel has no pseudo-terminals") int openpty(
+      ?out int *amaster, ?out int *aslave, ?out char *?name,
+      struct termios *?termp, struct winsize *?winp);
+  /* openpty() and fork(), the child on the slave side; as fork(), or -1 */
+  @unimplemented("the kernel has no pseudo-terminals") pid_t forkpty(
+      ?out int *amaster, ?out char *?name, struct termios *?termp,
+      struct winsize *?winp);
+}
+
+import errno *;
+
+int openpty(?out int *amaster, ?out int *aslave, ?out char *?name,
+            struct termios *?termp, struct winsize *?winp) {
+  unused(amaster, aslave, name, termp, winp);
+  errno = ENOSYS;
+  return -1;
+}
+
+pid_t forkpty(?out int *amaster, ?out char *?name, struct termios *?termp,
+              struct winsize *?winp) {
+  unused(amaster, name, termp, winp);
+  errno = ENOSYS;
+  return -1;
 }

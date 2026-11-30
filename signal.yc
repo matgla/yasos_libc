@@ -23,29 +23,23 @@
 
 module signal;
 
-#include <stddef.h>
-
-int sigreturn(unsigned long n);
+/* <signal.h> (POSIX.1-2024).  The kernel delivers signals only with their
+   default action and runs no handlers, so there is nothing to block, wait for
+   or hand a handler.  What is not written yet is a stub marked @unimplemented.
+   Beyond POSIX, kept because programs here use them or for the names BSD and
+   Linux code expects: NSIG, SIGIOT, SIGCLD, SIGIO, SIGPOLL, SIGPROF, SIGPWR,
+   SIGSTKFLT, sighandler_t, sys_siglist and sys_signame. */
 
 export public {
-#include <sys/types.h>
-#include <sys/ucontext.h>
-  import syscalls: kill;
+  import stddef: size_t;
+  import sys.types: pid_t, uid_t, pthread_t, pthread_attr_t;
+  import sys._time: timespec;
+  import sys.ucontext: sigset_t, mcontext_t, stack_t, ucontext_t;
 
-  /* SIG_ERR, SIG_DFL, SIG_IGN and SIG_HOLD below have this type */
+  /* the type of SIG_DFL and the other handlers that are not functions */
   typedef void (*?sighandler_t)(int);
   /* C 7.14: an object a handler may write; loads and stores are single bytes */
   typedef char sig_atomic_t;
-  typedef struct siginfo {
-    int si_code;
-  } siginfo_t;
-  typedef struct sigaction {
-    void (*sa_handler)(int);
-    sigset_t sa_mask;
-    int sa_flags;
-    void (*sa_restorer)(void);
-    int sa_sigaction;
-  } sigaction_t;
   /* how aio, mq_notify and timers report an event */
   union sigval {
     int sival_int;
@@ -58,8 +52,30 @@ export public {
     void (*?sigev_notify_function)(union sigval);
     pthread_attr_t *?sigev_notify_attributes;
   };
+  typedef struct siginfo {
+    int si_signo;
+    int si_code;
+    int si_errno;
+    pid_t si_pid;
+    uid_t si_uid;
+    void *?si_addr;
+    int si_status;
+    union sigval si_value;
+  } siginfo_t;
+  struct sigaction {
+    /* one handler: SA_SIGINFO says which of the two it is */
+    union {
+      sighandler_t sa_handler;
+      void (*?sa_sigaction)(int, inout siginfo_t *, inout void *);
+    };
+    sigset_t sa_mask;
+    int sa_flags;
+    void (*?sa_restorer)(void);
+  };
 
   constexpr int NSIG = 32;
+  /* room sig2str() needs */
+  constexpr int SIG2STR_MAX = 8;
 
   /* sigev_notify */
   constexpr int SIGEV_SIGNAL = 0;
@@ -74,16 +90,15 @@ export public {
   constexpr int SIGTRAP = 5;
   constexpr int SIGABRT = 6;
   constexpr int SIGIOT = 6;
+  constexpr int SIGBUS = 7;
   constexpr int SIGFPE = 8;
   constexpr int SIGKILL = 9;
+  constexpr int SIGUSR1 = 10;
   constexpr int SIGSEGV = 11;
+  constexpr int SIGUSR2 = 12;
   constexpr int SIGPIPE = 13;
   constexpr int SIGALRM = 14;
   constexpr int SIGTERM = 15;
-  constexpr int SIGUNUSED = 31;
-  constexpr int SIGBUS = 7;
-  constexpr int SIGUSR1 = 10;
-  constexpr int SIGUSR2 = 12;
   constexpr int SIGSTKFLT = 16;
   constexpr int SIGCHLD = 17;
   constexpr int SIGCONT = 18;
@@ -101,18 +116,14 @@ export public {
   constexpr int SIGPWR = 30;
   constexpr int SIGSYS = 31;
 
+  /* older names, after the signals they name */
+  constexpr int SIGCLD = SIGCHLD;
+  constexpr int SIGPOLL = SIGIO;
+
   /* sigprocmask()'s how */
   constexpr int SIG_BLOCK = 0;
   constexpr int SIG_UNBLOCK = 1;
   constexpr int SIG_SETMASK = 2;
-
-  /* si_code of a SIGFPE */
-  constexpr int FPE_INTDIV = 1;
-  constexpr int FPE_FLTDIV = 2;
-
-  /* older names, after the signals they name */
-  constexpr int SIGCLD = SIGCHLD;
-  constexpr int SIGPOLL = SIGIO;
 
   /* sa_flags */
   constexpr int SA_NOCLDSTOP = 0x0001;
@@ -121,19 +132,68 @@ export public {
   constexpr int SA_ONSTACK = 0x0008;
   constexpr int SA_RESETHAND = 0x0010;
   constexpr int SA_RESTART = 0x0020;
-  constexpr int SA_RESTORER = 0x0040;
   constexpr int SA_SIGINFO = 0x0080;
-  constexpr int SA_UNSUPPORTED = 0x0100;
-  constexpr int SA_EXPOSE_TAGBITS = 0x0200;
+
+  /* sigaltstack() */
+  constexpr int SS_ONSTACK = 1;
+  constexpr int SS_DISABLE = 2;
+  constexpr int MINSIGSTKSZ = 2048;
+  constexpr int SIGSTKSZ = 8192;
+
+  /* si_code of any signal */
+  constexpr int SI_USER = 0;
+  constexpr int SI_QUEUE = (-1);
+  constexpr int SI_TIMER = (-2);
+  constexpr int SI_MESGQ = (-3);
+  constexpr int SI_ASYNCIO = (-4);
+
+  /* si_code of a SIGILL */
+  constexpr int ILL_ILLOPC = 1;
+  constexpr int ILL_ILLOPN = 2;
+  constexpr int ILL_ILLADR = 3;
+  constexpr int ILL_ILLTRP = 4;
+  constexpr int ILL_PRVOPC = 5;
+  constexpr int ILL_PRVREG = 6;
+  constexpr int ILL_COPROC = 7;
+  constexpr int ILL_BADSTK = 8;
+
+  /* si_code of a SIGFPE */
+  constexpr int FPE_INTDIV = 1;
+  constexpr int FPE_INTOVF = 2;
+  constexpr int FPE_FLTDIV = 3;
+  constexpr int FPE_FLTOVF = 4;
+  constexpr int FPE_FLTUND = 5;
+  constexpr int FPE_FLTRES = 6;
+  constexpr int FPE_FLTINV = 7;
+  constexpr int FPE_FLTSUB = 8;
+
+  /* si_code of a SIGSEGV */
+  constexpr int SEGV_MAPERR = 1;
+  constexpr int SEGV_ACCERR = 2;
+
+  /* si_code of a SIGBUS */
+  constexpr int BUS_ADRALN = 1;
+  constexpr int BUS_ADRERR = 2;
+  constexpr int BUS_OBJERR = 3;
+
+  /* si_code of a SIGTRAP */
+  constexpr int TRAP_BRKPT = 1;
+  constexpr int TRAP_TRACE = 2;
+
+  /* si_code of a SIGCHLD */
+  constexpr int CLD_EXITED = 1;
+  constexpr int CLD_KILLED = 2;
+  constexpr int CLD_DUMPED = 3;
+  constexpr int CLD_TRAPPED = 4;
+  constexpr int CLD_STOPPED = 5;
+  constexpr int CLD_CONTINUED = 6;
 
   /* signal()'s answer on error and the handlers that are not functions */
   constexpr sighandler_t SIG_ERR = unsafe_cast<fn(sighandler_t)>(-1);
   constexpr sighandler_t SIG_DFL = unsafe_cast<fn(sighandler_t)>(0);
   constexpr sighandler_t SIG_IGN = unsafe_cast<fn(sighandler_t)>(1);
-  constexpr sighandler_t SIG_HOLD = unsafe_cast<fn(sighandler_t)>(2);
 
-  /* Indexed by signal number, up to NSIG (`include/signal.h`'s numbering), so
-   * every index the header invites is in bounds. */
+  /* indexed by signal number, all NSIG of them */
   const char *const sys_siglist[] = {
       "Unused signal 0",
       "Hangup",
@@ -177,33 +237,59 @@ export public {
       "PWR", "SYS",
   };
 
+  /* --- dispositions --- */
+  int sigaction(int sig, struct sigaction *?act,
+                ?out struct sigaction *?old_act);
+  sighandler_t signal(int sig, sighandler_t func);
+  @unimplemented("no alternate signal stacks")
+  int sigaltstack(stack_t *?stack, ?out stack_t *?old_stack);
+
+  /* --- sending --- */
+  int kill(pid_t pid, int sig);
   /* C 7.14.2: kill(getpid(), SIG) */
   int raise(int sig);
-  int sigaction(int sig, struct sigaction *?sa, inout struct sigaction *?old_sa);
-  sighandler_t signal(int sig, sighandler_t func);
+  @unimplemented("no process groups") int killpg(pid_t pgrp, int sig);
+  @unimplemented("no threads: use kill()")
+  int pthread_kill(pthread_t thread, int sig);
+  @unimplemented("signals carry no value: use kill()")
+  int sigqueue(pid_t pid, int sig, union sigval value);
+
+  /* --- signal sets --- */
   int sigemptyset(?out sigset_t *set);
-  int sigaddset(inout sigset_t *set, int signum);
-  int sigprocmask(int howm, sigset_t *?set, ?out sigset_t *?oldset);
-  int sigsuspend(sigset_t *mask);
   int sigfillset(?out sigset_t *set);
+  int sigaddset(inout sigset_t *set, int signum);
   int sigdelset(inout sigset_t *set, int signum);
   int sigismember(sigset_t *?set, int signum);
-  int sigpending(void);
-  int pthread_sigmask(int howm, sigset_t *?set,
-                      ?out sigset_t *oldset);
+
+  /* --- blocking and waiting --- */
+  /* nothing is delivered to a handler, so no signal is ever blocked */
+  int sigprocmask(int how, sigset_t *?set, ?out sigset_t *?old_set);
+  int pthread_sigmask(int how, sigset_t *?set, ?out sigset_t *?old_set);
+  int sigpending(?out sigset_t *set);
+  @unimplemented("no signal delivery") int sigsuspend(sigset_t *mask);
+  @unimplemented("no signal delivery")
+  int sigwait(sigset_t *set, ?out int *sig);
+  @unimplemented("no signal delivery")
+  int sigwaitinfo(sigset_t *set, ?out siginfo_t *?info);
+  @unimplemented("no signal delivery")
+  int sigtimedwait(sigset_t *set, ?out siginfo_t *?info,
+                   struct timespec *timeout);
+
+  /* --- names --- */
+  @unimplemented("not written: use sys_siglist")
+  void psignal(int sig, char *?message);
+  @unimplemented("not written: use sys_siglist")
+  void psiginfo(siginfo_t *info, char *?message);
+  @unimplemented("not written: use sys_signame")
+  int sig2str(int sig, ?out char str[SIG2STR_MAX]);
+  @unimplemented("not written: use sys_signame")
+  int str2sig(char *str, ?out int *sig);
 }
 
-#include <sys/syscall/core.h>
-
-import errno *;
-import syscalls;
-
-struct ksa {
-  void *handler;
-  unsigned long flags;
-  int (*restorer)(unsigned long n);
-  sigset_t mask;
-};
+import errno: errno, EINVAL, ENOSYS;
+import internal.syscall.core: trigger_syscall, sys_sigaction, sys_getpid,
+                              sys_kill;
+import internal.syscall.proc: sigaction_context, kill_context;
 
 /* The kernel delivers SIGINT (Ctrl-C on the console) and the signals kill()
  * sends, with their default action -- end the process -- unless the process
@@ -213,49 +299,84 @@ struct ksa {
  * handler does not (POSIX).  Refusing instead would break every runtime that
  * arms a handler on startup as a matter of course (Zig's does).
  *
- * The handler itself only libc remembers, for `old`; vfork children share this
- * table with their parent, so what they set shows in the parent's answers. */
-void (*installed[32])(int);
+ * The handler itself only libc remembers, for `old_act`; vfork children share
+ * this table with their parent, so what they set shows in the parent's
+ * answers. */
+sighandler_t installed[NSIG];
 
-typedef struct sigaction_context {
-  int sig;
-  int disposition;
-  int *old __yl_view;
-} sigaction_context;
+/* the kernel's three dispositions */
+int disposition_of(sighandler_t handler) {
+  if (handler == SIG_DFL)
+    return 0;
+  return handler == SIG_IGN ? 1 : 2;
+}
 
-int __sigaction(int sig, struct sigaction *?sa, ?out struct sigaction *?old) {
+sighandler_t handler_of(int sig, int disposition) {
+  if (disposition == 1)
+    return SIG_IGN;
+  if (disposition == 2 && installed[sig])
+    return installed[sig];
+  return SIG_DFL;
+}
+
+int sigaction(int sig, struct sigaction *?act,
+              ?out struct sigaction *?old_act) {
   int previous = 0;
   sigaction_context context = {.sig = sig, .disposition = -1, .old = &previous};
-  if (sig < 1 || sig > 31) {
+  if (sig < 1 || sig >= NSIG) {
     errno = EINVAL;
     return -1;
   }
-  if (sa)
-    context.disposition = sa->sa_handler == SIG_DFL ? 0 : sa->sa_handler == SIG_IGN ? 1 : 2;
+  /* read before old_act is written: the two may be one object */
+  const sighandler_t handler = act ? act->sa_handler : SIG_DFL;
+  if (act)
+    context.disposition = disposition_of(handler);
   if (trigger_syscall(sys_sigaction, &context) < 0)
     return -1;
-  if (old) {
+  if (old_act) {
     struct sigaction none = {nullptr};
-    *old = none;
-    old->sa_handler = previous == 1 ? SIG_IGN : previous == 2 && installed[sig] ? installed[sig] : SIG_DFL;
+    *old_act = none;
+    old_act->sa_handler = handler_of(sig, previous);
   }
-  if (sa)
-    installed[sig] = sa->sa_handler;
+  if (act)
+    installed[sig] = handler;
   return 0;
 }
 
-int sigaction(int sig, struct sigaction *?sa, inout struct sigaction *?old_sa) {
-  return __sigaction(sig, sa, old_sa);
+sighandler_t signal(int sig, sighandler_t func) {
+  struct sigaction act = {.sa_handler = func, .sa_flags = SA_RESTART};
+  struct sigaction old = {nullptr};
+  if (sigaction(sig, &act, &old) < 0)
+    return SIG_ERR;
+  return old.sa_handler;
 }
 
-sighandler_t signal(int sig, sighandler_t func) {
-  struct sigaction sa = {.sa_handler = func, .sa_flags = SA_RESTART};
-  struct sigaction old = {nullptr};
-  if (__sigaction(sig, &sa, &old) < 0)
-    return SIG_ERR;
-  /* the caller of BSD's signal() only compares against SIG_ERR; what comes
-   * back is the handler that is now in place, never the previous one. */
-  return func;
+int sigaltstack(stack_t *?stack, ?out stack_t *?old_stack) {
+  unused(stack, old_stack);
+  errno = ENOSYS;
+  return -1;
+}
+
+int raise(int sig) {
+  bool parent = false; /* sys_getpid: this process, not its parent */
+  return kill(trigger_syscall(sys_getpid, &parent), sig);
+}
+
+int killpg(pid_t pgrp, int sig) {
+  unused(pgrp, sig);
+  errno = ENOSYS;
+  return -1;
+}
+
+int pthread_kill(pthread_t thread, int sig) {
+  unused(thread, sig);
+  return ENOSYS;
+}
+
+int sigqueue(pid_t pid, int sig, union sigval value) {
+  unused(pid, sig, value);
+  errno = ENOSYS;
+  return -1;
 }
 
 int sigemptyset(?out sigset_t *set) {
@@ -265,6 +386,16 @@ int sigemptyset(?out sigset_t *set) {
   }
   for (int i = 0; i < cast<int(int)>(sizeof(set->__bits) / sizeof(long)); i++)
     set->__bits[i] = 0;
+  return 0;
+}
+
+int sigfillset(?out sigset_t *set) {
+  if (!set) {
+    errno = EINVAL;
+    return -1;
+  }
+  for (int i = 0; i < cast<int(int)>(sizeof(set->__bits) / sizeof(long)); i++)
+    set->__bits[i] = ~0UL;
   return 0;
 }
 
@@ -282,33 +413,6 @@ int sigaddset(inout sigset_t *set, int signum) {
   return 0;
 }
 
-/* Nothing is ever delivered, so nothing is ever pending and the mask has no
- * effect: report the empty set and succeed. Callers block signals around a
- * critical section and check the result; failing there aborts work that had
- * nothing to do with signals. */
-int sigprocmask(int howm, sigset_t *?set, ?out sigset_t *?oldset) {
-  unused(howm, set);
-  if (oldset)
-    @discard(sigemptyset(oldset));
-  return 0;
-}
-
-int sigsuspend(sigset_t *mask) {
-  unused(mask);
-  errno = ENOSYS;
-  return -1;
-}
-
-int sigfillset(?out sigset_t *set) {
-  if (!set) {
-    errno = EINVAL;
-    return -1;
-  }
-  for (int i = 0; i < cast<int(int)>(sizeof(set->__bits) / sizeof(long)); i++)
-    set->__bits[i] = ~0UL;
-  return 0;
-}
-
 int sigdelset(inout sigset_t *set, int signum) {
   if (signum < 1 || signum > 31 || !set) {
     errno = EINVAL;
@@ -319,9 +423,7 @@ int sigdelset(inout sigset_t *set, int signum) {
   return 0;
 }
 
-/* 1 for a signal the set holds, 0 for one it does not: the only signals this
- * libc knows are 1..31, so any other number is the argument error POSIX asks
- * for rather than a silent 0. */
+/* only the signals this libc knows, 1..31, can be asked about */
 int sigismember(sigset_t *?set, int signum) {
   if (signum < 1 || signum > 31 || !set) {
     errno = EINVAL;
@@ -332,22 +434,87 @@ int sigismember(sigset_t *?set, int signum) {
       0;
 }
 
-/* Nothing is delivered to a process here, so nothing is ever pending. */
-int sigpending(void) {
+bool bad_how(int how) {
+  return how != SIG_BLOCK && how != SIG_UNBLOCK && how != SIG_SETMASK;
+}
+
+/* No signal is ever blocked: the old mask is the empty set.  Callers block
+ * signals around a critical section and check the result; failing there aborts
+ * work that had nothing to do with signals. */
+int sigprocmask(int how, sigset_t *?set, ?out sigset_t *?old_set) {
+  if (set && bad_how(how)) {
+    errno = EINVAL;
+    return -1;
+  }
+  if (old_set)
+    @discard(sigemptyset(old_set));
   return 0;
 }
 
-/* The thread that calls this is the process: masking is the no-op sigprocmask
- * already is, kept separate because POSIX keeps the two apart. */
-int pthread_sigmask(int howm, sigset_t *?set,
-                    ?out sigset_t *oldset) {
-  unused(howm, set);
-  if (oldset)
-    @discard(sigemptyset(oldset));
+/* as sigprocmask(), with the error number as the result */
+int pthread_sigmask(int how, sigset_t *?set, ?out sigset_t *?old_set) {
+  if (set && bad_how(how))
+    return EINVAL;
+  if (old_set)
+    @discard(sigemptyset(old_set));
   return 0;
 }
 
-int raise(int sig) {
-  bool parent = false; /* sys_getpid: this process, not its parent */
-  return syscalls.kill(trigger_syscall(sys_getpid, &parent), sig);
+/* nothing is blocked, so nothing is ever pending */
+int sigpending(?out sigset_t *set) {
+  return sigemptyset(set);
+}
+
+int sigsuspend(sigset_t *mask) {
+  unused(mask);
+  errno = ENOSYS;
+  return -1;
+}
+
+int sigwait(sigset_t *set, ?out int *sig) {
+  unused(set, sig);
+  return ENOSYS;
+}
+
+int sigwaitinfo(sigset_t *set, ?out siginfo_t *?info) {
+  unused(set, info);
+  errno = ENOSYS;
+  return -1;
+}
+
+int sigtimedwait(sigset_t *set, ?out siginfo_t *?info,
+                 struct timespec *timeout) {
+  unused(set, info, timeout);
+  errno = ENOSYS;
+  return -1;
+}
+
+void psignal(int sig, char *?message) {
+  unused(sig, message);
+  errno = ENOSYS;
+}
+
+void psiginfo(siginfo_t *info, char *?message) {
+  unused(info, message);
+  errno = ENOSYS;
+}
+
+int sig2str(int sig, ?out char str[SIG2STR_MAX]) {
+  unused(sig, str);
+  errno = ENOSYS;
+  return -1;
+}
+
+int str2sig(char *str, ?out int *sig) {
+  unused(str, sig);
+  errno = ENOSYS;
+  return -1;
+}
+
+int kill(pid_t pid, int sig) {
+  const kill_context context = {
+      .pid = pid,
+      .sig = sig,
+  };
+  return trigger_syscall(sys_kill, &context);
 }

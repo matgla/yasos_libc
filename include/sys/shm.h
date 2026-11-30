@@ -18,12 +18,21 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+/* sys.types: */
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
 /* C header of yasc module sys.shm (shm.yc), written by tcc -fmodule-header.
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_SYS_SHM_H
 #define YASC_MODULE_SYS_SHM_H
+#include <stdint.h>
+#include <stddef.h>
+#include <endian.h>
+#include <limits.h>
 #include <sys/ipc.h>
-#include <sys/types.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -41,19 +50,34 @@
 #endif
 #endif
 
+
+#if __x86_64__
+typedef long intptr_t;
+#else
+typedef int intptr_t;
+#endif
+
 #define SHM_RDONLY 010000
 #define SHM_RND 020000
 #define SHMLBA 4096
+#define SHM_FAILED ((void *)-1)
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr SHM_RDONLY
 #pragma tcc yasc_constexpr SHM_RND
 #pragma tcc yasc_constexpr SHMLBA
+#pragma tcc yasc_constexpr SHM_FAILED
 #endif
 
 #ifdef __YASC__
 #pragma yasc import sys.shm
 #else
+typedef __SIZE_TYPE__ size_t;
+typedef long time_t;
+typedef int32_t pid_t;
+typedef int32_t key_t;
 typedef unsigned short shmatt_t;
+#ifndef __yasc_def_sys_shm_shmid_ds
+#define __yasc_def_sys_shm_shmid_ds
 struct shmid_ds {
   struct ipc_perm shm_perm;
   size_t shm_segsz;
@@ -64,6 +88,7 @@ struct shmid_ds {
   time_t shm_dtime;
   time_t shm_ctime;
 };
+#endif
 __yasc_unimplemented("the kernel has no System V IPC") int shmget(key_t key, size_t size, int shmflg);
 __yasc_unimplemented("the kernel has no System V IPC") int shmctl(int shmid, int cmd, struct shmid_ds * buf);
 __yasc_unimplemented("the kernel has no System V IPC") void * shmat(int shmid, void const * shmaddr, int shmflg);

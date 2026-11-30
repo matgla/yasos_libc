@@ -5,10 +5,22 @@
 
 module inttypes;
 
+/* <inttypes.h> (POSIX.1-2024, C 7.8): the printf/scanf conversion macros of
+ * <stdint.h>'s types and the greatest-width integer functions.  What is not
+ * written yet is a stub marked @unimplemented. */
+
 export public {
-  /* printf/scanf conversion macros (C99 7.8.1). int32_t is int on both targets;
-   * int64_t is long on the x86_64 host build (unit tests) and long long on ARM.
-   * intptr_t is __PTRDIFF_TYPE__: long on x86_64, int on ARM. */
+  import stdint *;
+  import stddef: wchar_t;
+
+  typedef struct {
+    intmax_t quot;
+    intmax_t rem;
+  } imaxdiv_t;
+
+  /* int64_t and intmax_t are long on the x86_64 host build (unit tests) and
+   * long long on ARM; intptr_t is long on x86_64 and int on ARM.  The least
+   * and fast types are the exact-width ones (stdint.yc). */
   constexpr if (__x86_64__ || __aarch64__) {
     constexpr char __PRI64[] = "l";
     constexpr char __PRIPTR[] = "l";
@@ -16,105 +28,301 @@ export public {
     constexpr char __PRI64[] = "ll";
     constexpr char __PRIPTR[] = "";
   }
+
+  /* fprintf: the 8- and 16-bit arguments arrive promoted to int */
+  /* PRIdN, ...LEASTN, ...FASTN, ...MAX, ...PTR */
   constexpr char PRId8[] = "d";
   constexpr char PRId16[] = "d";
   constexpr char PRId32[] = "d";
   constexpr char PRId64[] = __PRI64 "d";
-  constexpr char PRIi8[] = "i";
-  constexpr char PRIi16[] = "i";
-  constexpr char PRIi32[] = "i";
-  constexpr char PRIi64[] = __PRI64 "i";
-  constexpr char PRIo8[] = "o";
-  constexpr char PRIo16[] = "o";
-  constexpr char PRIo32[] = "o";
-  constexpr char PRIo64[] = __PRI64 "o";
-  constexpr char PRIu8[] = "u";
-  constexpr char PRIu16[] = "u";
-  constexpr char PRIu32[] = "u";
-  constexpr char PRIu64[] = __PRI64 "u";
-  constexpr char PRIx8[] = "x";
-  constexpr char PRIx16[] = "x";
-  constexpr char PRIx32[] = "x";
-  constexpr char PRIx64[] = __PRI64 "x";
-  constexpr char PRIX8[] = "X";
-  constexpr char PRIX16[] = "X";
-  constexpr char PRIX32[] = "X";
-  constexpr char PRIX64[] = __PRI64 "X";
-
   constexpr char PRIdLEAST8[] = PRId8;
   constexpr char PRIdLEAST16[] = PRId16;
   constexpr char PRIdLEAST32[] = PRId32;
   constexpr char PRIdLEAST64[] = PRId64;
-  constexpr char PRIiLEAST8[] = PRIi8;
-  constexpr char PRIiLEAST16[] = PRIi16;
-  constexpr char PRIiLEAST32[] = PRIi32;
-  constexpr char PRIiLEAST64[] = PRIi64;
-  constexpr char PRIuLEAST8[] = PRIu8;
-  constexpr char PRIuLEAST16[] = PRIu16;
-  constexpr char PRIuLEAST32[] = PRIu32;
-  constexpr char PRIuLEAST64[] = PRIu64;
-  constexpr char PRIxLEAST8[] = PRIx8;
-  constexpr char PRIxLEAST16[] = PRIx16;
-  constexpr char PRIxLEAST32[] = PRIx32;
-  constexpr char PRIxLEAST64[] = PRIx64;
   constexpr char PRIdFAST8[] = PRId8;
   constexpr char PRIdFAST16[] = PRId16;
   constexpr char PRIdFAST32[] = PRId32;
   constexpr char PRIdFAST64[] = PRId64;
+  constexpr char PRIdMAX[] = PRId64;
+  constexpr char PRIdPTR[] = __PRIPTR "d";
+
+  /* PRIiN, ...LEASTN, ...FASTN, ...MAX, ...PTR */
+  constexpr char PRIi8[] = "i";
+  constexpr char PRIi16[] = "i";
+  constexpr char PRIi32[] = "i";
+  constexpr char PRIi64[] = __PRI64 "i";
+  constexpr char PRIiLEAST8[] = PRIi8;
+  constexpr char PRIiLEAST16[] = PRIi16;
+  constexpr char PRIiLEAST32[] = PRIi32;
+  constexpr char PRIiLEAST64[] = PRIi64;
   constexpr char PRIiFAST8[] = PRIi8;
   constexpr char PRIiFAST16[] = PRIi16;
   constexpr char PRIiFAST32[] = PRIi32;
   constexpr char PRIiFAST64[] = PRIi64;
+  constexpr char PRIiMAX[] = PRIi64;
+  constexpr char PRIiPTR[] = __PRIPTR "i";
+
+  /* PRIoN, ...LEASTN, ...FASTN, ...MAX, ...PTR */
+  constexpr char PRIo8[] = "o";
+  constexpr char PRIo16[] = "o";
+  constexpr char PRIo32[] = "o";
+  constexpr char PRIo64[] = __PRI64 "o";
+  constexpr char PRIoLEAST8[] = PRIo8;
+  constexpr char PRIoLEAST16[] = PRIo16;
+  constexpr char PRIoLEAST32[] = PRIo32;
+  constexpr char PRIoLEAST64[] = PRIo64;
+  constexpr char PRIoFAST8[] = PRIo8;
+  constexpr char PRIoFAST16[] = PRIo16;
+  constexpr char PRIoFAST32[] = PRIo32;
+  constexpr char PRIoFAST64[] = PRIo64;
+  constexpr char PRIoMAX[] = PRIo64;
+  constexpr char PRIoPTR[] = __PRIPTR "o";
+
+  /* PRIuN, ...LEASTN, ...FASTN, ...MAX, ...PTR */
+  constexpr char PRIu8[] = "u";
+  constexpr char PRIu16[] = "u";
+  constexpr char PRIu32[] = "u";
+  constexpr char PRIu64[] = __PRI64 "u";
+  constexpr char PRIuLEAST8[] = PRIu8;
+  constexpr char PRIuLEAST16[] = PRIu16;
+  constexpr char PRIuLEAST32[] = PRIu32;
+  constexpr char PRIuLEAST64[] = PRIu64;
   constexpr char PRIuFAST8[] = PRIu8;
   constexpr char PRIuFAST16[] = PRIu16;
   constexpr char PRIuFAST32[] = PRIu32;
   constexpr char PRIuFAST64[] = PRIu64;
+  constexpr char PRIuMAX[] = PRIu64;
+  constexpr char PRIuPTR[] = __PRIPTR "u";
+
+  /* PRIxN, ...LEASTN, ...FASTN, ...MAX, ...PTR */
+  constexpr char PRIx8[] = "x";
+  constexpr char PRIx16[] = "x";
+  constexpr char PRIx32[] = "x";
+  constexpr char PRIx64[] = __PRI64 "x";
+  constexpr char PRIxLEAST8[] = PRIx8;
+  constexpr char PRIxLEAST16[] = PRIx16;
+  constexpr char PRIxLEAST32[] = PRIx32;
+  constexpr char PRIxLEAST64[] = PRIx64;
   constexpr char PRIxFAST8[] = PRIx8;
   constexpr char PRIxFAST16[] = PRIx16;
   constexpr char PRIxFAST32[] = PRIx32;
   constexpr char PRIxFAST64[] = PRIx64;
-
-  constexpr char PRIdMAX[] = PRId64;
-  constexpr char PRIiMAX[] = PRIi64;
-  constexpr char PRIoMAX[] = PRIo64;
-  constexpr char PRIuMAX[] = PRIu64;
   constexpr char PRIxMAX[] = PRIx64;
-  constexpr char PRIXMAX[] = PRIX64;
-  constexpr char PRIdPTR[] = __PRIPTR "d";
-  constexpr char PRIiPTR[] = __PRIPTR "i";
-  constexpr char PRIoPTR[] = __PRIPTR "o";
-  constexpr char PRIuPTR[] = __PRIPTR "u";
   constexpr char PRIxPTR[] = __PRIPTR "x";
+
+  /* PRIXN, ...LEASTN, ...FASTN, ...MAX, ...PTR */
+  constexpr char PRIX8[] = "X";
+  constexpr char PRIX16[] = "X";
+  constexpr char PRIX32[] = "X";
+  constexpr char PRIX64[] = __PRI64 "X";
+  constexpr char PRIXLEAST8[] = PRIX8;
+  constexpr char PRIXLEAST16[] = PRIX16;
+  constexpr char PRIXLEAST32[] = PRIX32;
+  constexpr char PRIXLEAST64[] = PRIX64;
+  constexpr char PRIXFAST8[] = PRIX8;
+  constexpr char PRIXFAST16[] = PRIX16;
+  constexpr char PRIXFAST32[] = PRIX32;
+  constexpr char PRIXFAST64[] = PRIX64;
+  constexpr char PRIXMAX[] = PRIX64;
   constexpr char PRIXPTR[] = __PRIPTR "X";
 
+  /* PRIbN, ...LEASTN, ...FASTN, ...MAX, ...PTR (C23) */
+  constexpr char PRIb8[] = "b";
+  constexpr char PRIb16[] = "b";
+  constexpr char PRIb32[] = "b";
+  constexpr char PRIb64[] = __PRI64 "b";
+  constexpr char PRIbLEAST8[] = PRIb8;
+  constexpr char PRIbLEAST16[] = PRIb16;
+  constexpr char PRIbLEAST32[] = PRIb32;
+  constexpr char PRIbLEAST64[] = PRIb64;
+  constexpr char PRIbFAST8[] = PRIb8;
+  constexpr char PRIbFAST16[] = PRIb16;
+  constexpr char PRIbFAST32[] = PRIb32;
+  constexpr char PRIbFAST64[] = PRIb64;
+  constexpr char PRIbMAX[] = PRIb64;
+  constexpr char PRIbPTR[] = __PRIPTR "b";
+
+  /* PRIBN, ...LEASTN, ...FASTN, ...MAX, ...PTR (C23, optional: fprintf takes %B) */
+  constexpr char PRIB8[] = "B";
+  constexpr char PRIB16[] = "B";
+  constexpr char PRIB32[] = "B";
+  constexpr char PRIB64[] = __PRI64 "B";
+  constexpr char PRIBLEAST8[] = PRIB8;
+  constexpr char PRIBLEAST16[] = PRIB16;
+  constexpr char PRIBLEAST32[] = PRIB32;
+  constexpr char PRIBLEAST64[] = PRIB64;
+  constexpr char PRIBFAST8[] = PRIB8;
+  constexpr char PRIBFAST16[] = PRIB16;
+  constexpr char PRIBFAST32[] = PRIB32;
+  constexpr char PRIBFAST64[] = PRIB64;
+  constexpr char PRIBMAX[] = PRIB64;
+  constexpr char PRIBPTR[] = __PRIPTR "B";
+
+  /* fscanf: the pointed-to object's own width */
+  /* SCNdN, ...LEASTN, ...FASTN, ...MAX, ...PTR */
   constexpr char SCNd8[] = "hhd";
   constexpr char SCNd16[] = "hd";
   constexpr char SCNd32[] = "d";
   constexpr char SCNd64[] = __PRI64 "d";
+  constexpr char SCNdLEAST8[] = SCNd8;
+  constexpr char SCNdLEAST16[] = SCNd16;
+  constexpr char SCNdLEAST32[] = SCNd32;
+  constexpr char SCNdLEAST64[] = SCNd64;
+  constexpr char SCNdFAST8[] = SCNd8;
+  constexpr char SCNdFAST16[] = SCNd16;
+  constexpr char SCNdFAST32[] = SCNd32;
+  constexpr char SCNdFAST64[] = SCNd64;
+  constexpr char SCNdMAX[] = SCNd64;
+  constexpr char SCNdPTR[] = __PRIPTR "d";
+
+  /* SCNiN, ...LEASTN, ...FASTN, ...MAX, ...PTR */
   constexpr char SCNi8[] = "hhi";
   constexpr char SCNi16[] = "hi";
   constexpr char SCNi32[] = "i";
   constexpr char SCNi64[] = __PRI64 "i";
+  constexpr char SCNiLEAST8[] = SCNi8;
+  constexpr char SCNiLEAST16[] = SCNi16;
+  constexpr char SCNiLEAST32[] = SCNi32;
+  constexpr char SCNiLEAST64[] = SCNi64;
+  constexpr char SCNiFAST8[] = SCNi8;
+  constexpr char SCNiFAST16[] = SCNi16;
+  constexpr char SCNiFAST32[] = SCNi32;
+  constexpr char SCNiFAST64[] = SCNi64;
+  constexpr char SCNiMAX[] = SCNi64;
+  constexpr char SCNiPTR[] = __PRIPTR "i";
+
+  /* SCNoN, ...LEASTN, ...FASTN, ...MAX, ...PTR */
   constexpr char SCNo8[] = "hho";
   constexpr char SCNo16[] = "ho";
   constexpr char SCNo32[] = "o";
   constexpr char SCNo64[] = __PRI64 "o";
+  constexpr char SCNoLEAST8[] = SCNo8;
+  constexpr char SCNoLEAST16[] = SCNo16;
+  constexpr char SCNoLEAST32[] = SCNo32;
+  constexpr char SCNoLEAST64[] = SCNo64;
+  constexpr char SCNoFAST8[] = SCNo8;
+  constexpr char SCNoFAST16[] = SCNo16;
+  constexpr char SCNoFAST32[] = SCNo32;
+  constexpr char SCNoFAST64[] = SCNo64;
+  constexpr char SCNoMAX[] = SCNo64;
+  constexpr char SCNoPTR[] = __PRIPTR "o";
+
+  /* SCNuN, ...LEASTN, ...FASTN, ...MAX, ...PTR */
   constexpr char SCNu8[] = "hhu";
   constexpr char SCNu16[] = "hu";
   constexpr char SCNu32[] = "u";
   constexpr char SCNu64[] = __PRI64 "u";
+  constexpr char SCNuLEAST8[] = SCNu8;
+  constexpr char SCNuLEAST16[] = SCNu16;
+  constexpr char SCNuLEAST32[] = SCNu32;
+  constexpr char SCNuLEAST64[] = SCNu64;
+  constexpr char SCNuFAST8[] = SCNu8;
+  constexpr char SCNuFAST16[] = SCNu16;
+  constexpr char SCNuFAST32[] = SCNu32;
+  constexpr char SCNuFAST64[] = SCNu64;
+  constexpr char SCNuMAX[] = SCNu64;
+  constexpr char SCNuPTR[] = __PRIPTR "u";
+
+  /* SCNxN, ...LEASTN, ...FASTN, ...MAX, ...PTR */
   constexpr char SCNx8[] = "hhx";
   constexpr char SCNx16[] = "hx";
   constexpr char SCNx32[] = "x";
   constexpr char SCNx64[] = __PRI64 "x";
-  constexpr char SCNdMAX[] = SCNd64;
-  constexpr char SCNiMAX[] = SCNi64;
-  constexpr char SCNuMAX[] = SCNu64;
+  constexpr char SCNxLEAST8[] = SCNx8;
+  constexpr char SCNxLEAST16[] = SCNx16;
+  constexpr char SCNxLEAST32[] = SCNx32;
+  constexpr char SCNxLEAST64[] = SCNx64;
+  constexpr char SCNxFAST8[] = SCNx8;
+  constexpr char SCNxFAST16[] = SCNx16;
+  constexpr char SCNxFAST32[] = SCNx32;
+  constexpr char SCNxFAST64[] = SCNx64;
   constexpr char SCNxMAX[] = SCNx64;
-  constexpr char SCNdPTR[] = __PRIPTR "d";
-  constexpr char SCNiPTR[] = __PRIPTR "i";
-  constexpr char SCNuPTR[] = __PRIPTR "u";
   constexpr char SCNxPTR[] = __PRIPTR "x";
 
-#include <stdint.h>
+  /* SCNbN, ...LEASTN, ...FASTN, ...MAX, ...PTR (C23) */
+  constexpr char SCNb8[] = "hhb";
+  constexpr char SCNb16[] = "hb";
+  constexpr char SCNb32[] = "b";
+  constexpr char SCNb64[] = __PRI64 "b";
+  constexpr char SCNbLEAST8[] = SCNb8;
+  constexpr char SCNbLEAST16[] = SCNb16;
+  constexpr char SCNbLEAST32[] = SCNb32;
+  constexpr char SCNbLEAST64[] = SCNb64;
+  constexpr char SCNbFAST8[] = SCNb8;
+  constexpr char SCNbFAST16[] = SCNb16;
+  constexpr char SCNbFAST32[] = SCNb32;
+  constexpr char SCNbFAST64[] = SCNb64;
+  constexpr char SCNbMAX[] = SCNb64;
+  constexpr char SCNbPTR[] = __PRIPTR "b";
+
+  /* --- greatest-width integers --- */
+  @unimplemented("imaxabs is not written yet: use llabs")
+  intmax_t imaxabs(intmax_t j);
+  @unimplemented("imaxdiv is not written yet: use lldiv")
+  imaxdiv_t imaxdiv(intmax_t numer, intmax_t denom);
+
+  /* --- conversions: endptr as strtol's (stdlib.conv) --- */
+  @unimplemented("strtoimax is not written yet: use strtoll")
+  intmax_t strtoimax(char *nptr, out const? char *borrows(nptr) *?endptr,
+                     int base);
+  @unimplemented("strtoumax is not written yet: use strtoull")
+  uintmax_t strtoumax(char *nptr, out const? char *borrows(nptr) *?endptr,
+                      int base);
+  @unimplemented("wide-string conversions are not written yet")
+  intmax_t wcstoimax(wchar_t *nptr,
+                     out const? wchar_t *borrows(nptr) *?endptr, int base);
+  @unimplemented("wide-string conversions are not written yet")
+  uintmax_t wcstoumax(wchar_t *nptr,
+                      out const? wchar_t *borrows(nptr) *?endptr, int base);
+}
+
+import errno: errno, ENOSYS;
+
+intmax_t imaxabs(intmax_t j) {
+  unused(j);
+  errno = ENOSYS;
+  return 0;
+}
+
+imaxdiv_t imaxdiv(intmax_t numer, intmax_t denom) {
+  unused(numer, denom);
+  errno = ENOSYS;
+  return (imaxdiv_t){.quot = 0, .rem = 0};
+}
+
+/* nothing converted: C stores nptr through endptr and returns 0 */
+intmax_t strtoimax(char *nptr, out const? char *borrows(nptr) *?endptr,
+                   int base) {
+  unused(base);
+  if (endptr)
+    *endptr = nptr;
+  errno = ENOSYS;
+  return 0;
+}
+
+uintmax_t strtoumax(char *nptr, out const? char *borrows(nptr) *?endptr,
+                    int base) {
+  unused(base);
+  if (endptr)
+    *endptr = nptr;
+  errno = ENOSYS;
+  return 0;
+}
+
+intmax_t wcstoimax(wchar_t *nptr, out const? wchar_t *borrows(nptr) *?endptr,
+                   int base) {
+  unused(base);
+  if (endptr)
+    *endptr = nptr;
+  errno = ENOSYS;
+  return 0;
+}
+
+uintmax_t wcstoumax(wchar_t *nptr,
+                    out const? wchar_t *borrows(nptr) *?endptr, int base) {
+  unused(base);
+  if (endptr)
+    *endptr = nptr;
+  errno = ENOSYS;
+  return 0;
 }

@@ -48,9 +48,11 @@ export private {
 
 import errno *;
 import fcntl: open, O_RDONLY, O_CLOEXEC;
-import stdlib.malloc: malloc, free;
-import string: memcpy, strlen;
-import unistd: read, close;
+import stdlib.malloc: realloc, free;
+import string.mem: memcpy;
+import string.str: strlen;
+import sys.types: ssize_t;
+import unistd.io: read, close;
 
 int __db_open(out struct db_file *db, char *path, char *builtin) {
   *db = (struct db_file){.fd = -1};
@@ -83,13 +85,13 @@ bool room(inout struct db_file *db, size_t len) {
   if (len < db->cap && db->line)
     return true;
   const size_t cap = db->cap ? db->cap * 2 : 64;
-  /* not realloc: tinycc docs/bugs/yasc-takes-member-origin.md */
-  char *?owned(free) bigger = malloc(cap);
-  if (!bigger)
+  char *?owned(free) old = move(db->line);
+  db->line = nullptr;
+  char *?owned(free) bigger = realloc(move(old), cap);
+  if (!bigger) {
+    db->line = move(old);
     return false;
-  if (db->line)
-    @discard(memcpy(borrow(bigger), db->line, db->cap));
-  free(move(db->line));
+  }
   db->line = move(bigger);
   db->cap = cap;
   return true;
@@ -131,11 +133,13 @@ int __db_next_line(inout struct db_file *db) {
   return 1;
 }
 
-bool __db_fields(inout char *line, size_t n, inout size_t at[n], out size_t *end) {
+bool __db_fields(inout char *line, size_t n, inout size_t at[n],
+                 out size_t *end) {
   *end = 0;
   for (size_t i = 0; i < n; ++i)
     at[i] = 0;
-  if (n == 0 || line[0] == '\0' || line[0] == '#' || line[0] == '+' || line[0] == '-')
+  if (n == 0 || line[0] == '\0' || line[0] == '#' || line[0] == '+' ||
+      line[0] == '-')
     return false;
   size_t i = 0;
   for (size_t f = 1; f < n; ++f) {

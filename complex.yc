@@ -20,15 +20,28 @@
 
 module complex;
 
-/* <complex.h> (C23 7.3): complex arithmetic.  No _Imaginary types, so
- * imaginary, _Imaginary_I and I as _Imaginary_I are left out (7.3.1p5). */
+/* <complex.h> (C23 7.3, POSIX.1-2024 XBD): complex arithmetic.  What is
+ * written here are the accessors and the conjugate (creal, cimag and conj,
+ * with f and l for each) and C's macros: complex, I, _Complex_I and CMPLX.
+ * Everything else of <complex.h> is a stub marked @unimplemented: it answers
+ * NaN in both parts and leaves errno alone, so a call warns
+ * (-Wunimplemented-call) and answers no number.  The rest waits for the real
+ * trigonometric, exponential and power functions, which this libc keeps in
+ * libm (libs/libm), not here.
+ *
+ * C's imaginary types (_Imaginary) are not this compiler's, so the imaginary
+ * and _Imaginary_I macros - which <complex.h> defines only for
+ * implementations that have them - are left out and I expands to _Complex_I
+ * (C23 7.3.1p5). */
 
 export public {
   alias complex = _Complex;
+  /* the imaginary unit: this compiler has no _Imaginary types, so I expands to
+     _Complex_I and the imaginary and _Imaginary_I macros are not defined */
   constexpr float _Complex _Complex_I = (0.0f + 1.0fi);
   constexpr float _Complex I = _Complex_I;
-  /* the parts as they are: x + y * I would turn an infinite or NaN y into
-     a NaN real part */
+  /* C23's CMPLX macros: a value from its parts, no arithmetic that would turn
+     an infinite or NaN part into a NaN real part */
   alias double _Complex CMPLX(double x, double y) = __builtin_complex(x, y);
   alias float _Complex CMPLXF(float x, float y) = __builtin_complex(x, y);
   alias long double _Complex CMPLXL(long double x,
@@ -168,103 +181,56 @@ export public {
   long double creall(long double _Complex z);
 }
 
-typedef union {
-  float _Complex value;
-  struct {
-    float real;
-    float imag;
-  } parts;
-} float_complex_parts;
-
-typedef union {
-  double _Complex value;
-  struct {
-    double real;
-    double imag;
-  } parts;
-} double_complex_parts;
-
-typedef union {
-  long double _Complex value;
-  struct {
-    long double real;
-    long double imag;
-  } parts;
-} long_double_complex_parts;
-
 float _Complex conjf(float _Complex value) {
-  float_complex_parts result = {
-      .value = value,
-  };
-  result.parts.imag = -result.parts.imag;
-  return result.value;
+  return CMPLXF(__real__ value, -__imag__ value);
 }
 
 double _Complex conj(double _Complex value) {
-  double_complex_parts result = {
-      .value = value
-  };
-
-  result.parts.imag = -result.parts.imag;
-  return result.value;
+  return CMPLX(__real__ value, -__imag__ value);
 }
 
 long double _Complex conjl(long double _Complex value) {
-  long_double_complex_parts result = {
-      .value = value
-  };
-
-  result.parts.imag = -result.parts.imag;
-  return result.value;
+  return CMPLXL(__real__ value, -__imag__ value);
 }
 
 float crealf(float _Complex value) {
-  float_complex_parts parts = {.value = value};
-  return parts.parts.real;
+  return __real__ value;
 }
 
 double creal(double _Complex value) {
-  double_complex_parts parts = {.value = value};
-  return parts.parts.real;
+  return __real__ value;
 }
 
 long double creall(long double _Complex value) {
-  long_double_complex_parts parts = {.value = value};
-  return parts.parts.real;
+  return __real__ value;
 }
 
 float cimagf(float _Complex value) {
-  float_complex_parts parts = {.value = value};
-  return parts.parts.imag;
+  return __imag__ value;
 }
 
 double cimag(double _Complex value) {
-  double_complex_parts parts = {.value = value};
-  return parts.parts.imag;
+  return __imag__ value;
 }
 
 long double cimagl(long double _Complex value) {
-  long_double_complex_parts parts = {.value = value};
-  return parts.parts.imag;
+  return __imag__ value;
 }
 
 /* The stubs answer NaN in every part. */
 double _Complex nan_complex(void) {
   double nan = __builtin_nan("");
-  double_complex_parts result = {.parts = {nan, nan}};
-  return result.value;
+  return CMPLX(nan, nan);
 }
 
 float _Complex nan_complexf(void) {
   float nan = __builtin_nanf("");
-  float_complex_parts result = {.parts = {nan, nan}};
-  return result.value;
+  return CMPLXF(nan, nan);
 }
 
 long double _Complex nan_complexl(void) {
   long double nan = __builtin_nanl("");
-  long_double_complex_parts result = {.parts = {nan, nan}};
-  return result.value;
+  return CMPLXL(nan, nan);
 }
 
 double _Complex cacos(double _Complex z) {

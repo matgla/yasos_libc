@@ -18,11 +18,19 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+/* sys.types: */
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
 /* C header of yasc module sys.statvfs (statvfs.yc), written by tcc -fmodule-header.
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_SYS_STATVFS_H
 #define YASC_MODULE_SYS_STATVFS_H
-#include <sys/types.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <endian.h>
 
 #define ST_RDONLY 1
 #define ST_NOSUID 2
@@ -34,6 +42,10 @@
 #ifdef __YASC__
 #pragma yasc import sys.statvfs
 #else
+typedef unsigned long fsblkcnt_t;
+typedef unsigned long fsfilcnt_t;
+#ifndef __yasc_def_sys_statvfs_statvfs
+#define __yasc_def_sys_statvfs_statvfs
 struct statvfs {
   unsigned long f_bsize;
   unsigned long f_frsize;
@@ -47,6 +59,7 @@ struct statvfs {
   unsigned long f_flag;
   unsigned long f_namemax;
 };
+#endif
 int statvfs(char const * path, struct statvfs * buf) __attribute__((__nonnull__(1, 2)));
 int fstatvfs(int fd, struct statvfs * buf) __attribute__((__nonnull__(2)));
 #endif

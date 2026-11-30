@@ -21,11 +21,37 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+/* sys.types: */
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
 /* C header of yasc module termios (termios.yc), written by tcc -fmodule-header.
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_TERMIOS_H
 #define YASC_MODULE_TERMIOS_H
+#include <stdint.h>
+#include <stddef.h>
+#include <endian.h>
 
+/* attributes C compilers other than tcc may not know */
+#ifndef __yasc_unimplemented
+#if defined(__TINYC__) && defined(__has_attribute)
+#if __has_attribute(__yasc_unimplemented__)
+#define __yasc_unimplemented(why) __attribute__((__yasc_unimplemented__(why)))
+#endif
+#endif
+#ifndef __yasc_unimplemented
+#if defined(__GNUC__) || defined(__clang__) || defined(__TINYC__)
+#define __yasc_unimplemented(why) __attribute__((__deprecated__("unimplemented: " why)))
+#else
+#define __yasc_unimplemented(why)
+#endif
+#endif
+#endif
+
+#define NCCS 19
 #define VINTR 0
 #define VQUIT 1
 #define VERASE 2
@@ -146,19 +172,24 @@
 #define ECHOK 32u
 #define ECHONL 64u
 #define NOFLSH 128u
-#define ECHOCTL 256u
-#define ECHOPRT 512u
-#define ECHOKE 1024u
+#define ECHOCTL 512u
+#define ECHOPRT 1024u
+#define ECHOKE 2048u
 #define TOSTOP 256u
 #define FLUSHO 4096u
 #define IEXTEN 32768u
 #define TCSANOW 0
 #define TCSADRAIN 1
 #define TCSAFLUSH 2
-#define TCIFLUSH 1
-#define TCOFLUSH 2
-#define TCIOFLUSH 3
+#define TCIFLUSH 0
+#define TCOFLUSH 1
+#define TCIOFLUSH 2
+#define TCOOFF 0
+#define TCOON 1
+#define TCIOFF 2
+#define TCION 3
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr NCCS
 #pragma tcc yasc_constexpr VINTR
 #pragma tcc yasc_constexpr VQUIT
 #pragma tcc yasc_constexpr VERASE
@@ -291,37 +322,54 @@
 #pragma tcc yasc_constexpr TCIFLUSH
 #pragma tcc yasc_constexpr TCOFLUSH
 #pragma tcc yasc_constexpr TCIOFLUSH
+#pragma tcc yasc_constexpr TCOOFF
+#pragma tcc yasc_constexpr TCOON
+#pragma tcc yasc_constexpr TCIOFF
+#pragma tcc yasc_constexpr TCION
 #endif
 
 #ifdef __YASC__
 #pragma yasc import termios
 #else
+typedef int32_t pid_t;
+typedef unsigned char cc_t;
+typedef unsigned int speed_t;
+typedef unsigned int tcflag_t;
+#ifndef __yasc_def_termios_termios
+#define __yasc_def_termios_termios
+struct termios {
+  tcflag_t c_iflag;
+  tcflag_t c_oflag;
+  tcflag_t c_cflag;
+  tcflag_t c_lflag;
+  cc_t c_line;
+  cc_t c_cc[19];
+};
+#endif
+#ifndef __yasc_def_termios_winsize
+#define __yasc_def_termios_winsize
 struct winsize {
   unsigned short ws_row;
   unsigned short ws_col;
   unsigned short ws_xpixel;
   unsigned short ws_ypixel;
 };
-struct termios {
-  unsigned c_iflag;
-  unsigned c_oflag;
-  unsigned c_cflag;
-  unsigned c_lflag;
-  unsigned char c_line;
-  unsigned char c_cc[19];
-};
-typedef long speed_t;
+#endif
 int tcgetattr(int fd, struct termios * term) __attribute__((__nonnull__(2)));
 int tcsetattr(int fd, int actions, struct termios const * term) __attribute__((__nonnull__(3)));
 void cfmakeraw(struct termios * termios_p) __attribute__((__nonnull__(1)));
-int tcflush(int fildes, int queue_selector);
-int tcdrain(int fd);
-int tcflow(int fd, int action);
+__yasc_unimplemented("the console drivers send no break") int tcsendbreak(int fd, int duration);
+__yasc_unimplemented("the console drivers have no queues to wait on") int tcdrain(int fd);
+__yasc_unimplemented("the console drivers have no queues to flush") int tcflush(int fildes, int queue_selector);
+__yasc_unimplemented("the console drivers have no flow control") int tcflow(int fd, int action);
 speed_t cfgetispeed(struct termios const * termios_p) __attribute__((__nonnull__(1)));
 speed_t cfgetospeed(struct termios const * termios_p) __attribute__((__nonnull__(1)));
 int cfsetispeed(struct termios * termios_p, speed_t speed) __attribute__((__nonnull__(1)));
 int cfsetospeed(struct termios * termios_p, speed_t speed) __attribute__((__nonnull__(1)));
 int cfsetspeed(struct termios * termios_p, speed_t speed) __attribute__((__nonnull__(1)));
+int tcgetwinsize(int fd, struct winsize * winsize_p) __attribute__((__nonnull__(2)));
+__yasc_unimplemented("the console drivers cannot set the window size") int tcsetwinsize(int fd, struct winsize const * winsize_p) __attribute__((__nonnull__(2)));
+__yasc_unimplemented("no sessions") pid_t tcgetsid(int fd);
 #endif
 
 #endif

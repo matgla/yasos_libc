@@ -20,6 +20,17 @@
 
 module sys.file;
 
+/* <sys/file.h> (BSD): flock is not written yet. */
+
 export public {
+  @unimplemented("flock is not written yet: use fcntl record locks")
   int flock(int view fd, int op);
+}
+
+import errno: errno, ENOSYS;
+
+int flock(int view fd, int op) {
+  unused(fd, op);
+  errno = ENOSYS;
+  return -1;
 }

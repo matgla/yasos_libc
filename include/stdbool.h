@@ -30,14 +30,10 @@
 #define true 1
 #define false 0
 #endif
-#define TRUE 1
-#define FALSE 0
 #define __bool_true_false_are_defined 1
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr true
 #pragma tcc yasc_constexpr false
-#pragma tcc yasc_constexpr TRUE
-#pragma tcc yasc_constexpr FALSE
 #pragma tcc yasc_constexpr __bool_true_false_are_defined
 #endif
 

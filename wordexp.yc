@@ -23,9 +23,9 @@ module wordexp;
 /* <wordexp.h> (POSIX.1-2024): shell word expansion.  Not written yet. */
 
 export public {
-#include <stddef.h>
+  import stddef: size_t;
 
-  typedef struct wordexp {
+  typedef struct {
     size_t we_wordc;
     /* we_offs null slots, then the words, then a null; wordfree frees it */
     char *?owned *?owned we_wordv;

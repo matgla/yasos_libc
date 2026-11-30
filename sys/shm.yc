@@ -24,8 +24,11 @@ module sys.shm;
  * none, so every call fails with ENOSYS. */
 
 export public {
-#include <sys/ipc.h>
-#include <sys/types.h>
+  /* <sys/ipc.h>, which POSIX has this header include */
+  import sys.ipc *;
+  import stddef: size_t;
+  import stdint: intptr_t;
+  import sys.types: key_t, pid_t, time_t;
 
   typedef unsigned short shmatt_t;
 
@@ -45,6 +48,9 @@ export public {
   constexpr int SHM_RND = 020000;
   /* the boundary SHM_RND rounds an address down to */
   constexpr int SHMLBA = 4096;
+
+  /* what a failed shmat() returns */
+  constexpr void *SHM_FAILED = unsafe_cast<addr(void *)>(-1);
 
   @unimplemented("the kernel has no System V IPC")
   int shmget(key_t key, size_t size, int shmflg);

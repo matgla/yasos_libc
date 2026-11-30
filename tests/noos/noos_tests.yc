@@ -1,0 +1,588 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* The no-OS layer (noos/malloc.yc, noos/syscalls.yc, noos/aeabi_mem.yc):
+ * <stdlib.h>'s allocator over a break, the POSIX calls over their porting
+ * hooks, and the ARM RTABI memory helpers.  run.sh renames everything the three
+ * objects define to noos_*; the hooks overridden below are the test's, the
+ * others keep their weak defaults.
+ *
+ * Not run: the weak _exit(), which never returns. */
+
+#include "utest.h"
+
+#include <stdint.h>
+#include <string.h>
+
+#define LIBC_EINVAL 22
+#define LIBC_ENOMEM 12
+#define LIBC_ENOSYS 38
+#define LIBC_O_CREAT 00100
+
+int noos_errno;
+
+void noos_free(drop void *?owned p);
+void *?owned(noos_free) noos_malloc(size_t n);
+void *?owned(noos_free) noos_calloc(size_t n, size_t sz);
+void *?@(owned(noos_free), takes(p)) noos_realloc(void *?owned p, size_t n);
+void *?owned(noos_free) noos_memalign(size_t alignment, size_t n);
+void *?owned(noos_free) noos_aligned_alloc(size_t alignment, size_t n);
+int noos_posix_memalign(out void *?owned(noos_free) *?memptr, size_t alignment,
+                        size_t n);
+size_t noos_malloc_usable_size(void *?p);
+extern void *?noos___malloc_free_list;
+
+/* ── The heap the program provides: _sbrk and the lock ─────────────────── */
+
+static long long heap_words[1024];
+static int heap_break;
+static int heap_limit;
+static int lock_depth;
+static int lock_calls;
+
+#pragma tcc c_begin
+void *noos__sbrk(int increment);
+void *noos__sbrk(int increment) {
+  if (heap_break + increment > heap_limit) {
+    noos_errno = LIBC_ENOMEM;
+    return (void *)-1;
+  }
+  void *old = (char *)heap_words + heap_break;
+  heap_break += increment;
+  return old;
+}
+#pragma tcc c_end
+
+void noos___malloc_lock(void *?reent);
+void noos___malloc_lock(void *?reent) {
+  unused(reent);
+  ++lock_depth;
+  ++lock_calls;
+}
+
+void noos___malloc_unlock(void *?reent);
+void noos___malloc_unlock(void *?reent) {
+  unused(reent);
+  --lock_depth;
+}
+
+static void fresh_heap(void) {
+  noos___malloc_free_list = nullptr;
+  heap_break = 0;
+  heap_limit = cast<int(int)>(sizeof heap_words);
+  lock_depth = 0;
+  lock_calls = 0;
+  noos_errno = 0;
+}
+
+/* A block's bytes, written and compared here: the C library's functions are
+ * macros in places, and macro arguments take no yasc words. */
+static void put(inout void *p, char *text, size_t n) {
+  char *to = cast<ptr(char *)>(p);
+  for (size_t i = 0; i < n; ++i)
+    to[i] = text[i];
+}
+
+static bool holds(void *p, char *text, size_t n) {
+  const char *from = cast<ptr(const char *)>(p);
+  for (size_t i = 0; i < n; ++i)
+    if (from[i] != text[i])
+      return false;
+  return true;
+}
+
+static uintptr_t address(void *?p) {
+  return cast<addr(uintptr_t)>(p);
+}
+
+/* ── malloc ────────────────────────────────────────────────────────────── */
+
+UTEST(noos_malloc, blocks_are_aligned_and_locked) {
+  fresh_heap();
+  void *?owned(noos_free) a = noos_malloc(1);
+  defer noos_free(a);
+  void *?owned(noos_free) b = noos_malloc(13);
+  defer noos_free(b);
+  ASSERT_TRUE(a && b);
+  const uintptr_t at_a = address(a), at_b = address(b);
+  ASSERT_EQ(0u, at_a % 8);
+  ASSERT_EQ(0u, at_b % 8);
+  ASSERT_NE(at_a, at_b);
+  ASSERT_EQ(0, lock_depth);
+  ASSERT_EQ(2, lock_calls);
+}
+
+UTEST(noos_malloc, a_freed_block_is_used_again) {
+  fresh_heap();
+  void *?owned(noos_free) a = noos_malloc(64);
+  const uintptr_t first = address(a);
+  noos_free(move(a));
+  const int top = heap_break;
+  void *?owned(noos_free) b = noos_malloc(64);
+  defer noos_free(b);
+  const uintptr_t again = address(b);
+  ASSERT_EQ(first, again);
+  ASSERT_EQ(top, heap_break);
+}
+
+UTEST(noos_malloc, freed_neighbours_merge) {
+  fresh_heap();
+  void *?owned(noos_free) a = noos_malloc(40);
+  void *?owned(noos_free) b = noos_malloc(40);
+  void *?owned(noos_free) c = noos_malloc(40);
+  const uintptr_t first = address(a);
+  noos_free(move(a));
+  noos_free(move(c));
+  noos_free(move(b));
+  const int top = heap_break;
+  void *?owned(noos_free) all = noos_malloc(120);
+  defer noos_free(all);
+  const uintptr_t at = address(all);
+  ASSERT_EQ(first, at);
+  ASSERT_EQ(top, heap_break);
+}
+
+UTEST(noos_malloc, the_top_free_block_grows_with_the_break) {
+  fresh_heap();
+  void *?owned(noos_free) a = noos_malloc(32);
+  const uintptr_t first = address(a);
+  noos_free(move(a));
+  void *?owned(noos_free) b = noos_malloc(128);
+  defer noos_free(b);
+  const uintptr_t at = address(b);
+  ASSERT_EQ(first, at);
+}
+
+UTEST(noos_malloc, no_memory_is_null_and_enomem) {
+  fresh_heap();
+  heap_limit = 0;
+  void *?owned(noos_free) a = noos_malloc(16);
+  defer noos_free(a);
+  ASSERT_TRUE(!a);
+  ASSERT_EQ(LIBC_ENOMEM, noos_errno);
+  noos_errno = 0;
+  void *?owned(noos_free) huge = noos_malloc(0xfffffff0u);
+  defer noos_free(huge);
+  ASSERT_TRUE(!huge);
+  ASSERT_EQ(LIBC_ENOMEM, noos_errno);
+  ASSERT_EQ(0, lock_depth);
+}
+
+UTEST(noos_malloc, size_zero_and_free_of_null) {
+  fresh_heap();
+  void *?owned(noos_free) a = noos_malloc(0);
+  defer noos_free(a);
+  ASSERT_TRUE(a);
+  noos_free(nullptr);
+}
+
+UTEST(noos_malloc, calloc_zeroes_and_checks_the_product) {
+  fresh_heap();
+  void *?owned(noos_free) dirty = noos_malloc(64);
+  ASSERT_TRUE(dirty);
+  char junk[64] = {};
+  for (int i = 0; i < 64; ++i)
+    junk[i] = 'Z';
+  put(dirty, junk, 64);
+  noos_free(move(dirty));
+  void *?owned(noos_free) z = noos_calloc(8, 8);
+  defer noos_free(z);
+  ASSERT_TRUE(z);
+  const char zero[64] = {};
+  const bool zeroed = holds(z, zero, 64);
+  ASSERT_TRUE(zeroed);
+  void *?owned(noos_free) over = noos_calloc(0x10000u, 0x10001u);
+  defer noos_free(over);
+  ASSERT_TRUE(!over);
+  ASSERT_EQ(LIBC_ENOMEM, noos_errno);
+}
+
+UTEST(noos_malloc, usable_size_covers_the_request) {
+  fresh_heap();
+  void *?owned(noos_free) a = noos_malloc(13);
+  defer noos_free(a);
+  const size_t room = noos_malloc_usable_size(a);
+  ASSERT_GE(room, 13u);
+  ASSERT_EQ(0u, noos_malloc_usable_size(nullptr));
+}
+
+UTEST(noos_realloc, grows_in_place_at_the_top) {
+  fresh_heap();
+  void *?owned(noos_free) p = noos_realloc(nullptr, 16);
+  const uintptr_t first = address(p);
+  void *?owned(noos_free) q = noos_realloc(move(p), 256);
+  defer noos_free(q);
+  if (!q)
+    noos_free(move(p)); /* still ours: the ASSERT below reports it */
+  const uintptr_t at = address(q);
+  ASSERT_EQ(first, at);
+  const size_t room = noos_malloc_usable_size(q);
+  ASSERT_GE(room, 256u);
+}
+
+UTEST(noos_realloc, moving_keeps_the_bytes) {
+  fresh_heap();
+  void *?owned(noos_free) p = noos_malloc(16);
+  ASSERT_TRUE(p);
+  put(p, "fifteen letters", 16);
+  void *?owned(noos_free) wall = noos_malloc(16);
+  defer noos_free(wall);
+  const uintptr_t first = address(p);
+  void *?owned(noos_free) q = noos_realloc(move(p), 200);
+  defer noos_free(q);
+  if (!q)
+    noos_free(move(p)); /* still ours: the ASSERT below reports it */
+  ASSERT_TRUE(q);
+  const uintptr_t at = address(q);
+  ASSERT_NE(first, at);
+  const bool kept = holds(q, "fifteen letters", 16);
+  ASSERT_TRUE(kept);
+}
+
+UTEST(noos_realloc, size_zero_keeps_a_block) {
+  fresh_heap();
+  void *?owned(noos_free) p = noos_malloc(100);
+  void *?owned(noos_free) q = noos_realloc(move(p), 0);
+  defer noos_free(q);
+  if (!q)
+    noos_free(move(p)); /* still ours: the ASSERT below reports it */
+  ASSERT_TRUE(q);
+}
+
+UTEST(noos_realloc, failure_leaves_the_block) {
+  fresh_heap();
+  void *?owned(noos_free) p = noos_malloc(16);
+  ASSERT_TRUE(p);
+  put(p, "still here", 11);
+  heap_limit = heap_break;
+  void *?owned(noos_free) q = noos_realloc(move(p), 512);
+  const int error = noos_errno;
+  bool failed = false, same = false;
+  if (q) {
+    noos_free(move(q));
+  } else {
+    /* null: p is still ours */
+    failed = true;
+    same = holds(p, "still here", 11);
+    noos_free(move(p));
+  }
+  ASSERT_TRUE(failed);
+  ASSERT_TRUE(same);
+  ASSERT_EQ(LIBC_ENOMEM, error);
+  ASSERT_EQ(0, lock_depth);
+}
+
+UTEST(noos_memalign, aligns_and_frees) {
+  fresh_heap();
+  for (size_t alignment = 1; alignment <= 256; alignment *= 2) {
+    void *?owned(noos_free) p = noos_memalign(alignment, 24);
+    defer noos_free(p);
+    ASSERT_TRUE(p);
+    const uintptr_t at = address(p);
+    ASSERT_EQ(0u, at % alignment);
+    const size_t room = noos_malloc_usable_size(p);
+    ASSERT_GE(room, 24u);
+  }
+  void *?owned(noos_free) whole = noos_malloc(512);
+  defer noos_free(whole);
+  ASSERT_TRUE(whole);
+}
+
+UTEST(noos_memalign, an_aligned_block_can_be_resized) {
+  fresh_heap();
+  void *?owned(noos_free) p = noos_aligned_alloc(64, 16);
+  ASSERT_TRUE(p);
+  put(p, "aligned", 8);
+  void *?owned(noos_free) q = noos_realloc(move(p), 128);
+  defer noos_free(q);
+  if (!q)
+    noos_free(move(p)); /* still ours: the ASSERT below reports it */
+  ASSERT_TRUE(q);
+  const bool kept = holds(q, "aligned", 8);
+  ASSERT_TRUE(kept);
+}
+
+UTEST(noos_memalign, a_bad_alignment_is_einval) {
+  fresh_heap();
+  void *?owned(noos_free) p = noos_memalign(24, 8);
+  defer noos_free(p);
+  ASSERT_TRUE(!p);
+  ASSERT_EQ(LIBC_EINVAL, noos_errno);
+  void *?owned(noos_free) q = noos_aligned_alloc(0, 8);
+  defer noos_free(q);
+  ASSERT_TRUE(!q);
+  /* size + alignment would wrap */
+  noos_errno = 0;
+  void *?owned(noos_free) r = noos_memalign(0x80000000u, 0x7ffffff0u);
+  defer noos_free(r);
+  ASSERT_TRUE(!r);
+  ASSERT_EQ(LIBC_ENOMEM, noos_errno);
+}
+
+UTEST(noos_posix_memalign, answers_its_error_and_leaves_errno) {
+  fresh_heap();
+  void *?owned(noos_free) p = nullptr;
+  const int ok = noos_posix_memalign(&p, 32, 40);
+  const uintptr_t at = address(p);
+  noos_free(move(p));
+  ASSERT_EQ(0, ok);
+  ASSERT_EQ(0u, at % 32);
+
+  void *?owned(noos_free) bad = undefined;
+  const int einval = noos_posix_memalign(&bad, 2, 40);
+  const bool bad_null = !bad;
+  noos_free(move(bad));
+  ASSERT_EQ(LIBC_EINVAL, einval);
+  ASSERT_TRUE(bad_null);
+  ASSERT_EQ(LIBC_EINVAL, noos_posix_memalign(nullptr, 32, 40));
+
+  heap_limit = heap_break;
+  void *?owned(noos_free) full = undefined;
+  const int enomem = noos_posix_memalign(&full, 32, 4096);
+  const bool full_null = !full;
+  noos_free(move(full));
+  ASSERT_EQ(LIBC_ENOMEM, enomem);
+  ASSERT_TRUE(full_null);
+}
+
+/* ── System calls ──────────────────────────────────────────────────────── */
+
+struct noos_tv {
+  long tv_sec;
+  long tv_usec;
+};
+
+int noos_trigger_syscall(int number, void *?args);
+int noos_read(int view fd, out void buf[?n], size_t n);
+int noos_write(int view fd, void buf[?n], size_t n);
+int ?owned(noos_close) noos_open(char *pathname, int flags, ...);
+int noos_close(int drop ?owned(noos_close) fd);
+long noos_lseek(int view fd, long offset, int whence);
+int noos_fstat(int view fd, void *buf);
+int noos_isatty(int view fd);
+int noos_unlink(char *pathname);
+int noos_kill(int pid, int sig);
+int noos_getpid(void);
+int noos_gettimeofday(?out struct noos_tv *?tv, void *?tz);
+long noos_time(?out long *?timep);
+void *?borrows(static) noos_sbrk(int increment);
+void noos___libc_init_array(void);
+
+static int seen_mode;
+static int seen_flags;
+static int closed_fd;
+static int clock_fails;
+
+#pragma tcc c_begin
+int noos__read(int fd, void *buf, unsigned n);
+int noos__read(int fd, void *buf, unsigned n) {
+  if (n)
+    *(char *)buf = (char)fd;
+  return 1;
+}
+
+int noos__open(const char *path, int flags, int mode);
+int noos__open(const char *path, int flags, int mode) {
+  (void)path;
+  seen_flags = flags;
+  seen_mode = mode;
+  return 7;
+}
+
+int noos__close(int fd);
+int noos__close(int fd) {
+  closed_fd = fd;
+  return 0;
+}
+
+int noos__gettimeofday(struct noos_tv *tv, void *tz);
+int noos__gettimeofday(struct noos_tv *tv, void *tz) {
+  (void)tz;
+  if (clock_fails)
+    return -1;
+  tv->tv_sec = 1234;
+  tv->tv_usec = 5;
+  return 0;
+}
+#pragma tcc c_end
+
+UTEST(noos_syscalls, calls_reach_the_programs_hooks) {
+  char c = '\0';
+  ASSERT_EQ(1, noos_read(65, &c, 1));
+  ASSERT_EQ('A', (int)c);
+}
+
+UTEST(noos_syscalls, open_passes_the_mode_only_with_o_creat) {
+  closed_fd = 0;
+  int ?owned(noos_close) a = noos_open("f", LIBC_O_CREAT, 0644);
+  const int mode = seen_mode;
+  const int closed = noos_close(move(a));
+  ASSERT_EQ(0644, mode);
+  ASSERT_EQ(0, closed);
+  ASSERT_EQ(7, closed_fd);
+  int ?owned(noos_close) b = noos_open("f", 0);
+  const int none = seen_mode;
+  @discard(noos_close(move(b)));
+  ASSERT_EQ(0, none);
+}
+
+UTEST(noos_syscalls, unwired_calls_fail_with_enosys) {
+  noos_errno = 0;
+  ASSERT_EQ(-1, noos_write(1, "x", 1));
+  ASSERT_EQ(LIBC_ENOSYS, noos_errno);
+  noos_errno = 0;
+  ASSERT_EQ(-1L, noos_lseek(1, 0, 0));
+  ASSERT_EQ(LIBC_ENOSYS, noos_errno);
+  noos_errno = 0;
+  char st[256] = {};
+  ASSERT_EQ(-1, noos_fstat(1, st));
+  ASSERT_EQ(LIBC_ENOSYS, noos_errno);
+  noos_errno = 0;
+  ASSERT_EQ(0, noos_isatty(1));
+  ASSERT_EQ(LIBC_ENOSYS, noos_errno);
+  noos_errno = 0;
+  ASSERT_EQ(-1, noos_unlink("f"));
+  ASSERT_EQ(LIBC_ENOSYS, noos_errno);
+  noos_errno = 0;
+  ASSERT_EQ(-1, noos_kill(1, 9));
+  ASSERT_EQ(LIBC_ENOSYS, noos_errno);
+  noos_errno = 0;
+  ASSERT_EQ(-1, noos_trigger_syscall(0, nullptr));
+  ASSERT_EQ(LIBC_ENOSYS, noos_errno);
+  ASSERT_EQ(1, noos_getpid());
+}
+
+UTEST(noos_syscalls, time_is_gettimeofdays_seconds) {
+  clock_fails = 0;
+  struct noos_tv tv = {};
+  ASSERT_EQ(0, noos_gettimeofday(&tv, nullptr));
+  ASSERT_EQ(5L, tv.tv_usec);
+  long t = 0;
+  ASSERT_EQ(1234L, noos_time(&t));
+  ASSERT_EQ(1234L, t);
+  ASSERT_EQ(1234L, noos_time(nullptr));
+  clock_fails = 1;
+  ASSERT_EQ(-1L, noos_time(&t));
+  ASSERT_EQ(-1L, t);
+}
+
+UTEST(noos_syscalls, sbrk_moves_the_break) {
+  fresh_heap();
+  const uintptr_t start = address(noos_sbrk(16));
+  const uintptr_t next = address(noos_sbrk(0));
+  ASSERT_EQ(start + 16, next);
+}
+
+/* ── Static constructors ───────────────────────────────────────────────── */
+
+static int constructed;
+
+void construct_first(void);
+void construct_second(void);
+void construct_third(void);
+void construct_first(void) {
+  constructed = constructed * 10 + 1;
+}
+void construct_second(void) {
+  constructed = constructed * 10 + 2;
+}
+void construct_third(void) {
+  constructed = constructed * 10 + 3;
+}
+
+/* the tables a linker script bounds */
+__asm__(".data\n"
+        ".align 2\n"
+        ".global noos___preinit_array_start\n"
+        "noos___preinit_array_start:\n"
+        ".word construct_first\n"
+        ".global noos___preinit_array_end\n"
+        "noos___preinit_array_end:\n"
+        ".global noos___init_array_start\n"
+        "noos___init_array_start:\n"
+        ".word construct_second\n"
+        ".word construct_third\n"
+        ".global noos___init_array_end\n"
+        "noos___init_array_end:\n"
+        ".text\n");
+
+UTEST(noos_syscalls, init_array_runs_preinit_then_init_in_order) {
+  constructed = 0;
+  noos___libc_init_array();
+  ASSERT_EQ(123, constructed);
+}
+
+/* ── ARM RTABI memory helpers ──────────────────────────────────────────── */
+
+void noos___aeabi_memcpy(out void d[n], void s[n], size_t n);
+void noos___aeabi_memcpy4(out void d[n], void s[n], size_t n);
+void noos___aeabi_memcpy8(out void d[n], void s[n], size_t n);
+void noos___aeabi_memmove(out void d[n], void s[n], size_t n);
+void noos___aeabi_memmove4(out void d[n], void s[n], size_t n);
+void noos___aeabi_memmove8(out void d[n], void s[n], size_t n);
+void noos___aeabi_memset(out void d[n], size_t n, int c);
+void noos___aeabi_memset4(out void d[n], size_t n, int c);
+void noos___aeabi_memset8(out void d[n], size_t n, int c);
+void noos___aeabi_memclr(out void d[n], size_t n);
+void noos___aeabi_memclr4(out void d[n], size_t n);
+void noos___aeabi_memclr8(out void d[n], size_t n);
+
+#pragma tcc c_begin
+static int helpers_work(void) {
+  void (*copy[])(void *, const void *, size_t) = {
+      noos___aeabi_memcpy, noos___aeabi_memcpy4, noos___aeabi_memcpy8,
+      noos___aeabi_memmove, noos___aeabi_memmove4, noos___aeabi_memmove8};
+  void (*set[])(void *, size_t, int) = {
+      noos___aeabi_memset, noos___aeabi_memset4, noos___aeabi_memset8};
+  void (*clr[])(void *, size_t) = {noos___aeabi_memclr, noos___aeabi_memclr4,
+                                   noos___aeabi_memclr8};
+  _Alignas(8) char src[16] = "0123456789abcde";
+  _Alignas(8) char dst[24];
+  int i;
+  for (i = 0; i < 6; ++i) {
+    memset(dst, '.', sizeof dst);
+    copy[i](dst, src, 16);
+    if (memcmp(dst, src, 16) || dst[16] != '.')
+      return 1 + i;
+  }
+  /* overlapping, the destination above the source */
+  for (i = 3; i < 6; ++i) {
+    memcpy(dst, src, 16);
+    copy[i](dst + 8, dst, 16);
+    if (memcmp(dst + 8, src, 16))
+      return 10 + i;
+  }
+  /* (dest, n, c): not memset's order */
+  for (i = 0; i < 3; ++i) {
+    memset(dst, '.', sizeof dst);
+    set[i](dst, 8, 'x');
+    if (memcmp(dst, "xxxxxxxx", 8) || dst[8] != '.')
+      return 20 + i;
+    clr[i](dst, 8);
+    if (dst[0] || dst[7] || dst[8] != '.')
+      return 30 + i;
+  }
+  return 0;
+}
+#pragma tcc c_end
+
+UTEST(noos_aeabi, helpers_copy_set_and_clear) {
+  ASSERT_EQ(0, helpers_work());
+}

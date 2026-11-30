@@ -20,5 +20,27 @@
 
 module sys.times;
 
+/* <sys/times.h> (POSIX.1-2024): process times.  The kernel does not account
+ * them for libc, so times is not written yet. */
+
 export public {
+  import time.clock: clock_t;
+
+  struct tms {
+    clock_t tms_utime;  /* user time */
+    clock_t tms_stime;  /* system time */
+    clock_t tms_cutime; /* user time of waited-for children */
+    clock_t tms_cstime; /* system time of waited-for children */
+  };
+
+  @unimplemented("the kernel does not report process times")
+  clock_t times(?out struct tms *buffer);
+}
+
+import errno: errno, ENOSYS;
+
+clock_t times(?out struct tms *buffer) {
+  unused(buffer);
+  errno = ENOSYS;
+  return cast<int(clock_t)>(-1);
 }

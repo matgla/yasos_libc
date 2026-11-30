@@ -64,16 +64,16 @@ export public {
   int chmod(char *file, int mode);
   int fchmod(int view fd, int mode);
   /* null PATHNAME: the descriptor itself (fchmod) */
-  int fchmodat(int view dirfd, char *?pathname, int mode, int flags);
+  int fchmodat(int ?view dirfd, char *?pathname, int mode, int flags);
   int umask(int mask);
   int mkdir(char *path, int mode);
   int mknod(char *path, int mode, int dev);
   int mkfifo(char *path, int mode);
-  int fstatat(int view dirfd, char *path, out struct stat *buf, int flag);
-  int mkdirat(int view dirfd, char *pathname, mode_t mode);
-  int mknodat(int view dirfd, char *pathname, mode_t mode, dev_t dev);
+  int fstatat(int ?view dirfd, char *path, out struct stat *buf, int flag);
+  int mkdirat(int ?view dirfd, char *pathname, mode_t mode);
+  int mknodat(int ?view dirfd, char *pathname, mode_t mode, dev_t dev);
   /* null TIMES: both are now */
-  int utimensat(int view dirfd, char *?pathname, struct timespec times[?2],
+  int utimensat(int ?view dirfd, char *?pathname, struct timespec times[?2],
                 int flags);
   int futimens(int view fd, struct timespec times[?2]);
 

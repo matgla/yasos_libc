@@ -24,22 +24,54 @@ module time.clock;
  * holds it.  clockid_t and the CLOCK_* numbers are <sys/_time.h>'s. */
 
 export public {
-#include <sys/_time.h>
+  import sys._time *; /* struct timespec, clockid_t, CLOCK_* */
+  import sys.types: pid_t, time_t;
 
   /* Processor time. There is no per-process CPU clock, so clock() measures
    * wall time since its first call; only differences are meaningful anyway. */
   typedef long clock_t;
+  /* clock() */
   constexpr long CLOCKS_PER_SEC = 1000000L;
+  /* timespec_get() */
+  constexpr int TIME_UTC = 1;
 
+  /* --- clocks --- */
   clock_t clock(void);
-  /* every clock is the wall clock (the kernel keeps only that one); RES is
-     untouched when it fails */
+  /* CLOCK_REALTIME and CLOCK_MONOTONIC are both the wall clock (the kernel
+     keeps only that one); any other clock, the CPU-time ones included, is
+     EINVAL; RES is untouched when it fails */
   int clock_gettime(clockid_t clockid, ?out struct timespec *res);
+  @unimplemented("the clock's resolution is not known")
+  int clock_getres(clockid_t clockid, ?out struct timespec *?res);
+  @unimplemented("use settimeofday()")
+  int clock_settime(clockid_t clockid, struct timespec *tp);
+  @unimplemented("there are no CPU-time clocks")
+  int clock_getcpuclockid(pid_t pid, ?out clockid_t *clock_id);
+
+  /* --- time --- */
+  time_t time(out time_t *?timep);
+  @unimplemented("use clock_gettime()")
+  int timespec_get(?out struct timespec *ts, int base);
+  @unimplemented("subtract the time_t values")
+  double difftime(time_t time1, time_t time0);
+
+  /* --- sleeping --- */
+  int nanosleep(struct timespec *req, out struct timespec *?rem);
+  @unimplemented("use nanosleep()")
+  int clock_nanosleep(clockid_t clockid, int flags, struct timespec *rqtp,
+                      ?out struct timespec *?rmtp);
 }
 
+import internal.syscall.core: trigger_syscall, sys_time, sys_nanosleep;
+import internal.syscall.clock: time_context, nanosleep_context;
 import sys.time: gettimeofday;
+import errno *;
 
-int clock_gettime(unused clockid_t clockid, ?out struct timespec *res) {
+int clock_gettime(clockid_t clockid, ?out struct timespec *res) {
+  if (clockid != CLOCK_REALTIME && clockid != CLOCK_MONOTONIC) {
+    errno = EINVAL;
+    return -1;
+  }
   struct timeval tv = {0};
   if (gettimeofday(&tv, nullptr) != 0)
     return -1;
@@ -59,4 +91,58 @@ clock_t clock(void) {
     started = 1;
   }
   return (now.tv_sec - start.tv_sec) * CLOCKS_PER_SEC + (now.tv_nsec - start.tv_nsec) / 1000;
+}
+
+time_t time(out time_t *?timep) {
+  time_t result = cast<as(time_t)>(-1);
+  time_context context = {
+      .timep = timep,
+      .result = &result,
+  };
+  if (trigger_syscall(sys_time, &context) < 0)
+    return cast<as(time_t)>(-1);
+  return result;
+}
+
+int nanosleep(struct timespec *req, out struct timespec *?rem) {
+  const nanosleep_context context = {
+      .req = req,
+      .rem = rem,
+  };
+  return trigger_syscall(sys_nanosleep, &context);
+}
+
+int clock_getres(clockid_t clockid, ?out struct timespec *?res) {
+  unused(clockid, res);
+  errno = ENOSYS;
+  return -1;
+}
+
+int clock_settime(clockid_t clockid, struct timespec *tp) {
+  unused(clockid, tp);
+  errno = ENOSYS;
+  return -1;
+}
+
+int clock_getcpuclockid(pid_t pid, ?out clockid_t *clock_id) {
+  unused(pid, clock_id);
+  return ENOSYS;
+}
+
+int timespec_get(?out struct timespec *ts, int base) {
+  unused(ts, base);
+  errno = ENOSYS;
+  return 0;
+}
+
+double difftime(time_t time1, time_t time0) {
+  unused(time1, time0);
+  errno = ENOSYS;
+  return 0;
+}
+
+int clock_nanosleep(clockid_t clockid, int flags, struct timespec *rqtp,
+                    ?out struct timespec *?rmtp) {
+  unused(clockid, flags, rqtp, rmtp);
+  return ENOSYS;
 }

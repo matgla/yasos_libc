@@ -21,14 +21,13 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 
-#include <sys/syscall.h>
+#include <private/internal/__syscall.h>
 
 #include <fcntl.h>
 
 #include <stdio.h>
 
 #include <sys/time.h>
-#include <utime.h>
 
 int stat(const char *file, struct stat *buf) {
   if (file == NULL || buf == NULL) {
@@ -188,24 +187,8 @@ int futimens(int fd, const struct timespec times[]) {
   return trigger_syscall(sys_utimensat, &context);
 }
 
-/* The two pre-utimensat spellings, both of which reduce to it.  Declared in
-   <utime.h> and <sys/time.h> since before this libc had an implementation to
-   go with them, so anything that reached for one got a link error; a program
-   compiled on the device is as likely to use these as the modern call. */
-int utime(const char *path, const struct utimbuf *times) {
-  struct timespec spec[2];
-
-  if (times == NULL) {
-    return utimensat(AT_FDCWD, path, NULL, 0);
-  }
-
-  spec[0].tv_sec = times->actime;
-  spec[0].tv_nsec = 0;
-  spec[1].tv_sec = times->modtime;
-  spec[1].tv_nsec = 0;
-  return utimensat(AT_FDCWD, path, spec, 0);
-}
-
+/* The pre-utimensat spelling of <sys/time.h>, which reduces to it; <utime.h>'s
+   utime is the other one (utime.yc). */
 int utimes(const char *path, const struct timeval times[]) {
   struct timespec spec[2];
 

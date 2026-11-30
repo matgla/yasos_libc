@@ -46,7 +46,7 @@ struct tm *sut_gmtime_r(const time_t *t, struct tm *tm);
 time_t sut_mktime(struct tm *tm);
 time_t sut_timegm(struct tm *tm);
 void sut_tzset(void);
-long sut_strftime(char *s, size_t len, const char *fmt, struct tm *tm);
+size_t sut_strftime(char *s, size_t len, const char *fmt, struct tm *tm);
 char *sut_asctime_r(const struct tm *tm, char *buf);
 
 /* What the SUT opens as /etc/localtime: NULL makes it missing. */
@@ -55,12 +55,14 @@ static const char *sut_tzdir;
 /* Files the SUT opened under sut_tzdir. */
 static int tzdir_opens;
 
-static void host_syscalls(int number, const void *args, syscall_result *result) {
+static void host_syscalls(int number, const void *args,
+                          syscall_result *result) {
   result->err = 0;
   result->result = 0;
   if (number == sys_mmap) {
     const mmap_context *ctx = args;
-    *ctx->result = mmap(NULL, ctx->length, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    *ctx->result = mmap(NULL, ctx->length, PROT_READ | PROT_WRITE,
+                        MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
   } else if (number == sys_munmap) {
     const munmap_context *ctx = args;
     munmap(ctx->addr, ctx->length);
@@ -68,7 +70,7 @@ static void host_syscalls(int number, const void *args, syscall_result *result) 
     const mremap_context *ctx = args;
     *ctx->result = mremap(ctx->addr, ctx->old_length, ctx->new_length, 0);
   } else if (number == sys_open) {
-    const open_context *ctx = args;
+    const open_context *__yl_view ctx = args;
     const char *path = ctx->path;
     if (!strcmp(path, "/etc/localtime"))
       path = etc_localtime ? etc_localtime : "/nonexistent/localtime";
@@ -126,22 +128,30 @@ static int have_zone(const char *name) {
 }
 
 static int same_tm(const struct tm *a, const struct tm *b) {
-  return a->tm_sec == b->tm_sec && a->tm_min == b->tm_min && a->tm_hour == b->tm_hour &&
-         a->tm_mday == b->tm_mday && a->tm_mon == b->tm_mon && a->tm_year == b->tm_year &&
-         a->tm_wday == b->tm_wday && a->tm_yday == b->tm_yday && a->tm_isdst == b->tm_isdst &&
-         a->tm_gmtoff == b->tm_gmtoff && a->tm_zone && b->tm_zone &&
-         !strcmp(a->tm_zone, b->tm_zone);
+  return a->tm_sec == b->tm_sec && a->tm_min == b->tm_min &&
+      a->tm_hour == b->tm_hour &&
+      a->tm_mday == b->tm_mday && a->tm_mon == b->tm_mon &&
+          a->tm_year == b->tm_year &&
+      a->tm_wday == b->tm_wday && a->tm_yday == b->tm_yday &&
+          a->tm_isdst == b->tm_isdst &&
+      a->tm_gmtoff == b->tm_gmtoff && a->tm_zone && b->tm_zone &&
+      !strcmp(a->tm_zone, b->tm_zone);
 }
 
 static int same_wall(const struct tm *a, const struct tm *b) {
-  return a->tm_sec == b->tm_sec && a->tm_min == b->tm_min && a->tm_hour == b->tm_hour &&
-         a->tm_mday == b->tm_mday && a->tm_mon == b->tm_mon && a->tm_year == b->tm_year;
+  return a->tm_sec == b->tm_sec && a->tm_min == b->tm_min &&
+      a->tm_hour == b->tm_hour &&
+      a->tm_mday == b->tm_mday && a->tm_mon == b->tm_mon &&
+          a->tm_year == b->tm_year;
 }
 
 static void print_tm(const char *who, const struct tm *t) {
-  fprintf(stderr, "  %s: %04d-%02d-%02d %02d:%02d:%02d wday %d yday %d isdst %d gmtoff %ld %s\n",
-          who, t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec,
-          t->tm_wday, t->tm_yday, t->tm_isdst, t->tm_gmtoff, t->tm_zone ? t->tm_zone : "(null)");
+  fprintf(stderr,
+          "  %s: %04d-%02d-%02d %02d:%02d:%02d wday %d yday %d isdst %d gmtoff %ld %s\n",
+          who, t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour,
+          t->tm_min, t->tm_sec,
+          t->tm_wday, t->tm_yday, t->tm_isdst, t->tm_gmtoff,
+          t->tm_zone ? t->tm_zone : "(null)");
 }
 
 /* localtime_r and mktime from `from` to 2100 against glibc. Returns the number
@@ -149,15 +159,19 @@ static void print_tm(const char *who, const struct tm *t) {
 static int compare_zone(const char *tz, time_t from) {
   int bad = 0;
   use_tz(tz);
-  if (sut_timezone != timezone || sut_daylight != daylight || strcmp(sut_tzname[0], tzname[0]) ||
+  if (sut_timezone != timezone || sut_daylight != daylight ||
+      strcmp(sut_tzname[0], tzname[0]) ||
       strcmp(sut_tzname[1], tzname[1])) {
-    fprintf(stderr, "%s: tzset: sut timezone %ld daylight %d %s/%s, glibc %ld %d %s/%s\n", tz,
-            sut_timezone, sut_daylight, sut_tzname[0], sut_tzname[1], timezone, daylight,
+    fprintf(stderr,
+            "%s: tzset: sut timezone %ld daylight %d %s/%s, glibc %ld %d %s/%s\n", tz,
+            sut_timezone, sut_daylight, sut_tzname[0], sut_tzname[1], timezone,
+            daylight,
             tzname[0], tzname[1]);
     bad++;
   }
   /* An odd step so samples drift through every hour and minute. */
-  for (time_t t = from; t < 4102444800L && bad < 5; t += 3 * 3600 + 17 * 60 + 13) {
+  for (time_t t = from; t < 4102444800L &&
+       bad < 5; t += 3 * 3600 + 17 * 60 + 13) {
     struct tm want, got;
     localtime_r(&t, &want);
     if (!sut_localtime_r(&t, &got) || !same_tm(&want, &got)) {
@@ -173,7 +187,8 @@ static int compare_zone(const char *tz, time_t from) {
     /* Two offsets of the same flavour can overlap too (Morocco leaving +01
        for +00 standard time): no tm_isdst tells those apart. */
     if (back != t && !(same_wall(&a, &want) && a.tm_isdst == want.tm_isdst)) {
-      fprintf(stderr, "%s: mktime(localtime(%ld)) = %ld\n", tz, (long)t, (long)back);
+      fprintf(stderr, "%s: mktime(localtime(%ld)) = %ld\n", tz, (long)t,
+              (long)back);
       bad++;
     }
     a = want;
@@ -186,7 +201,8 @@ static int compare_zone(const char *tz, time_t from) {
     if (wantm != gotm && same_wall(&a, &want) && same_wall(&b, &want))
       continue;
     if (wantm != gotm || !same_tm(&a, &b)) {
-      fprintf(stderr, "%s: mktime(isdst -1) of localtime(%ld): sut %ld glibc %ld\n", tz,
+      fprintf(stderr,
+              "%s: mktime(isdst -1) of localtime(%ld): sut %ld glibc %ld\n", tz,
               (long)t, (long)gotm, (long)wantm);
       print_tm("glibc", &b);
       print_tm("sut  ", &a);
@@ -197,14 +213,14 @@ static int compare_zone(const char *tz, time_t from) {
 }
 
 static const char *const posix_zones[] = {
-    "CET-1CEST,M3.5.0,M10.5.0/3",   /* Europe */
-    "EST5EDT4,M3.2.0/2,M11.1.0/2", /* US, explicit */
-    "AEST-10AEDT,M10.1.0,M4.1.0/3", /* southern hemisphere: wraps the year */
+    "CET-1CEST,M3.5.0,M10.5.0/3",           /* Europe */
+    "EST5EDT4,M3.2.0/2,M11.1.0/2",          /* US, explicit */
+    "AEST-10AEDT,M10.1.0,M4.1.0/3",         /* southern hemisphere: wraps the year */
     "<+1030>-10:30<+11>-11,M10.1.0,M4.1.0", /* Lord Howe: half-hour DST */
-    "IST-5:30",                     /* no DST, odd offset */
-    "<-03>3",                       /* quoted numeric name */
-    "XXX3YYY,J60/1:30,300/-1",      /* Jn and n rules, odd and negative times */
-    "WGT3WGST,M3.5.0/-2,M10.5.0/-1", /* negative rule times (America/Nuuk) */
+    "IST-5:30",                             /* no DST, odd offset */
+    "<-03>3",                               /* quoted numeric name */
+    "XXX3YYY,J60/1:30,300/-1",              /* Jn and n rules, odd and negative times */
+    "WGT3WGST,M3.5.0/-2,M10.5.0/-1",        /* negative rule times (America/Nuuk) */
 };
 
 /* From 1970: before it glibc applies no POSIX rules at all (compute_change
@@ -239,7 +255,8 @@ UTEST(tz, iana_files_match_glibc) {
     EXPECT_EQ(0, compare_zone(iana_zones[i], -2147483647L));
   }
   if (!ran)
-    fprintf(stderr, "tz: no /usr/share/zoneinfo on this host; IANA cases skipped\n");
+    fprintf(stderr,
+            "tz: no /usr/share/zoneinfo on this host; IANA cases skipped\n");
 }
 
 /* What the image ships: slim files (zic -b slim, as build_rootfs.sh makes
@@ -247,8 +264,10 @@ UTEST(tz, iana_files_match_glibc) {
    the host's own tzdata.zi, so the same rules glibc reads in the fat files. */
 UTEST(tz, slim_files_match_glibc) {
   if (access("/usr/share/zoneinfo/tzdata.zi", R_OK) ||
-      system("zic -b slim -d build/zoneinfo-slim /usr/share/zoneinfo/tzdata.zi 2>/dev/null")) {
-    fprintf(stderr, "tz: no zic or tzdata.zi on this host; slim cases skipped\n");
+      system(
+          "zic -b slim -d build/zoneinfo-slim /usr/share/zoneinfo/tzdata.zi 2>/dev/null")) {
+    fprintf(stderr,
+            "tz: no zic or tzdata.zi on this host; slim cases skipped\n");
     return;
   }
   sut_tzdir = "build/zoneinfo-slim";
@@ -333,9 +352,9 @@ UTEST(tz, strftime_offset_and_name) {
 UTEST(tz, timegm_normalises_like_glibc) {
   static const int cases[][6] = {
       /* year-1900, mon, mday, hour, min, sec */
-      {125, 0, 1, 0, 0, 0},     {124, 1, 29, 23, 59, 60}, {125, 13, 35, 25, 61, -1},
-      {125, -1, 0, 0, 0, 0},    {69, 11, 31, 23, 59, 59}, {1, 0, 1, 0, 0, 0},
-      {200, 1, 29, 12, 0, 0},   {125, 2, -40, -5, 0, 0},
+      {125, 0, 1, 0, 0, 0}, {124, 1, 29, 23, 59, 60}, {125, 13, 35, 25, 61, -1},
+      {125, -1, 0, 0, 0, 0}, {69, 11, 31, 23, 59, 59}, {1, 0, 1, 0, 0, 0},
+      {200, 1, 29, 12, 0, 0}, {125, 2, -40, -5, 0, 0},
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     struct tm a = {0}, b;
@@ -364,8 +383,9 @@ UTEST(tz, asctime_format) {
 }
 
 /* Times that never happen and times that happen twice. */
-static int check_mktime(const char *tz, int hour, int min, int isdst, int mday, int mon,
-                         const char *want) {
+static int check_mktime(const char *tz, int hour, int min, int isdst, int mday,
+                        int mon,
+                        const char *want) {
   struct tm tm = {0};
   char buf[64];
   use_tz(tz);
@@ -379,7 +399,8 @@ static int check_mktime(const char *tz, int hour, int min, int isdst, int mday, 
   sut_strftime(buf, sizeof(buf), "%F %T %z %Z", &tm);
   if (!strcmp(buf, want))
     return 0;
-  fprintf(stderr, "%s %02d:%02d isdst %d: got %s, want %s\n", tz, hour, min, isdst, buf, want);
+  fprintf(stderr, "%s %02d:%02d isdst %d: got %s, want %s\n", tz, hour, min,
+          isdst, buf, want);
   return 1;
 }
 
@@ -389,13 +410,23 @@ UTEST(tz, mktime_gap_and_overlap) {
     if (i && !have_zone("Europe/Warsaw"))
       break;
     /* 2025-03-30 02:30 does not exist: read with the offset before the jump. */
-    EXPECT_EQ(0, check_mktime(zones[i], 2, 30, -1, 30, 2, "2025-03-30 03:30:00 +0200 CEST"));
+    EXPECT_EQ(0,
+              check_mktime(zones[i], 2, 30, -1, 30, 2,
+                           "2025-03-30 03:30:00 +0200 CEST"));
     /* ... and as daylight time it is half an hour before the jump. */
-    EXPECT_EQ(0, check_mktime(zones[i], 2, 30, 1, 30, 2, "2025-03-30 01:30:00 +0100 CET"));
+    EXPECT_EQ(0,
+              check_mktime(zones[i], 2, 30, 1, 30, 2,
+                           "2025-03-30 01:30:00 +0100 CET"));
     /* 2025-10-26 02:30 happens twice: tm_isdst says which. */
-    EXPECT_EQ(0, check_mktime(zones[i], 2, 30, 1, 26, 9, "2025-10-26 02:30:00 +0200 CEST"));
-    EXPECT_EQ(0, check_mktime(zones[i], 2, 30, 0, 26, 9, "2025-10-26 02:30:00 +0100 CET"));
+    EXPECT_EQ(0,
+              check_mktime(zones[i], 2, 30, 1, 26, 9,
+                           "2025-10-26 02:30:00 +0200 CEST"));
+    EXPECT_EQ(0,
+              check_mktime(zones[i], 2, 30, 0, 26, 9,
+                           "2025-10-26 02:30:00 +0100 CET"));
     /* tm_isdst 1 in winter: an hour earlier on the clock, as glibc does. */
-    EXPECT_EQ(0, check_mktime(zones[i], 12, 0, 1, 15, 0, "2025-01-15 11:00:00 +0100 CET"));
+    EXPECT_EQ(0,
+              check_mktime(zones[i], 12, 0, 1, 15, 0,
+                           "2025-01-15 11:00:00 +0100 CET"));
   }
 }

@@ -23,29 +23,41 @@
 
 module termios;
 
-#include <sys/types.h>
-
-#include <sys/ioctl.h>
+/* <termios.h> (POSIX.1-2024): the terminal's attributes, its line speed and
+ * its window size.  Only tcgetattr, tcsetattr and tcgetwinsize reach the
+ * kernel; what is not
+ * written yet is a stub marked @unimplemented.
+ *
+ * Beyond POSIX, kept because programs here use them: cfmakeraw, cfsetspeed,
+ * struct termios's c_line, and Linux's extra c_cc indexes, flag bits and
+ * speeds. */
 
 export public {
-  /* TIOCGWINSZ / TIOCSWINSZ */
+  import sys.types: pid_t;
+
+  typedef unsigned char cc_t;
+  typedef unsigned int speed_t;
+  typedef unsigned int tcflag_t;
+
+  /* the size of c_cc */
+  constexpr int NCCS = 19;
+
+  struct termios {
+    tcflag_t c_iflag;
+    tcflag_t c_oflag;
+    tcflag_t c_cflag;
+    tcflag_t c_lflag;
+    cc_t c_line;
+    cc_t c_cc[NCCS];
+  };
+
+  /* tcgetwinsize(), tcsetwinsize() */
   struct winsize {
     unsigned short ws_row;
     unsigned short ws_col;
     unsigned short ws_xpixel;
     unsigned short ws_ypixel;
   };
-
-  struct termios {
-    unsigned c_iflag;
-    unsigned c_oflag;
-    unsigned c_cflag;
-    unsigned c_lflag;
-    unsigned char c_line;
-    unsigned char c_cc[19];
-  };
-
-  typedef long speed_t;
 
   /* c_cc characters */
   constexpr int VINTR = 0;
@@ -178,10 +190,10 @@ export public {
   constexpr unsigned ECHOK = 0000040;
   constexpr unsigned ECHONL = 0000100;
   constexpr unsigned NOFLSH = 0000200;
-  constexpr unsigned ECHOCTL = 0000400;
-  constexpr unsigned ECHOPRT = 0001000;
-  constexpr unsigned ECHOKE = 0002000;
-  constexpr unsigned TOSTOP = 0000400; /* the same bit as ECHOCTL (Linux: 0400 vs 01000) */
+  constexpr unsigned ECHOCTL = 0001000;
+  constexpr unsigned ECHOPRT = 0002000;
+  constexpr unsigned ECHOKE = 0004000;
+  constexpr unsigned TOSTOP = 0000400;
   constexpr unsigned FLUSHO = 0010000;
   constexpr unsigned IEXTEN = 0100000;
 
@@ -191,9 +203,15 @@ export public {
   constexpr int TCSAFLUSH = 2;
 
   /* tcflush() queues */
-  constexpr int TCIFLUSH = 1;
-  constexpr int TCOFLUSH = 2;
-  constexpr int TCIOFLUSH = 3;
+  constexpr int TCIFLUSH = 0;
+  constexpr int TCOFLUSH = 1;
+  constexpr int TCIOFLUSH = 2;
+
+  /* tcflow() actions */
+  constexpr int TCOOFF = 0;
+  constexpr int TCOON = 1;
+  constexpr int TCIOFF = 2;
+  constexpr int TCION = 3;
 
   /* --- attributes --- */
   int tcgetattr(int fd, out struct termios *term);
@@ -201,8 +219,13 @@ export public {
   void cfmakeraw(inout struct termios *termios_p);
 
   /* --- line control --- */
-  int tcflush(int fildes, int queue_selector);
+  @unimplemented("the console drivers send no break")
+  int tcsendbreak(int fd, int duration);
+  @unimplemented("the console drivers have no queues to wait on")
   int tcdrain(int fd);
+  @unimplemented("the console drivers have no queues to flush")
+  int tcflush(int fildes, int queue_selector);
+  @unimplemented("the console drivers have no flow control")
   int tcflow(int fd, int action);
 
   /* --- speed --- */
@@ -211,10 +234,19 @@ export public {
   int cfsetispeed(inout struct termios *termios_p, speed_t speed);
   int cfsetospeed(inout struct termios *termios_p, speed_t speed);
   int cfsetspeed(inout struct termios *termios_p, speed_t speed);
+
+  /* --- window size --- */
+  int tcgetwinsize(int fd, out struct winsize *winsize_p);
+  @unimplemented("the console drivers cannot set the window size")
+  int tcsetwinsize(int fd, struct winsize *winsize_p);
+
+  /* --- session --- */
+  @unimplemented("no sessions")
+  pid_t tcgetsid(int fd);
 }
 
 import errno *;
-import sys.ioctl: ioctl;
+import sys.ioctl: ioctl, TCGETS, TCSETS, TCSETSF, TCSETSW, TIOCGWINSZ;
 
 /* The kernel fills `term` in place (TCGETS checks it is writable). */
 int tcgetattr(int fd, out struct termios *term) {
@@ -244,19 +276,26 @@ void cfmakeraw(inout struct termios *t) {
   t->c_cc[VTIME] = 0;
 }
 
-/* The console drivers have no queues to flush, wait on or stop yet (the
- * kernel takes neither TCFLSH, TCSBRK nor TCXONC). */
-int tcflush(unused int fildes, unused int queue_selector) {
+int tcsendbreak(int fd, int duration) {
+  unused(fd, duration);
   errno = ENOSYS;
   return -1;
 }
 
-int tcdrain(unused int fd) {
+int tcdrain(int fd) {
+  unused(fd);
   errno = ENOSYS;
   return -1;
 }
 
-int tcflow(unused int fd, unused int action) {
+int tcflush(int fildes, int queue_selector) {
+  unused(fildes, queue_selector);
+  errno = ENOSYS;
+  return -1;
+}
+
+int tcflow(int fd, int action) {
+  unused(fd, action);
   errno = ENOSYS;
   return -1;
 }
@@ -264,7 +303,7 @@ int tcflow(unused int fd, unused int action) {
 /* The speed is the CBAUD bits of c_cflag; there is one speed for both
  * directions (CIBAUD stays clear), as in musl. */
 speed_t cfgetospeed(struct termios *termios_p) {
-  return cast<int(speed_t)>(termios_p->c_cflag & CBAUD);
+  return termios_p->c_cflag & CBAUD;
 }
 
 speed_t cfgetispeed(struct termios *termios_p) {
@@ -272,11 +311,11 @@ speed_t cfgetispeed(struct termios *termios_p) {
 }
 
 int cfsetospeed(inout struct termios *termios_p, speed_t speed) {
-  if (speed < 0 || (cast<int(unsigned)>(speed) & ~CBAUD) != 0) {
+  if ((speed & ~CBAUD) != 0) {
     errno = EINVAL;
     return -1;
   }
-  termios_p->c_cflag = (termios_p->c_cflag & ~CBAUD) | cast<int(unsigned)>(speed);
+  termios_p->c_cflag = (termios_p->c_cflag & ~CBAUD) | speed;
   return 0;
 }
 
@@ -287,4 +326,22 @@ int cfsetispeed(inout struct termios *termios_p, speed_t speed) {
 
 int cfsetspeed(inout struct termios *termios_p, speed_t speed) {
   return cfsetospeed(termios_p, speed);
+}
+
+/* all zero when the ioctl fails */
+int tcgetwinsize(int fd, out struct winsize *winsize_p) {
+  *winsize_p = (struct winsize){0};
+  return ioctl(fd, TIOCGWINSZ, winsize_p);
+}
+
+int tcsetwinsize(int fd, struct winsize *winsize_p) {
+  unused(fd, winsize_p);
+  errno = ENOSYS;
+  return -1;
+}
+
+pid_t tcgetsid(int fd) {
+  unused(fd);
+  errno = ENOSYS;
+  return -1;
 }

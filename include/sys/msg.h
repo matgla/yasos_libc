@@ -18,12 +18,20 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+/* sys.types: */
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
 /* C header of yasc module sys.msg (msg.yc), written by tcc -fmodule-header.
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_SYS_MSG_H
 #define YASC_MODULE_SYS_MSG_H
+#include <stdint.h>
+#include <stddef.h>
+#include <endian.h>
 #include <sys/ipc.h>
-#include <sys/types.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -41,6 +49,7 @@
 #endif
 #endif
 
+
 #define MSG_NOERROR 010000
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr MSG_NOERROR
@@ -49,8 +58,15 @@
 #ifdef __YASC__
 #pragma yasc import sys.msg
 #else
+typedef __SIZE_TYPE__ size_t;
+typedef intptr_t ssize_t;
+typedef long time_t;
+typedef int32_t pid_t;
+typedef int32_t key_t;
 typedef unsigned short msgqnum_t;
 typedef unsigned short msglen_t;
+#ifndef __yasc_def_sys_msg_msqid_ds
+#define __yasc_def_sys_msg_msqid_ds
 struct msqid_ds {
   struct ipc_perm msg_perm;
   msgqnum_t msg_qnum;
@@ -61,6 +77,7 @@ struct msqid_ds {
   time_t msg_rtime;
   time_t msg_ctime;
 };
+#endif
 __yasc_unimplemented("the kernel has no System V IPC") int msgget(key_t key, int msgflg);
 __yasc_unimplemented("the kernel has no System V IPC") int msgctl(int msqid, int cmd, struct msqid_ds * buf);
 __yasc_unimplemented("the kernel has no System V IPC") int msgsnd(int msqid, void const * msgp, size_t msgsz, int msgflg) __attribute__((__nonnull__(2)));

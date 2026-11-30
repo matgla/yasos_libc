@@ -1,4 +1,4 @@
-// Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -20,27 +20,24 @@
 
 module sys.syscall;
 
-export public {
-  /* The system call interface: the SystemCall numbers and trigger_syscall
-   * (sys.syscall.core), and one header per group of argument contexts.  A unit
-   * that needs one group includes it alone (<sys/syscall/fs.h>); this header is
-   * all of them, for the kernel's translate-c (source/libc_imports.h) and
-   * programs that want the lot.
-   *
-   * The contexts' pointers: `view` where libc always points it at an object of
-   * its own (a result), `*?view` where it passes on the caller's pointer,
-   * which may be null -- the kernel checks every one.  Raw addresses and handles
-   * (mmap's addr, dlsym's handle, vfork's registers, ptrace's arguments) are not
-   * objects to dereference and yasc has no word for them, so their contexts are
-   * in C sections and say nothing. */
+/* <sys/syscall.h> as Linux programs expect it: SYS_* numbers for syscall(2).
+ * There is no generic argument passing yet, so syscall() fails with ENOSYS
+ * and only the names programs here compile against are declared (toybox's
+ * rename_exchange: SYS_renameat2).  libc's own system call interface is
+ * internal.syscall. */
 
-  import sys.syscall.core *;
-  import sys.syscall.io *;
-  import sys.syscall.fs *;
-  import sys.syscall.proc *;
-  import sys.syscall.mem *;
-  import sys.syscall.clock *;
-  import sys.syscall.dl *;
-  import sys.syscall.system *;
-  import sys.syscall.diag *;
+export public {
+  /* the kernel's number for it (internal.syscall.core checks the two) */
+  constexpr int SYS_renameat2 = 46;
+
+  @unimplemented("syscall(2) is not written yet: call the function")
+  long syscall(long number, ...);
+}
+
+import errno: errno, ENOSYS;
+
+long syscall(long number, ...) {
+  unused(number);
+  errno = ENOSYS;
+  return -1;
 }

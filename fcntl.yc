@@ -1,4 +1,4 @@
-// Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -6,9 +6,6 @@
 // to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 // copies of the Software, and to permit persons to whom the Software is
 // furnished to do so, subject to the following conditions:
-//
-// The above copyright notice and this permission notice shall be included in
-// all copies or substantial portions of the Software.
 //
 // THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 // IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
@@ -20,19 +17,54 @@
 
 module fcntl;
 
-#include <stdarg.h>
-
-#include <sys/syscall.h>
+/* <fcntl.h>, POSIX.1-2024: open(), creat(), openat() and the fcntl()
+ * control operations, the flags and commands they take, and the lock
+ * structures.  open() and openat() take the creation mode as a variadic
+ * argument when FLAGS has O_CREAT.
+ *
+ * What is not written yet is a stub marked @unimplemented: posix_fadvise()
+ * and posix_fallocate(); their POSIX_FADV_* names are declared so callers
+ * compile and fail at runtime.
+ *
+ * Beyond POSIX, kept because programs here use them: FASYNC, F_SETSIG and
+ * F_GETSIG (gnulib), O_DIRECT, O_LARGEFILE and O_NOATIME (toybox, gnulib),
+ * AT_NO_AUTOMOUNT (gnulib); fcntl_context and open_context are the sys_open
+ * and sys_fcntl argument contexts, read by the kernel. */
 
 export public {
-  /* what fcntl() hands the kernel */
+  /* the types <fcntl.h> defines; ssize_t also carries fcntl_context's field */
+  import sys.types: mode_t, off_t, pid_t, ssize_t;
+
+  /* the sys_open/sys_fcntl argument contexts: the kernel reads them */
+  typedef struct open_context {
+    const char *path;
+    int flags;
+    int mode;
+    int fd;
+  } open_context;
+
   typedef struct fcntl_context {
     int view fd;
     int op;
     ssize_t arg; // int or flock* or void*
   } fcntl_context;
 
-  /* open() flags */
+  /* fcntl(F_GETLK/F_SETLK/F_SETLKW)'s argument */
+  struct flock {
+    short l_type;   /* F_RDLCK, F_WRLCK or F_UNLCK */
+    short l_whence; /* SEEK_SET, SEEK_CUR or SEEK_END */
+    off_t l_start;
+    off_t l_len; /* 0: to the end of the file */
+    pid_t l_pid; /* the process holding the lock (F_GETLK) */
+  };
+
+  /* F_GETOWN_EX/F_SETOWN_EX's argument */
+  struct f_owner_ex {
+    int type; /* F_OWNER_PID or F_OWNER_PGRP */
+    pid_t pid;
+  };
+
+  /* open(), creat(), openat() flags */
   constexpr int O_RDONLY = 00000;
   constexpr int O_WRONLY = 00001;
   constexpr int O_RDWR = 00002;
@@ -44,6 +76,19 @@ export public {
   constexpr int O_APPEND = 02000;
   constexpr int O_NONBLOCK = 04000;
   constexpr int O_SYNC = 0010000;
+  /* one sync bit here: O_DSYNC and O_RSYNC are O_SYNC */
+  constexpr int O_DSYNC = 0010000;
+  constexpr int O_RSYNC = 0010000;
+  /* POSIX lets O_EXEC and O_SEARCH have the same value; no filesystem here
+   * opens a file execute-only or search-only */
+  constexpr int O_EXEC = 010000000;
+  constexpr int O_SEARCH = 010000000;
+  /* opening a terminal initialises it: not implemented, the bit is only
+   * never set */
+  constexpr int O_TTY_INIT = 020000000;
+  /* close the descriptor in children: the kernel's fork always does */
+  constexpr int O_CLOFORK = 040000000;
+  /* FASYNC is beyond POSIX, kept for lwip: BSD asynchronous-open */
   constexpr int FASYNC = 0020000;
   constexpr int O_CLOEXEC = 02000000;
   constexpr if (__arm__) {
@@ -70,11 +115,27 @@ export public {
   constexpr int F_SETLKW = 7;
   constexpr int F_SETOWN = 8;
   constexpr int F_GETOWN = 9;
+  /* F_SETSIG/F_GETSIG are beyond POSIX, kept for gnulib */
   constexpr int F_SETSIG = 10;
   constexpr int F_GETSIG = 11;
+  constexpr int F_DUPFD_CLOEXEC = 1030;
+  /* the kernel has no close-on-fork operation of its own: fork() always
+   * closes, so F_DUPFD_CLOFORK is answered by the C side, not the kernel */
+  constexpr int F_DUPFD_CLOFORK = 1031;
+  /* open file description locks: the kernel has none */
+  constexpr int F_OFD_GETLK = 36;
+  constexpr int F_OFD_SETLK = 37;
+  constexpr int F_OFD_SETLKW = 38;
+  constexpr int F_SETOWN_EX = 15;
+  constexpr int F_GETOWN_EX = 16;
 
-  /* F_GETFD/F_SETFD */
+  /* struct f_owner_ex's type */
+  constexpr int F_OWNER_PID = 1;
+  constexpr int F_OWNER_PGRP = 2;
+
+  /* F_GETFD/F_SETFD flags */
   constexpr int FD_CLOEXEC = 1;
+  constexpr int FD_CLOFORK = 2;
 
   /* struct flock's l_type */
   constexpr int F_RDLCK = 0;
@@ -83,34 +144,53 @@ export public {
 
   /* the *at() calls */
   constexpr int AT_FDCWD = -100;
-
+  /* glibc notes AT_EACCESS has AT_REMOVEDIR's value: for accessat they are
+   * the same "this descriptor is enough" test */
+  constexpr int AT_EACCESS = 0x20;
   constexpr int AT_SYMLINK_NOFOLLOW = 0x1;
-  constexpr int AT_NO_AUTOMOUNT = 0x2;
+  /* the kernel does not follow symlinks in the *at() calls: the bit is
+   * only never set */
+  constexpr int AT_SYMLINK_FOLLOW = 0x2;
   /* unlinkat(2): remove a directory (rmdir); without it a directory is EISDIR. */
   constexpr int AT_REMOVEDIR = 0x20;
+  /* beyond POSIX, kept for gnulib: suppress automount on networked
+   * filesystems */
+  constexpr int AT_NO_AUTOMOUNT = 0x800;
 
-  /* fcntl(F_GETLK/F_SETLK/F_SETLKW)'s argument */
-  struct flock {
-    short l_type;   /* F_RDLCK, F_WRLCK or F_UNLCK */
-    short l_whence; /* SEEK_SET, SEEK_CUR or SEEK_END */
-    off_t l_start;
-    off_t l_len;    /* 0: to the end of the file */
-    pid_t l_pid;    /* the process holding the lock (F_GETLK) */
-  };
+  /* lseek() positions: <fcntl.h> is where POSIX puts them */
+  constexpr int SEEK_SET = 0;
+  constexpr int SEEK_CUR = 1;
+  constexpr int SEEK_END = 2;
 
+  /* posix_fadvise()'s advice */
+  constexpr int POSIX_FADV_RANDOM = 3;
+  constexpr int POSIX_FADV_SEQUENTIAL = 4;
+  constexpr int POSIX_FADV_WILLNEED = 5;
+  constexpr int POSIX_FADV_DONTNEED = 0;
+  constexpr int POSIX_FADV_NOREUSE = 1;
+  constexpr int POSIX_FADV_NORMAL = 2;
+
+  /* --- opening --- */
   int ?owned(close) open(char *pathname, int flags, ...);
   /* open(PATH, O_WRONLY | O_CREAT | O_TRUNC, MODE) */
   int ?owned(close) creat(char *pathname, mode_t mode);
   int openat(int dirfd, char *pathname, int flags, ...);
+
+  /* --- controlling descriptors --- */
   int fcntl(int view fd, int op, ...);
+  @unimplemented("no advisory-IO hints") int posix_fadvise(int fd, off_t offset,
+                                                           off_t len,
+                                                           int advice);
+  @unimplemented("no space preallocation") int
+  posix_fallocate(int fd, off_t offset, off_t len);
 }
 
-typedef struct open_context {
-  const char *path;
-  int flags;
-  int mode;
-  int fd;
-} open_context;
+/* va_start/va_arg/va_end are function-like macros: they do not travel an
+ * import. */
+#include <stdarg.h>
+
+import errno *;
+import internal.syscall.core: sys_open, sys_fcntl, trigger_syscall;
 
 int ?owned(close) open(char *pathname, int flags, ...) {
   va_list args;
@@ -167,4 +247,16 @@ int fcntl(int view fd, int op, ...) {
       .arg = arg,
   };
   return trigger_syscall(sys_fcntl, &context);
+}
+
+int posix_fadvise(int fd, off_t offset, off_t len, int advice) {
+  unused(fd, offset, len, advice);
+  errno = ENOSYS;
+  return -1;
+}
+
+int posix_fallocate(int fd, off_t offset, off_t len) {
+  unused(fd, offset, len);
+  errno = ENOSYS;
+  return -1;
 }

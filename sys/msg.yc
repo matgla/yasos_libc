@@ -24,8 +24,10 @@ module sys.msg;
  * none, so every call fails with ENOSYS. */
 
 export public {
-#include <sys/ipc.h>
-#include <sys/types.h>
+  /* <sys/ipc.h>, which POSIX has this header include */
+  import sys.ipc *;
+  import stddef: size_t;
+  import sys.types: key_t, pid_t, ssize_t, time_t;
 
   typedef unsigned short msgqnum_t;
   typedef unsigned short msglen_t;

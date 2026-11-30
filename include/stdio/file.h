@@ -7,36 +7,35 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_STDIO_FILE_H
 #define YASC_MODULE_STDIO_FILE_H
-#include <sys/_stdio.h>
-#include <stddef.h>
-#include <sys/types.h>
 
+#define __STDC_VERSION_STDIO_H__ 202311L
 #define SEEK_SET 0
 #define SEEK_CUR 1
 #define SEEK_END 2
 #define _IONBF 1
 #define _IOLBF 2
 #define _IOFBF 0
-#define STDIN_FILENO 0
-#define STDOUT_FILENO 1
-#define STDERR_FILENO 2
+#define FILENAME_MAX 128
+#define FOPEN_MAX 16
 #define STDIO_OBUF_LAZY (-1)
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
+#pragma tcc yasc_constexpr __STDC_VERSION_STDIO_H__
 #pragma tcc yasc_constexpr SEEK_SET
 #pragma tcc yasc_constexpr SEEK_CUR
 #pragma tcc yasc_constexpr SEEK_END
 #pragma tcc yasc_constexpr _IONBF
 #pragma tcc yasc_constexpr _IOLBF
 #pragma tcc yasc_constexpr _IOFBF
-#pragma tcc yasc_constexpr STDIN_FILENO
-#pragma tcc yasc_constexpr STDOUT_FILENO
-#pragma tcc yasc_constexpr STDERR_FILENO
+#pragma tcc yasc_constexpr FILENAME_MAX
+#pragma tcc yasc_constexpr FOPEN_MAX
 #pragma tcc yasc_constexpr STDIO_OBUF_LAZY
 #endif
 
 #ifdef __YASC__
 #pragma yasc import stdio.file
 #else
+#ifndef __yasc_def_stdio_file_FILE
+#define __yasc_def_stdio_file_FILE
 typedef struct {
   int fd;
   int back;
@@ -47,7 +46,9 @@ typedef struct {
   int icur;
   int ostat;
   int istat;
+  int full;
 } FILE;
+#endif
 typedef long fpos_t;
 extern FILE * stdin;
 extern FILE * stdout;

@@ -22,7 +22,6 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_STDLIB_PTY_H
 #define YASC_MODULE_STDLIB_PTY_H
-#include <stddef.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -40,9 +39,11 @@
 #endif
 #endif
 
+
 #ifdef __YASC__
 #pragma yasc import stdlib.pty
 #else
+typedef __SIZE_TYPE__ size_t;
 __yasc_unimplemented("the kernel has no pseudo-terminals") int posix_openpt(int oflag);
 __yasc_unimplemented("the kernel has no pseudo-terminals") int grantpt(int fildes);
 __yasc_unimplemented("the kernel has no pseudo-terminals") int unlockpt(int fildes);

@@ -61,14 +61,13 @@ export public {
 
   int ioctl(int view fd, int op, ...);
 
-  constexpr int _POSIX_VDISABLE = 0x00;
   constexpr unsigned TIOCGPTN = 0x80045430;
   constexpr int TIOCINQ = FIONREAD;
 }
 
 #include <stdarg.h>
 
-import sys.syscall *;
+import internal.syscall *;
 
 int ioctl(int view fd, int op, ...) {
   va_list args;

@@ -231,7 +231,7 @@ only as far as its attributes or its `yasc/` declaration say.
 
 ## P1: missing safe APIs
 
-- [x] `strlcpy` / `strlcat` (POSIX 2024, `string_safe.c`, 2026-11-20):
+- [x] `strlcpy` / `strlcat` (POSIX 2024, `string_safe.c`, now `string/`, 2026-11-20):
   nonnull `src`, `dst` may be null with size 0; yasc: `src` a view, `dst` a
   ?view.
 - [x] `memset_explicit` (C23) and `explicit_bzero` (2026-11-20): memset and

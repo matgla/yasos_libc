@@ -24,16 +24,51 @@
 
 module arpa.inet;
 
+/* <arpa/inet.h> (POSIX.1-2024): Internet address conversions.  The kernel has
+ * no network stack and the functions are not written yet; the types and
+ * constants are complete. */
+
 export public {
-#include <sys/_attrs.h>
+  import stdint: uint16_t, uint32_t;
+  import sys.socket: socklen_t;
+  import netinet.in: in_addr_t, in_port_t, in_addr, INET_ADDRSTRLEN,
+                     INET6_ADDRSTRLEN, htonl, htons, ntohl, ntohs;
 
-#include <sys/socket.h>
+  /* --- addresses as text --- */
+  @unimplemented("address conversion is not written yet")
+  in_addr_t inet_addr(char *cp);
+  @unimplemented("address conversion is not written yet")
+  const char *?@(borrows(static), c_api(char *)) inet_ntoa(struct in_addr in);
+  @unimplemented("address conversion is not written yet")
+  const char *?borrows(dst) inet_ntop(int af, void *src,
+                                      ?out char dst[size], socklen_t size);
+  @unimplemented("address conversion is not written yet")
+  int inet_pton(int af, char *src, ?out void *dst);
+}
 
-  unsigned int htonl(unsigned int n);
-  unsigned int ntohl(unsigned int n);
-  unsigned short htons(unsigned short n);
-  unsigned short ntohs(unsigned short n);
+import errno: errno, ENOSYS;
 
-  /* DST, or null when AF is unknown or SIZE too small */
-  const char *?borrows(dst) inet_ntop(int af, void *src, out char dst[size], socklen_t size);
+in_addr_t inet_addr(char *cp) {
+  unused(cp);
+  errno = ENOSYS;
+  return 0xffffffff;
+}
+
+const char *?@(borrows(static), c_api(char *)) inet_ntoa(struct in_addr in) {
+  unused(in);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+const char *?borrows(dst) inet_ntop(int af, void *src, ?out char dst[size],
+                                    socklen_t size) {
+  unused(af, src, dst, size);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+int inet_pton(int af, char *src, ?out void *dst) {
+  unused(af, src, dst);
+  errno = ENOSYS;
+  return -1;
 }

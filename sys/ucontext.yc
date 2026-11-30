@@ -35,7 +35,7 @@ export public {
   } mcontext_t;
 
   typedef struct {
-    void *?ss_sp;    /* Base address of stack */
+    void *?ss_sp;   /* Base address of stack */
     int ss_flags;   /* Flags */
     size_t ss_size; /* Number of bytes in stack */
   } stack_t;
@@ -48,6 +48,4 @@ export public {
     stack_t uc_stack;
     mcontext_t uc_mcontext;
   } ucontext_t;
-
-  int sigaltstack(stack_t *?signal_stack, out stack_t *?old_signal_stack);
 }

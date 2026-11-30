@@ -1,0 +1,154 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* System V IPC: <sys/ipc.h>, <sys/msg.h>, <sys/sem.h> and <sys/shm.h>
+ * (POSIX.1-2024, XSI).  The kernel has none: every call fails with ENOSYS and
+ * makes no syscall. */
+
+#include <string.h>
+
+#include "syscalls_stub.h"
+
+#include "utest.h"
+
+#include "../include/sys/ipc.h"
+#include "../include/sys/msg.h"
+#include "../include/sys/sem.h"
+#include "../include/sys/shm.h"
+
+extern int sut_errno;
+
+static int calls;
+
+static void fake_syscall(int number, void *args, inout syscall_result *result) {
+  unused(number, args);
+  calls++;
+  result->result = 0;
+  result->err = 0;
+}
+
+static void reset(void) {
+  calls = 0;
+  sut_errno = 0;
+  RESET_FAKE(trigger_supervisor_call);
+  trigger_supervisor_call_fake.custom_fake = fake_syscall;
+}
+
+key_t sut_ftok(char *path, int id);
+int sut_msgget(key_t key, int msgflg);
+int sut_msgctl(int msqid, int cmd, inout struct msqid_ds *?buf);
+int sut_msgsnd(int msqid, void *msgp, size_t msgsz, int msgflg);
+ssize_t sut_msgrcv(int msqid, ?out void *msgp, size_t msgsz, long msgtyp,
+                   int msgflg);
+int sut_semget(key_t key, int nsems, int semflg);
+int sut_semctl(int semid, int semnum, int cmd, ...);
+int sut_semop(int semid, inout struct sembuf sops[nsops], size_t nsops);
+int sut_shmget(key_t key, size_t size, int shmflg);
+int sut_shmctl(int shmid, int cmd, inout struct shmid_ds *?buf);
+void *borrows(static) sut_shmat(int shmid, void *?shmaddr, int shmflg);
+int sut_shmdt(void *shmaddr);
+
+UTEST(sysv_ipc, ftok_is_not_written) {
+  reset();
+  ASSERT_EQ(-1, (int)sut_ftok("/", 1));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(sysv_ipc, msgget_is_not_written) {
+  reset();
+  ASSERT_EQ(-1, (int)sut_msgget(IPC_PRIVATE, 0));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(sysv_ipc, msgctl_is_not_written) {
+  reset();
+  ASSERT_EQ(-1, (int)sut_msgctl(1, IPC_RMID, nullptr));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(sysv_ipc, msgsnd_is_not_written) {
+  reset();
+  long m = 1;
+  ASSERT_EQ(-1, (int)sut_msgsnd(1, &m, 0, 0));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(sysv_ipc, msgrcv_is_not_written) {
+  reset();
+  long m = 0;
+  ASSERT_EQ(-1, (int)sut_msgrcv(1, &m, 0, 0, 0));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(sysv_ipc, semget_is_not_written) {
+  reset();
+  ASSERT_EQ(-1, (int)sut_semget(IPC_PRIVATE, 1, 0));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(sysv_ipc, semctl_is_not_written) {
+  reset();
+  ASSERT_EQ(-1, (int)sut_semctl(1, 0, IPC_RMID));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(sysv_ipc, semop_is_not_written) {
+  reset();
+  struct sembuf op[1] = {{0, 1, 0}};
+  ASSERT_EQ(-1, (int)sut_semop(1, op, 1));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(sysv_ipc, shmget_is_not_written) {
+  reset();
+  ASSERT_EQ(-1, (int)sut_shmget(IPC_PRIVATE, 4096, 0));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(sysv_ipc, shmctl_is_not_written) {
+  reset();
+  ASSERT_EQ(-1, (int)sut_shmctl(1, IPC_RMID, nullptr));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(sysv_ipc, shmdt_is_not_written) {
+  reset();
+  char c = 0;
+  ASSERT_EQ(-1, (int)sut_shmdt(&c));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(sysv_ipc, shmat_fails_with_shm_failed) {
+  reset();
+  ASSERT_TRUE(sut_shmat(1, nullptr, 0) == SHM_FAILED);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}

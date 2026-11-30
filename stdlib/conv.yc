@@ -18,9 +18,6 @@ module stdlib.conv;
  * (`strtoull(p, &p, 0)` with a `const char *p`).  C23 C gets the same
  * through a _Generic twin in the C header. */
 
-#include <ctype.h>
-#include <limits.h>
-
 export public {
   int atoi(char *s);
   long atol(char *s);
@@ -49,6 +46,8 @@ export private {
   char *borrows(s) itoa(int n, out char *s, int base);
 }
 
+import ctype *;
+import limits *;
 import errno *;
 
 /*
@@ -459,10 +458,12 @@ char *borrows(s) itoa(int n, out char *s, int base) {
 
 long a64l(char *s) {
   unused(s);
-  return 0;
+  errno = ENOSYS;
+  return -1;
 }
 
 char *borrows(static) l64a(long value) {
   unused(value);
+  errno = ENOSYS;
   return "";
 }

@@ -15,22 +15,30 @@ module unistd;
  *
  * Beyond POSIX, kept where glibc and the BSDs have them because programs
  * here use them: vfork, usleep, chroot, sethostname, lseek64.  raise is
- * <signal.h>'s (signal.yc), wait <sys/wait.h>'s (syscalls.yc).
+ * <signal.h>'s (signal.yc), wait <sys/wait.h>'s (sys/wait.yc).
  *
  * A module below <unistd.h> -- one the parts' bodies import, such as
  * stdlib.env -- imports the part it needs instead of the umbrella. */
 
 export public {
-  /* The calls that are one syscall each and that libc's lower layers need
-     without the rest of <unistd.h> live in syscalls.yc; <unistd.h> is where
-     POSIX puts them. */
-  import syscalls: close, write, lseek, lseek64, isatty, getcwd, chdir, fchdir,
-                   fsync, fdatasync;
-  /* a part's constants come with any name re-exported from it: SEEK_*,
-     STD*_FILENO, F_LOCK.., POSIX_CLOSE_RESTART (unistd.io), R_OK.. (unistd.fs) */
-  import unistd.io: read, pread, pwrite, pipe, pipe2, dup, dup2, dup3,
+  /* NULL, and the types POSIX.1-2024 names */
+  import stddef;
+  import stdint: intptr_t;
+  import sys.types: gid_t, off64_t, off_t, pid_t, ssize_t, uid_t;
+
+  import unistd.io: close, write, lseek, lseek64, SEEK_DATA, SEEK_HOLE,
+                    STDIN_FILENO, STDOUT_FILENO,
+                    STDERR_FILENO, F_ULOCK, F_LOCK, F_TLOCK, F_TEST,
+                    POSIX_CLOSE_RESTART, read, pread, pwrite, pipe, pipe2, dup,
+                    dup2, dup3,
                     posix_close, ftruncate, lockf;
-  import unistd.fs: access, faccessat, truncate, link, linkat, symlink,
+  /* SEEK_SET/CUR/END are <fcntl.h>'s per POSIX.1-2024; programs here take
+   * them from <unistd.h>, so <unistd.h> re-exports them; O_CLOEXEC and
+   * O_CLOFORK are pipe2() and dup3()'s flags */
+  import fcntl: SEEK_SET, SEEK_CUR, SEEK_END, O_CLOEXEC, O_CLOFORK;
+  import unistd.fs: getcwd, chdir, fchdir, fsync, fdatasync, F_OK, R_OK, W_OK,
+                    X_OK, access, faccessat, truncate, link,
+                    linkat, symlink,
                     symlinkat, readlink, readlinkat, unlink, unlinkat, rmdir,
                     chown, fchown, lchown, fchownat, sync, chroot;
   import unistd.proc: environ, vfork, fork, _Fork, execve, execv, execvp, execl,
@@ -40,9 +48,11 @@ export public {
   import unistd.ids: getuid, geteuid, getgid, getegid, getresuid, getresgid,
                      setuid, seteuid, setgid, setegid, setreuid, setregid,
                      setresuid, setresgid, getgroups, getlogin, getlogin_r;
-  import unistd.misc: ttyname, ttyname_r, gethostname, sethostname, gethostid,
+  import unistd.misc: isatty, ttyname, ttyname_r, gethostname, sethostname,
+                      gethostid,
                       getentropy, swab, crypt, encrypt;
-  /* sysconf, pathconf, fpathconf, confstr and their _SC_/_PC_/_CS_ names */
+  /* sysconf, pathconf, fpathconf, confstr, their _SC_/_PC_/_CS_ names and
+     the _POSIX_/_XOPEN_ version and option constants */
   import unistd.conf *;
   /* getopt, optarg, optind, opterr, optopt */
   import unistd.getopt *;

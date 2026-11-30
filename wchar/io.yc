@@ -1,0 +1,236 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module wchar.io;
+
+/* Wide character streams of <wchar.h> (POSIX.1-2024): not written, use the
+ * byte functions of <stdio.h>.  A part of the `wchar` umbrella (wchar.yc),
+ * whose C header holds it. */
+
+/* a macro header: __yl_discard (an import would put it in <wchar.h>) */
+#include <sys/_attrs.h>
+
+export public {
+  import stdarg: va_list;
+  import stddef: size_t, wchar_t, wint_t;
+  import stdio.file: FILE;
+
+  /* --- input --- */
+  @unimplemented("wide-character I/O is not written yet")
+  wint_t fgetwc(inout FILE *stream);
+  @unimplemented("wide-character I/O is not written yet")
+  wint_t getwc(inout FILE *stream);
+  @unimplemented("wide-character I/O is not written yet")
+  wint_t getwchar(void);
+  @unimplemented("wide-character I/O is not written yet")
+  wchar_t *?borrows(ws) fgetws(?out wchar_t ws[n], int n,
+                               inout FILE *stream);
+  @unimplemented("wide-character I/O is not written yet")
+  wint_t ungetwc(wint_t wc, inout FILE *stream);
+
+  /* --- output --- */
+  @unimplemented("wide-character I/O is not written yet")
+  wint_t fputwc(wchar_t wc, inout FILE *stream) __yl_discard;
+  @unimplemented("wide-character I/O is not written yet")
+  wint_t putwc(wchar_t wc, inout FILE *stream) __yl_discard;
+  @unimplemented("wide-character I/O is not written yet")
+  wint_t putwchar(wchar_t wc) __yl_discard;
+  @unimplemented("wide-character I/O is not written yet")
+  int fputws(wchar_t *ws, inout FILE *stream) __yl_discard;
+
+  /* --- streams --- */
+  @unimplemented("wide-character I/O is not written yet")
+  int fwide(inout FILE *stream, int mode);
+  @unimplemented("wide-character I/O is not written yet")
+  FILE *?owned(fclose) open_wmemstream(
+      ?out wchar_t *?owned(free) *bufp, ?out size_t *sizep);
+
+  /* --- formatted output --- */
+  @unimplemented("wide-character I/O is not written yet")
+  int wprintf(wchar_t *format, ...) __yl_discard;
+  @unimplemented("wide-character I/O is not written yet")
+  int fwprintf(inout FILE *stream, wchar_t *format, ...) __yl_discard;
+  @unimplemented("wide-character I/O is not written yet")
+  int swprintf(?out wchar_t ws[?n], size_t n, wchar_t *format, ...);
+  @unimplemented("wide-character I/O is not written yet")
+  int vwprintf(wchar_t *format, va_list ap) __yl_discard;
+  @unimplemented("wide-character I/O is not written yet")
+  int vfwprintf(inout FILE *stream, wchar_t *format, va_list ap) __yl_discard;
+  @unimplemented("wide-character I/O is not written yet")
+  int vswprintf(?out wchar_t ws[?n], size_t n, wchar_t *format, va_list ap);
+
+  /* --- formatted input --- */
+  @unimplemented("wide-character I/O is not written yet")
+  int wscanf(wchar_t *format, ...);
+  @unimplemented("wide-character I/O is not written yet")
+  int fwscanf(inout FILE *stream, wchar_t *format, ...);
+  @unimplemented("wide-character I/O is not written yet")
+  int swscanf(wchar_t *s, wchar_t *format, ...);
+  @unimplemented("wide-character I/O is not written yet")
+  int vwscanf(wchar_t *format, va_list ap);
+  @unimplemented("wide-character I/O is not written yet")
+  int vfwscanf(inout FILE *stream, wchar_t *format, va_list ap);
+  @unimplemented("wide-character I/O is not written yet")
+  int vswscanf(wchar_t *s, wchar_t *format, va_list ap);
+}
+
+import errno: errno, ENOSYS;
+import stdio.access: fclose;
+import stdlib.malloc: free;
+import wchar.types: WEOF;
+
+wint_t fgetwc(inout FILE *stream) {
+  unused(stream);
+  errno = ENOSYS;
+  return WEOF;
+}
+
+wint_t getwc(inout FILE *stream) {
+  unused(stream);
+  errno = ENOSYS;
+  return WEOF;
+}
+
+wint_t getwchar(void) {
+  errno = ENOSYS;
+  return WEOF;
+}
+
+wchar_t *?borrows(ws) fgetws(?out wchar_t ws[n], int n,
+                             inout FILE *stream) {
+  unused(ws, n, stream);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+wint_t ungetwc(wint_t wc, inout FILE *stream) {
+  unused(wc, stream);
+  errno = ENOSYS;
+  return WEOF;
+}
+
+wint_t fputwc(wchar_t wc, inout FILE *stream) {
+  unused(wc, stream);
+  errno = ENOSYS;
+  return WEOF;
+}
+
+wint_t putwc(wchar_t wc, inout FILE *stream) {
+  unused(wc, stream);
+  errno = ENOSYS;
+  return WEOF;
+}
+
+wint_t putwchar(wchar_t wc) {
+  unused(wc);
+  errno = ENOSYS;
+  return WEOF;
+}
+
+int fputws(wchar_t *ws, inout FILE *stream) {
+  unused(ws, stream);
+  errno = ENOSYS;
+  return -1;
+}
+
+int fwide(inout FILE *stream, int mode) {
+  unused(stream, mode);
+  errno = ENOSYS;
+  return 0;
+}
+
+FILE *?owned(fclose) open_wmemstream(
+    ?out wchar_t *?owned(free) *bufp, ?out size_t *sizep) {
+  unused(bufp, sizep);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+int wprintf(wchar_t *format, ...) {
+  unused(format);
+  errno = ENOSYS;
+  return -1;
+}
+
+int fwprintf(inout FILE *stream, wchar_t *format, ...) {
+  unused(stream, format);
+  errno = ENOSYS;
+  return -1;
+}
+
+int swprintf(?out wchar_t ws[?n], size_t n, wchar_t *format, ...) {
+  unused(ws, n, format);
+  errno = ENOSYS;
+  return -1;
+}
+
+int vwprintf(wchar_t *format, va_list ap) {
+  unused(format, ap);
+  errno = ENOSYS;
+  return -1;
+}
+
+int vfwprintf(inout FILE *stream, wchar_t *format, va_list ap) {
+  unused(stream, format, ap);
+  errno = ENOSYS;
+  return -1;
+}
+
+int vswprintf(?out wchar_t ws[?n], size_t n, wchar_t *format, va_list ap) {
+  unused(ws, n, format, ap);
+  errno = ENOSYS;
+  return -1;
+}
+
+int wscanf(wchar_t *format, ...) {
+  unused(format);
+  errno = ENOSYS;
+  return -1;
+}
+
+int fwscanf(inout FILE *stream, wchar_t *format, ...) {
+  unused(stream, format);
+  errno = ENOSYS;
+  return -1;
+}
+
+int swscanf(wchar_t *s, wchar_t *format, ...) {
+  unused(s, format);
+  errno = ENOSYS;
+  return -1;
+}
+
+int vwscanf(wchar_t *format, va_list ap) {
+  unused(format, ap);
+  errno = ENOSYS;
+  return -1;
+}
+
+int vfwscanf(inout FILE *stream, wchar_t *format, va_list ap) {
+  unused(stream, format, ap);
+  errno = ENOSYS;
+  return -1;
+}
+
+int vswscanf(wchar_t *s, wchar_t *format, va_list ap) {
+  unused(s, format, ap);
+  errno = ENOSYS;
+  return -1;
+}

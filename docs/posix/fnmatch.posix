@@ -1,0 +1,9 @@
+# <fnmatch.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/fnmatch.h.html
+FNM_NOMATCH
+FNM_PATHNAME
+FNM_PERIOD
+FNM_NOESCAPE
+FNM_CASEFOLD
+FNM_IGNORECASE
+fnmatch

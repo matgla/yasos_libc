@@ -26,6 +26,10 @@
 #include <iso646.h>
 #include <stdbool.h>
 
+#if defined(TRUE) || defined(FALSE)
+#error "<stdbool.h> defines no TRUE or FALSE"
+#endif
+
 /* the same expression twice: in iso646 words and in operators */
 static int words(int a, int b) {
   int c = a;
@@ -56,7 +60,9 @@ UTEST(iso646_bool, bool_is_zero_or_one) {
   bool busy = value;
   const int as_int = cast<int(bool)>(busy); /* yasc: not in a C macro's argument */
   ASSERT_EQ(1, as_int);
-  ASSERT_EQ(1, TRUE);
-  ASSERT_EQ(0, FALSE);
+  const int yes = cast<int(bool)>(true);
+  const int no = cast<int(bool)>(false);
+  ASSERT_EQ(1, yes);
+  ASSERT_EQ(0, no);
   ASSERT_EQ(1, __bool_true_false_are_defined);
 }

@@ -51,6 +51,7 @@
 #define FTW_MOUNT 2
 #define FTW_CHDIR 4
 #define FTW_DEPTH 8
+#define FTW_XDEV 16
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr FTW_F
 #pragma tcc yasc_constexpr FTW_D
@@ -63,16 +64,19 @@
 #pragma tcc yasc_constexpr FTW_MOUNT
 #pragma tcc yasc_constexpr FTW_CHDIR
 #pragma tcc yasc_constexpr FTW_DEPTH
+#pragma tcc yasc_constexpr FTW_XDEV
 #endif
 
 #ifdef __YASC__
 #pragma yasc import ftw
 #else
+#ifndef __yasc_def_ftw_FTW
+#define __yasc_def_ftw_FTW
 struct FTW {
   int base;
   int level;
 };
-__yasc_unimplemented("ftw is not written yet") int ftw(char const * path, int(* fn) (char const * path, struct stat const * sb, int typeflag), int fd_limit) __attribute__((__nonnull__(1, 2)));
+#endif
 __yasc_unimplemented("nftw is not written yet") int nftw(char const * path, int(* fn) (char const * path, struct stat const * sb, int typeflag, struct FTW * ftwbuf), int fd_limit, int flags) __attribute__((__nonnull__(1, 2)));
 #endif
 

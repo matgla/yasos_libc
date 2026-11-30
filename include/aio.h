@@ -64,6 +64,8 @@
 #ifdef __YASC__
 #pragma yasc import aio
 #else
+#ifndef __yasc_def_aio_aiocb
+#define __yasc_def_aio_aiocb
 struct aiocb {
   int aio_fildes;
   off_t aio_offset;
@@ -73,6 +75,7 @@ struct aiocb {
   struct sigevent aio_sigevent;
   int aio_lio_opcode;
 };
+#endif
 __yasc_unimplemented("the kernel has no asynchronous I/O") int aio_read(struct aiocb * aiocbp) __attribute__((__nonnull__(1)));
 __yasc_unimplemented("the kernel has no asynchronous I/O") int aio_write(struct aiocb * aiocbp) __attribute__((__nonnull__(1)));
 __yasc_unimplemented("the kernel has no asynchronous I/O") int aio_fsync(int op, struct aiocb * aiocbp) __attribute__((__nonnull__(2)));

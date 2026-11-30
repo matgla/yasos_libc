@@ -20,15 +20,17 @@
 
 module wctype;
 
-/* <wctype.h>: classifying and mapping wide characters, in the C.UTF-8 locale
+/* <wctype.h>: classifying and mapping wide characters by Unicode code point,
  * without Unicode tables: ASCII is classified exactly by the <ctype.h>
  * functions, U+0080..U+009F are controls, U+00A0 is a blank and every other
  * code point from U+00A1 up counts as a letter (so as alnum, graph and
- * print).  Case mapping covers ASCII and Latin-1. */
+ * print).  Case mapping covers ASCII and Latin-1.  The *_l functions are stubs
+ * marked @unimplemented, except towlower_l and towupper_l. */
 
 export public {
-  import wchar: WEOF;
-#include <locale.h>
+  import stddef: wint_t;
+  import locale: locale_t;
+  import wchar.types: WEOF;
 
   /* wctype()'s answer: a class's index + 1, 0 for none */
   typedef unsigned long wctype_t;
@@ -37,19 +39,47 @@ export public {
 
   /* --- classes --- */
   int iswalnum(wint_t wc);
+  @unimplemented("no locale-aware classes")
+  int iswalnum_l(wint_t wc, locale_t locale);
   int iswalpha(wint_t wc);
+  @unimplemented("no locale-aware classes")
+  int iswalpha_l(wint_t wc, locale_t locale);
   int iswblank(wint_t wc);
+  @unimplemented("no locale-aware classes")
+  int iswblank_l(wint_t wc, locale_t locale);
   int iswcntrl(wint_t wc);
+  @unimplemented("no locale-aware classes")
+  int iswcntrl_l(wint_t wc, locale_t locale);
   int iswdigit(wint_t wc);
+  @unimplemented("no locale-aware classes")
+  int iswdigit_l(wint_t wc, locale_t locale);
   int iswgraph(wint_t wc);
+  @unimplemented("no locale-aware classes")
+  int iswgraph_l(wint_t wc, locale_t locale);
   int iswlower(wint_t wc);
+  @unimplemented("no locale-aware classes")
+  int iswlower_l(wint_t wc, locale_t locale);
   int iswprint(wint_t wc);
+  @unimplemented("no locale-aware classes")
+  int iswprint_l(wint_t wc, locale_t locale);
   int iswpunct(wint_t wc);
+  @unimplemented("no locale-aware classes")
+  int iswpunct_l(wint_t wc, locale_t locale);
   int iswspace(wint_t wc);
+  @unimplemented("no locale-aware classes")
+  int iswspace_l(wint_t wc, locale_t locale);
   int iswupper(wint_t wc);
+  @unimplemented("no locale-aware classes")
+  int iswupper_l(wint_t wc, locale_t locale);
   int iswxdigit(wint_t wc);
+  @unimplemented("no locale-aware classes")
+  int iswxdigit_l(wint_t wc, locale_t locale);
   wctype_t wctype(char *name);
+  @unimplemented("no locale-aware classes")
+  wctype_t wctype_l(char *name, locale_t locale);
   int iswctype(wint_t wc, wctype_t desc);
+  @unimplemented("no locale-aware classes")
+  int iswctype_l(wint_t wc, wctype_t desc, locale_t locale);
 
   /* --- mappings --- */
   wint_t towlower(wint_t wc);
@@ -57,11 +87,17 @@ export public {
   wint_t towupper(wint_t wc);
   wint_t towupper_l(wint_t wc, locale_t locale);
   wctrans_t wctrans(char *name);
+  @unimplemented("no locale-aware mappings")
+  wctrans_t wctrans_l(char *name, locale_t locale);
   wint_t towctrans(wint_t wc, wctrans_t desc);
+  @unimplemented("no locale-aware mappings")
+  wint_t towctrans_l(wint_t wc, wctrans_t desc, locale_t locale);
 }
 
-#include <ctype.h>
-#include <string.h>
+import ctype: isalnum, isalpha, iscntrl, isgraph, islower, isprint, ispunct,
+              isspace, isupper, isxdigit, tolower, toupper;
+import errno *;
+import string.str: strcmp;
 
 int wc_ascii(wint_t wc) {
   return wc < 0x80u;
@@ -197,4 +233,101 @@ wctrans_t wctrans(char *name) {
 
 wint_t towctrans(wint_t wc, wctrans_t desc) {
   return desc == 1 ? towlower(wc) : desc == 2 ? towupper(wc) : wc;
+}
+
+int iswalnum_l(wint_t wc, locale_t locale) {
+  unused(wc, locale);
+  errno = ENOSYS;
+  return 0;
+}
+
+int iswalpha_l(wint_t wc, locale_t locale) {
+  unused(wc, locale);
+  errno = ENOSYS;
+  return 0;
+}
+
+int iswblank_l(wint_t wc, locale_t locale) {
+  unused(wc, locale);
+  errno = ENOSYS;
+  return 0;
+}
+
+int iswcntrl_l(wint_t wc, locale_t locale) {
+  unused(wc, locale);
+  errno = ENOSYS;
+  return 0;
+}
+
+int iswdigit_l(wint_t wc, locale_t locale) {
+  unused(wc, locale);
+  errno = ENOSYS;
+  return 0;
+}
+
+int iswgraph_l(wint_t wc, locale_t locale) {
+  unused(wc, locale);
+  errno = ENOSYS;
+  return 0;
+}
+
+int iswlower_l(wint_t wc, locale_t locale) {
+  unused(wc, locale);
+  errno = ENOSYS;
+  return 0;
+}
+
+int iswprint_l(wint_t wc, locale_t locale) {
+  unused(wc, locale);
+  errno = ENOSYS;
+  return 0;
+}
+
+int iswpunct_l(wint_t wc, locale_t locale) {
+  unused(wc, locale);
+  errno = ENOSYS;
+  return 0;
+}
+
+int iswspace_l(wint_t wc, locale_t locale) {
+  unused(wc, locale);
+  errno = ENOSYS;
+  return 0;
+}
+
+int iswupper_l(wint_t wc, locale_t locale) {
+  unused(wc, locale);
+  errno = ENOSYS;
+  return 0;
+}
+
+int iswxdigit_l(wint_t wc, locale_t locale) {
+  unused(wc, locale);
+  errno = ENOSYS;
+  return 0;
+}
+
+wctype_t wctype_l(char *name, locale_t locale) {
+  unused(name, locale);
+  errno = ENOSYS;
+  return 0;
+}
+
+int iswctype_l(wint_t wc, wctype_t desc, locale_t locale) {
+  unused(wc, desc, locale);
+  errno = ENOSYS;
+  return 0;
+}
+
+wctrans_t wctrans_l(char *name, locale_t locale) {
+  unused(name, locale);
+  errno = ENOSYS;
+  return 0;
+}
+
+/* WC unchanged, as for a mapping that does not apply */
+wint_t towctrans_l(wint_t wc, wctrans_t desc, locale_t locale) {
+  unused(desc, locale);
+  errno = ENOSYS;
+  return wc;
 }

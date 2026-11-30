@@ -11,21 +11,23 @@ module stdlib.sort;
  * umbrella (stdlib.yc), whose C header holds it.  qsort is based on musl
  * libc's qsort.c (a heap sort). */
 
-#include <stddef.h>
-#include <string.h>
-
-#define MIN(a, b) ((a) < (b) ? (a) : (b))
-
 export public {
+  import stddef: size_t;
   /* NEL elements of WIDTH bytes at BASE, in COMPAR's order (a heap sort: not
      stable, no recursion) */
-  void qsort(inout void *?base, size_t nel, size_t width, int (*compar)(void *, void *));
+  void qsort(inout void *?base, size_t nel, size_t width,
+             int (*compar)(void *, void *));
   /* POSIX 2024: qsort with ARG handed to every COMPAR call */
   @unimplemented("qsort_r is not written yet")
-  void qsort_r(inout void *?base, size_t nel, size_t width, int (*compar)(void *, void *, void *), void *?arg);
-  void *?borrows(base) bsearch(void *key, void *?base, size_t nmemb, size_t size,
+  void qsort_r(inout void *?base, size_t nel, size_t width,
+               int (*compar)(void *, void *, void *), void *?arg);
+  void *?borrows(base) bsearch(void *key, void *?base, size_t nmemb,
+                               size_t size,
                                int (*compar)(void *, void *));
 }
+
+import string.mem: memcpy;
+import errno: errno, ENOSYS;
 
 void swap(inout char *a, inout char *b, size_t sz) {
   char tmp[256] = {};
@@ -40,7 +42,8 @@ void swap(inout char *a, inout char *b, size_t sz) {
   }
 }
 
-void fix(?out char *a, size_t root, size_t n, size_t sz, int (*cmp)(void *, void *)) {
+void fix(?out char *a, size_t root, size_t n, size_t sz,
+         int (*cmp)(void *, void *)) {
   while (2 * root <= n) {
     size_t max = 2 * root;
     if (max < n && cmp(a + max * sz, a + (max + 1) * sz) < 0)
@@ -68,14 +71,17 @@ void heap_sort(inout char *a, size_t n, size_t sz, int (*cmp)(void *, void *)) {
   }
 }
 
-void qsort(inout void *?base, size_t nel, size_t width, int (*compar)(void *, void *)) {
+void qsort(inout void *?base, size_t nel, size_t width,
+           int (*compar)(void *, void *)) {
   if (!base || !width)
     return;
   heap_sort(base, nel, width, compar);
 }
 
-void qsort_r(inout void *?base, size_t nel, size_t width, int (*compar)(void *, void *, void *), void *?arg) {
+void qsort_r(inout void *?base, size_t nel, size_t width,
+             int (*compar)(void *, void *, void *), void *?arg) {
   unused(base, nel, width, compar, arg);
+  errno = ENOSYS;
 }
 
 void *?borrows(base) bsearch(void *key, void *?base, size_t nmemb, size_t size,

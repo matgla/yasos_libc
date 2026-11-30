@@ -1,4 +1,4 @@
-// Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -20,32 +20,29 @@
 
 module strings;
 
-/* <strings.h>.  Comparisons fold ASCII A-Z only, over unsigned char values:
- * bytes above 0x7f keep their order, as in POSIX and glibc. */
-
-import locale: locale_t;
+/* <strings.h>, POSIX.1-2024: bit scans and comparisons that ignore case.  Only
+ * ASCII A-Z is folded, over unsigned char values: bytes above 0x7f keep their
+ * order. */
 
 export public {
-#include <stddef.h>
+  import locale: locale_t;
+  import stddef: size_t;
 
   /* --- bits --- */
-  /* The position of the lowest set bit, counted from 1; 0 for a zero VALUE. */
   int ffs(int value);
   int ffsl(long value);
   int ffsll(long long value);
 
   /* --- comparison --- */
-  /* The terminating null is compared too, so a prefix is the smaller string. */
   int strcasecmp(char *s1, char *s2);
-  /* At most N characters are compared; N 0 makes the strings equal. */
   int strncasecmp(char *s1, char *s2, size_t n);
   /* Only the C locale exists: LOCALE changes nothing. */
   int strcasecmp_l(char *s1, char *s2, locale_t locale);
   int strncasecmp_l(char *s1, char *s2, size_t n, locale_t locale);
 }
 
-#include <ctype.h>
-#include <limits.h>
+import ctype: tolower;
+import limits: SIZE_MAX;
 
 int first_set_bit(unsigned long long value) {
   int position = 1;

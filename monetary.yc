@@ -20,13 +20,14 @@
 
 module monetary;
 
-/* <monetary.h> (POSIX.1-2024): monetary formatting.  Not written yet. */
+/* <monetary.h> (POSIX.1-2024): monetary formatting.  Not written yet: both
+ * functions are stubs marked @unimplemented. */
 
 export public {
-#include <locale.h>
-#include <sys/types.h>
+  import locale: locale_t;
+  import stddef: size_t;
+  import sys.types: ssize_t;
 
-  /* the values to format follow format, as doubles */
   @unimplemented("strfmon is not written yet")
   ssize_t strfmon(?out char s[maxsize], size_t maxsize, char *format, ...);
   @unimplemented("strfmon is not written yet")

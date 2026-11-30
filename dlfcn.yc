@@ -20,32 +20,46 @@
 
 module dlfcn;
 
-export public {
-#include <sys/_attrs.h>
+/* <dlfcn.h> (POSIX.1-2024): dynamic loading -- dlopen, dlsym, dlclose,
+ * dlerror, dladdr and Dl_info_t, and the RTLD_* modes. dladdr is stubbed
+ * (@unimplemented). Beyond POSIX, kept because programs here use it:
+ * RTLD_DEFAULT (apps/dltest). */
 
+export public {
   constexpr int RTLD_GLOBAL = 0x00100;
   constexpr int RTLD_LOCAL = 0;
   constexpr int RTLD_LAZY = 0x00001;
   constexpr int RTLD_NOW = 0x00002;
 
-  /* dlclose first: dlopen names it as its deallocator (sys/_attrs.h); every
-     handle dlopen returns is given back with one dlclose. */
+  /* dladdr(): what Dl_info_t reports about the object and symbol at an
+     address. dli_sname and dli_saddr are null where no symbol covers it. */
+  typedef struct {
+    const char *c_api(char *) dli_fname;
+    void *dli_fbase;
+    const char *?c_api(char *) dli_sname;
+    void *?dli_saddr;
+  } Dl_info_t;
+
+  /* dlclose first: dlopen names it as its deallocator; every handle dlopen
+     returns is given back with one dlclose. */
   int dlclose(drop void *owned handle);
   void *?owned(dlclose) dlopen(char *?path, int mode);
 
   /* null when the symbol is not found; HANDLE may be RTLD_DEFAULT (null) */
   inout void *?borrows(static, handle) dlsym(void *?handle, char *name);
+  /* 0 when ADDR is in no object: errno is ENOSYS here, not the answer */
+  @unimplemented("no address lookup: dladdr has no symbol table to search")
+  int dladdr(void *?addr, ?out Dl_info_t *?info);
   /* null when no error happened since the last call; the text is libc's: C
      sees POSIX's `char *`, which it must not write through either */
   const char *?@(borrows(static), c_api(char *)) dlerror(void);
   constexpr void *RTLD_DEFAULT = nullptr;
 }
 
-#include <errno.h>
-// #include <stdio.h>
-#include <string.h>
-
-#include <sys/syscall/dl.h>
+import errno *;
+import stdio: snprintf;
+import string.error: strerror;
+import internal.syscall.dl *;
 
 /* dlerror()'s message: the last failure of dlopen, dlsym or dlclose, kept
    until dlerror() reads it (a call that works leaves it as it is). */
@@ -53,9 +67,6 @@ char dl_message[192];
 bool dl_pending;
 
 /* a dl call failed with errno: the message is "WHAT: NAME: cause" */
-
-import stdio *;
-
 void dl_failed(char *what, char *?name) {
   const char *cause = errno ? strerror(errno) : "failed";
   if (name)
@@ -114,6 +125,12 @@ int dlclose(drop void *owned handle) {
   if (rc != 0)
     dl_failed("dlclose", nullptr);
   return rc;
+}
+
+int dladdr(void *?addr, ?out Dl_info_t *?info) {
+  unused(addr, info);
+  errno = ENOSYS;
+  return 0;
 }
 
 const char *?borrows(static) dlerror(void) {

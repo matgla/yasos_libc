@@ -19,24 +19,163 @@
 // SOFTWARE.
 
 /* <unistd.h> (unistd.yc and its parts, yasc: `make qemu` runs this on QEMU)
- * against POSIX.1-2024 XSH getopt(), confstr(), sysconf(), swab() and
- * getlogin_r(). */
+ * against POSIX.1-2024.  The system calls are answered by syscalls_stub.c's
+ * fake: the tests check what libc hands the kernel and what it makes of the
+ * answer.  The @unimplemented stubs: -1 (or their own convention) with
+ * ENOSYS, no system call, their outputs untouched.
+ *
+ * Not tested: vfork() -- arm/vfork.yc ends in an `svc 0` of its own, which
+ * nothing answers on bare metal. */
+
+#include <setjmp.h>
+#include <stdarg.h>
+#include <string.h>
+#include <sys/types.h>
+
+#include "syscalls_stub.h"
 
 #include "utest.h"
 
-#include <string.h>
-
+extern int sut_errno;
+extern char *?*sut_environ;
 extern char *?sut_optarg;
 extern int sut_optind, sut_opterr, sut_optopt;
 int sut_getopt(int argc, char *?@(c_api(char *const)) argv[], char *optstring);
 size_t sut_confstr(int name, ?out char buf[?len], size_t len);
 long sut_sysconf(int name);
+long sut_pathconf(char *path, int name);
+long sut_fpathconf(int fd, int name);
 void sut_swab(void *src, out void *dest, ssize_t nbytes);
 int sut_getlogin_r(?out char name[size], size_t size);
+char *?borrows(static) sut_getlogin(void);
 
-/* <unistd.h>'s numbers (unistd/conf.yc) */
+/* io */
+int sut_close(int fd);
+ssize_t sut_read(int fd, out void buf[?n], size_t n);
+ssize_t sut_write(int fd, void buf[?n], size_t n);
+long sut_lseek(int fd, long offset, int whence);
+long long sut_lseek64(int fd, long long offset, int whence);
+ssize_t sut_pread(int fd, ?out void buf[?n], size_t n, long offset);
+ssize_t sut_pwrite(int fd, void buf[?n], size_t n, long offset);
+int sut_pipe(out int fds[2]);
+int sut_pipe2(out int fds[2], int flags);
+int sut_dup(int fd);
+int sut_dup2(int fd, int fd2);
+int sut_dup3(int fd, int fd2, int flags);
+int sut_posix_close(int fd, int flag);
+int sut_ftruncate(int fd, long length);
+int sut_lockf(int fd, int cmd, long len);
+
+/* fs */
+int sut_access(char *name, int mode);
+int sut_faccessat(int dirfd, char *pathname, int mode, int flags);
+char *?@(buf ? borrows(buf) : owned(sut_free)) sut_getcwd(
+    ?out char buf[?size], size_t size);
+void sut_free(void *?owned p);
+int sut_chdir(char *path);
+int sut_fchdir(int fd);
+int sut_fsync(int fd);
+int sut_fdatasync(int fd);
+int sut_truncate(char *path, long length);
+int sut_link(char *oldpath, char *newpath);
+int sut_linkat(int olddirfd, char *oldpath, int newdirfd, char *newpath,
+               int flags);
+int sut_symlink(char *target, char *linkpath);
+int sut_symlinkat(char *target, int newdirfd, char *linkpath);
+ssize_t sut_readlink(char *pathname, ?out char buf[size], size_t size);
+ssize_t sut_readlinkat(int dirfd, char *pathname, ?out char buf[size],
+                       size_t size);
+int sut_unlink(char *pathname);
+int sut_unlinkat(int dirfd, char *pathname, int flags);
+int sut_rmdir(char *pathname);
+int sut_chown(char *path, uid_t owner, gid_t group);
+int sut_fchown(int fd, uid_t owner, gid_t group);
+int sut_lchown(char *path, uid_t owner, gid_t group);
+int sut_fchownat(int dirfd, char *?pathname, uid_t owner, gid_t group,
+                 int flags);
+void sut_sync(void);
+int sut_chroot(char *path);
+
+/* processes */
+pid_t sut_fork(void);
+pid_t sut__Fork(void);
+int sut_execve(char *pathname, char *?@(c_api(char *const)) argv[],
+               char *?@(c_api(char *const)) envp[]);
+int sut_execv(char *path, char *?@(c_api(char *const)) argv[]);
+int sut_execvp(char *cmd, char *?@(c_api(char *const)) argv[]);
+int sut_execl(char *path, char *?arg0, ...);
+int sut_execle(char *path, ...);
+int sut_execlp(char *file, char *?arg0, ...);
+int sut_fexecve(int fd, char *?@(c_api(char *const)) argv[],
+                char *?@(c_api(char *const)) envp[]);
+@noreturn void sut__exit(int status);
+pid_t sut_getpid(void);
+pid_t sut_getppid(void);
+pid_t sut_getpgrp(void);
+pid_t sut_getpgid(pid_t pid);
+int sut_setpgid(pid_t pid, pid_t pgid);
+pid_t sut_setsid(void);
+pid_t sut_getsid(pid_t pid);
+pid_t sut_tcgetpgrp(int fd);
+int sut_tcsetpgrp(int fd, pid_t pgrp);
+int sut_nice(int incr);
+unsigned sut_alarm(unsigned seconds);
+int sut_pause(void);
+unsigned sut_sleep(unsigned seconds);
+int sut_usleep(unsigned usec);
+
+/* ids */
+uid_t sut_getuid(void);
+uid_t sut_geteuid(void);
+gid_t sut_getgid(void);
+gid_t sut_getegid(void);
+int sut_getresuid(out uid_t *ruid, out uid_t *euid, out uid_t *suid);
+int sut_getresgid(out gid_t *rgid, out gid_t *egid, out gid_t *sgid);
+int sut_setuid(uid_t uid);
+int sut_seteuid(uid_t uid);
+int sut_setgid(gid_t gid);
+int sut_setegid(gid_t gid);
+int sut_setreuid(uid_t ruid, uid_t euid);
+int sut_setregid(gid_t rgid, gid_t egid);
+int sut_setresuid(uid_t ruid, uid_t euid, uid_t suid);
+int sut_setresgid(gid_t rgid, gid_t egid, gid_t sgid);
+int sut_getgroups(int size, ?out gid_t *?list);
+
+/* the rest */
+int sut_isatty(int fd);
+char *?borrows(static) sut_ttyname(int fd);
+int sut_ttyname_r(int fd, ?out char buf[?size], size_t size);
+int sut_gethostname(?out char name[size], size_t size);
+int sut_sethostname(char *name, size_t size);
+long sut_gethostid(void);
+int sut_getentropy(out void buffer[?length], size_t length);
+char *?borrows(static) sut_crypt(char *key, char *salt);
+void sut_encrypt(inout char block[64], int edflag);
+
+/* libc's numbers: its errno.yc, fcntl.yc and unistd/conf.yc */
+#define L_EPERM 1
+#define L_EINTR 4
+#define L_EBADF 9
+#define L_EFAULT 14
+#define L_EINVAL 22
+#define L_ENOTTY 25
+#define L_ENAMETOOLONG 36
+#define L_ENOSYS 38
+#define L_ERANGE 34
+#define L_AT_FDCWD (-100)
+#define L_AT_SYMLINK_NOFOLLOW 1
+#define L_AT_REMOVEDIR 0x20
+#define L_O_CLOEXEC 02000000
+#define L_O_CLOFORK 040000000
 #define CS_PATH 1
+#define CS_V7_THREADS_LDFLAGS 33
 #define SC_PAGESIZE 2
+#define SC_CLK_TCK 3
+#define SC_ARG_MAX 1
+#define SC_2_VERSION 13
+#define SC_XOPEN_VERSION 112
+#define PC_NAME_MAX 10
+#define PC_VDISABLE 23
 
 static void restart(void) {
   sut_optind = 1;
@@ -134,4 +273,732 @@ UTEST(unistd, getlogin_r_range) {
   ASSERT_STREQ("root", name);
   char tiny[4] = undefined;
   ASSERT_EQ(34, sut_getlogin_r(tiny, sizeof tiny)); /* ERANGE */
+}
+
+/* ---- the fake kernel ---- */
+
+#define MAX_CALLS 16
+
+static int calls;
+static int numbers[MAX_CALLS];
+/* each call's answer: its result and errno */
+static int results[MAX_CALLS];
+static int errors[MAX_CALLS];
+/* the context of each call, as far as a test looks */
+static union {
+  int number;
+  unsigned char bytes[64];
+} seen[MAX_CALLS];
+static char seen_path[64];
+static char seen_path2[64];
+static char exec_args[4][32];
+static char exec_env0[32];
+static int exec_argc;
+static char exec_paths[4][64];
+static int execs;
+static long seen_sec, seen_nsec;
+static long unslept;
+static jmp_buf exited;
+static int exit_status;
+static long arena[2048];
+
+/* The kernel's side takes raw pointers: regular C. */
+#pragma tcc c_begin
+static void copy_path(char to[64], const char *from) {
+  to[0] = 0;
+  if (from) {
+    size_t i = 0;
+    for (; i < 63 && from[i]; i++)
+      to[i] = from[i];
+    to[i] = 0;
+  }
+}
+
+static void fake(int number, const void *in, syscall_result *result) {
+  void *args = (void *)(__UINTPTR_TYPE__)in;
+  const int at = calls < MAX_CALLS ? calls : MAX_CALLS - 1;
+  calls++;
+  numbers[at] = number;
+  result->result = results[at];
+  result->err = errors[at];
+  if (!args)
+    return;
+  {
+    if (number == sys_close || number == sys_isatty || number == sys_getpid ||
+        number == sys_exit || number == sys_fchdir)
+      seen[at].number = *(int *)args;
+    else if (number == sys_read) {
+      read_context *c = args;
+      memcpy(seen[at].bytes, c, sizeof *c);
+      if (!result->err) {
+        memcpy(c->buf, "data", 4);
+        *c->result = result->result;
+      }
+    } else if (number == sys_write) {
+      write_context *c = args;
+      memcpy(seen[at].bytes, c, sizeof *c);
+      if (!result->err)
+        *c->result = result->result;
+    } else if (number == sys_lseek) {
+      lseek_context *c = args;
+      memcpy(seen[at].bytes, c, sizeof *c);
+      if (!result->err)
+        *c->result = 7;
+    } else if (number == sys_lseek64) {
+      lseek64_context *c = args;
+      memcpy(seen[at].bytes, c, sizeof *c);
+      if (!result->err)
+        *c->result = 0x100000002ll;
+    } else if (number == sys_pipe) {
+      pipe_context *c = args;
+      memcpy(seen[at].bytes, c, sizeof *c);
+      c->fds[0] = 3;
+      c->fds[1] = 4;
+    } else if (number == sys_dup)
+      memcpy(seen[at].bytes, args, sizeof(dup_context));
+    else if (number == sys_ftruncate)
+      memcpy(seen[at].bytes, args, sizeof(ftruncate_context));
+    else if (number == sys_open)
+      copy_path(seen_path, *(const char **)args);
+    else if (number == sys_access) {
+      access_context *c = args;
+      memcpy(seen[at].bytes, c, sizeof *c);
+      copy_path(seen_path, c->pathname);
+    } else if (number == sys_link) {
+      link_context *c = args;
+      memcpy(seen[at].bytes, c, sizeof *c);
+      copy_path(seen_path, c->oldpath);
+      copy_path(seen_path2, c->newpath);
+    } else if (number == sys_symlink) {
+      symlink_context *c = args;
+      memcpy(seen[at].bytes, c, sizeof *c);
+      copy_path(seen_path, c->target);
+      copy_path(seen_path2, c->linkpath);
+    } else if (number == sys_readlink) {
+      readlink_context *c = args;
+      memcpy(seen[at].bytes, c, sizeof *c);
+      if (!result->err)
+        memcpy(c->buf, "to", 2);
+    } else if (number == sys_unlink) {
+      unlink_context *c = args;
+      memcpy(seen[at].bytes, c, sizeof *c);
+      copy_path(seen_path, c->pathname);
+    } else if (number == sys_chown) {
+      chown_context *c = args;
+      memcpy(seen[at].bytes, c, sizeof *c);
+      copy_path(seen_path, c->path);
+    } else if (number == sys_chdir)
+      copy_path(seen_path, ((chdir_context *)args)->path);
+    else if (number == sys_getcwd) {
+      getcwd_context *c = args;
+      memcpy(seen[at].bytes, c, sizeof *c);
+      if (!result->err) {
+        strcpy(c->buf, "/home");
+        *c->result = c->buf;
+      }
+    } else if (number == sys_mmap) {
+      mmap_context *c = args;
+      *c->result = arena;
+    } else if (number == sys_execve) {
+      execve_context *c = args;
+      if (execs < 4)
+        copy_path(exec_paths[execs], c->filename);
+      execs++;
+      for (exec_argc = 0; c->argv[exec_argc]; exec_argc++)
+        if (exec_argc < 4)
+          strncpy(exec_args[exec_argc], c->argv[exec_argc], 31);
+      if (c->envp && c->envp[0])
+        strncpy(exec_env0, c->envp[0], 31);
+    } else if (number == sys_nanosleep) {
+      const struct {
+        const long *req;
+        long *rem;
+      } *c = args;
+      /* libc's struct timespec: two longs */
+      seen_sec = c->req[0];
+      seen_nsec = c->req[1];
+      if (result->err && c->rem)
+        c->rem[0] = unslept;
+    } else if (number == sys_sysconf) {
+      sysconf_context *c = args;
+      *c->result = 100;
+    } else if (number == sys_setuid || number == sys_seteuid ||
+               number == sys_setgid || number == sys_setegid)
+      memcpy(seen[at].bytes, args, sizeof(setuid_context));
+    else if (number == sys_getgroups) {
+      getgroups_context *c = args;
+      if (c->list && !result->err)
+        c->list[0] = 5;
+    }
+    if (number == sys_exit) {
+      exit_status = seen[at].number;
+      longjmp(exited, 1);
+    }
+  }
+}
+/* environ with one variable */
+static void set_env(const char *variable) {
+  static char text[64];
+  static char *list[2];
+  strcpy(text, variable);
+  list[0] = text;
+  sut_environ = list;
+}
+#pragma tcc c_end
+
+static void reset(void) {
+  calls = 0;
+  execs = 0;
+  exec_argc = 0;
+  unslept = 0;
+  @discard(memset(numbers, 0, sizeof numbers));
+  @discard(memset(results, 0, sizeof results));
+  @discard(memset(errors, 0, sizeof errors));
+  @discard(memset(exec_args, 0, sizeof exec_args));
+  @discard(memset(exec_env0, 0, sizeof exec_env0));
+  @discard(memset(exec_paths, 0, sizeof exec_paths));
+  sut_errno = 0;
+  RESET_FAKE(trigger_supervisor_call);
+  trigger_supervisor_call_fake.custom_fake = fake;
+}
+
+#define SEEN(type, i) (*(type *)(void *)seen[i].bytes)
+
+UTEST(unistd, confstr_names_end_at_the_threads_flags) {
+  char buf[8] = undefined;
+  ASSERT_EQ(1u, sut_confstr(CS_V7_THREADS_LDFLAGS, buf, sizeof buf));
+  ASSERT_STREQ("", buf);
+  sut_errno = 0;
+  ASSERT_EQ(0u, sut_confstr(CS_V7_THREADS_LDFLAGS + 1, buf, sizeof buf));
+  ASSERT_EQ(L_EINVAL, sut_errno);
+}
+
+UTEST(unistd, sysconf_versions_and_kernel) {
+  reset();
+  ASSERT_EQ(200112L, sut_sysconf(SC_2_VERSION));
+  ASSERT_EQ(600L, sut_sysconf(SC_XOPEN_VERSION));
+  ASSERT_EQ(-1L, sut_sysconf(SC_ARG_MAX));
+  ASSERT_EQ(0, sut_errno);
+  ASSERT_EQ(0, calls);
+  ASSERT_EQ(100L, sut_sysconf(SC_CLK_TCK));
+  ASSERT_EQ(sys_sysconf, numbers[0]);
+}
+
+UTEST(unistd, pathconf_and_fpathconf) {
+  sut_errno = 0;
+  ASSERT_EQ(0L, sut_pathconf("/", PC_VDISABLE));
+  ASSERT_EQ(sut_pathconf("/", PC_NAME_MAX), sut_fpathconf(0, PC_NAME_MAX));
+  ASSERT_EQ(0, sut_errno);
+  ASSERT_EQ(-1L, sut_fpathconf(0, 1000));
+  ASSERT_EQ(L_EINVAL, sut_errno);
+}
+
+UTEST(unistd, read_and_write) {
+  reset();
+  char buf[8] = {0};
+  results[0] = 4;
+  ASSERT_EQ(4, sut_read(3, buf, sizeof buf));
+  ASSERT_EQ(0, memcmp(buf, "data", 4));
+  ASSERT_EQ(3, SEEN(read_context, 0).fd);
+  results[1] = 2;
+  ASSERT_EQ(2, sut_write(5, "hi", 2));
+  ASSERT_EQ(5, SEEN(write_context, 1).fd);
+  ASSERT_EQ(0, sut_read(3, buf, 0));
+  ASSERT_EQ(0, sut_write(3, nullptr, 0));
+  ASSERT_EQ(2, calls);
+}
+
+UTEST(unistd, read_and_write_errors) {
+  reset();
+  char buf[4] = {0};
+  results[0] = -1;
+  errors[0] = L_EBADF;
+  ASSERT_EQ(-1, sut_read(3, buf, 4));
+  ASSERT_EQ(L_EBADF, sut_errno);
+  results[1] = -1;
+  errors[1] = L_EBADF;
+  ASSERT_EQ(-1, sut_write(3, buf, 4));
+  ASSERT_EQ(-1, sut_read(3, nullptr, 4));
+  ASSERT_EQ(L_EFAULT, sut_errno);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_write(3, nullptr, 4));
+  ASSERT_EQ(L_EFAULT, sut_errno);
+  ASSERT_EQ(2, calls);
+}
+
+UTEST(unistd, lseek_both_widths) {
+  reset();
+  ASSERT_EQ(7L, sut_lseek(3, 10, 1));
+  ASSERT_EQ(10, SEEN(lseek_context, 0).offset);
+  ASSERT_EQ(1, SEEN(lseek_context, 0).whence);
+  ASSERT_TRUE(sut_lseek64(3, 0x100000000ll, 0) == 0x100000002ll);
+  results[2] = -1;
+  errors[2] = L_EINVAL;
+  ASSERT_EQ(-1L, sut_lseek(3, -1, 0));
+  results[3] = -1;
+  errors[3] = L_EINVAL;
+  ASSERT_TRUE(sut_lseek64(3, -1, 0) == -1);
+}
+
+UTEST(unistd, pread_and_pwrite_put_the_offset_back) {
+  reset();
+  char buf[4] = {0};
+  results[2] = 4;
+  ASSERT_EQ(4, sut_pread(3, buf, 4, 20));
+  ASSERT_EQ(4, calls);
+  ASSERT_EQ(sys_read, numbers[2]);
+  ASSERT_EQ(20, SEEN(lseek_context, 1).offset);
+  ASSERT_EQ(7, SEEN(lseek_context, 3).offset);
+
+  reset();
+  results[2] = -1;
+  errors[2] = L_EBADF;
+  ASSERT_EQ(-1, sut_pwrite(3, "x", 1, 20));
+  ASSERT_EQ(L_EBADF, sut_errno);
+  ASSERT_EQ(sys_lseek, numbers[3]);
+
+  reset();
+  results[0] = -1;
+  errors[0] = L_EBADF;
+  ASSERT_EQ(-1, sut_pread(3, buf, 4, 0));
+}
+
+UTEST(unistd, pipes) {
+  reset();
+  int fds[2] = {0, 0};
+  ASSERT_EQ(0, sut_pipe(fds));
+  ASSERT_EQ(3, fds[0]);
+  ASSERT_EQ(4, fds[1]);
+  ASSERT_EQ(0, SEEN(pipe_context, 0).flags);
+  ASSERT_EQ(0, sut_pipe2(fds, L_O_CLOEXEC));
+  ASSERT_EQ(L_O_CLOEXEC, SEEN(pipe_context, 1).flags);
+}
+
+UTEST(unistd, dup_family) {
+  reset();
+  results[0] = 8;
+  ASSERT_EQ(8, sut_dup(3));
+  ASSERT_EQ(-1, SEEN(dup_context, 0).newfd);
+  results[1] = 9;
+  ASSERT_EQ(9, sut_dup2(3, 9));
+  ASSERT_EQ(9, SEEN(dup_context, 1).newfd);
+  ASSERT_EQ(-1, sut_dup2(3, -1)); /* not dup() */
+  ASSERT_EQ(L_EBADF, sut_errno);
+  ASSERT_EQ(2, calls);
+}
+
+UTEST(unistd, dup3_flags) {
+  reset();
+  results[0] = 9;
+  ASSERT_EQ(9, sut_dup3(3, 9, L_O_CLOEXEC));
+  ASSERT_EQ(sys_fcntl, numbers[1]);
+  reset();
+  results[0] = 9;
+  ASSERT_EQ(9, sut_dup3(3, 9, L_O_CLOFORK));
+  ASSERT_EQ(1, calls);
+  ASSERT_EQ(-1, sut_dup3(3, 3, 0));
+  ASSERT_EQ(L_EINVAL, sut_errno);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_dup3(3, 4, 1));
+  ASSERT_EQ(L_EINVAL, sut_errno);
+  ASSERT_EQ(1, calls);
+}
+
+UTEST(unistd, close_and_ftruncate) {
+  reset();
+  ASSERT_EQ(0, sut_close(6));
+  ASSERT_EQ(6, seen[0].number);
+  ASSERT_EQ(0, sut_posix_close(7, 0));
+  ASSERT_EQ(sys_close, numbers[1]);
+  ASSERT_EQ(0, sut_ftruncate(3, 100));
+  ASSERT_EQ(100, SEEN(ftruncate_context, 2).length);
+  results[3] = -1;
+  errors[3] = L_EBADF;
+  ASSERT_EQ(-1, sut_close(99));
+  ASSERT_EQ(L_EBADF, sut_errno);
+}
+
+UTEST(unistd, truncate_opens_cuts_and_closes) {
+  reset();
+  results[0] = 5;
+  ASSERT_EQ(0, sut_truncate("/f", 12));
+  ASSERT_EQ(sys_open, numbers[0]);
+  ASSERT_STREQ("/f", seen_path);
+  ASSERT_EQ(5, SEEN(ftruncate_context, 1).fd);
+  ASSERT_EQ(sys_close, numbers[2]);
+
+  reset();
+  results[0] = 5;
+  results[1] = -1;
+  errors[1] = L_EINVAL;
+  ASSERT_EQ(-1, sut_truncate("/f", -1));
+  ASSERT_EQ(L_EINVAL, sut_errno);
+  ASSERT_EQ(3, calls);
+
+  reset();
+  results[0] = -1;
+  errors[0] = L_EPERM;
+  ASSERT_EQ(-1, sut_truncate("/f", 0));
+  ASSERT_EQ(1, calls);
+}
+
+UTEST(unistd, access_family) {
+  reset();
+  ASSERT_EQ(0, sut_access("/a", 4));
+  ASSERT_EQ(L_AT_FDCWD, SEEN(access_context, 0).dirfd);
+  ASSERT_EQ(4, SEEN(access_context, 0).mode);
+  ASSERT_EQ(0, sut_faccessat(3, "b", 2, L_AT_SYMLINK_NOFOLLOW));
+  ASSERT_EQ(3, SEEN(access_context, 1).dirfd);
+  ASSERT_EQ(L_AT_SYMLINK_NOFOLLOW, SEEN(access_context, 1).flags);
+  ASSERT_STREQ("b", seen_path);
+}
+
+UTEST(unistd, links) {
+  reset();
+  ASSERT_EQ(0, sut_link("a", "b"));
+  ASSERT_EQ(L_AT_FDCWD, SEEN(link_context, 0).newdirfd);
+  ASSERT_STREQ("b", seen_path2);
+  ASSERT_EQ(0, sut_linkat(3, "c", 4, "d", 0));
+  ASSERT_EQ(4, SEEN(link_context, 1).newdirfd);
+  results[2] = -1;
+  errors[2] = L_EPERM;
+  ASSERT_EQ(-1, sut_symlink("t", "l"));
+  ASSERT_EQ(L_EPERM, sut_errno);
+  ASSERT_STREQ("t", seen_path);
+  ASSERT_EQ(0, sut_symlinkat("t", 6, "l"));
+  ASSERT_EQ(6, SEEN(symlink_context, 3).dirfd);
+}
+
+UTEST(unistd, readlink_both) {
+  reset();
+  char buf[8] = {0};
+  results[0] = 2;
+  ASSERT_EQ(2, sut_readlink("l", buf, sizeof buf));
+  ASSERT_STREQ("to", buf);
+  ASSERT_EQ(L_AT_FDCWD, SEEN(readlink_context, 0).fd);
+  results[1] = 2;
+  ASSERT_EQ(2, sut_readlinkat(5, "l", buf, sizeof buf));
+  ASSERT_EQ(5, SEEN(readlink_context, 1).fd);
+}
+
+UTEST(unistd, unlink_and_rmdir) {
+  reset();
+  ASSERT_EQ(0, sut_unlink("u"));
+  ASSERT_EQ(0, SEEN(unlink_context, 0).flags);
+  ASSERT_EQ(0, sut_rmdir("d"));
+  ASSERT_EQ(L_AT_REMOVEDIR, SEEN(unlink_context, 1).flags);
+  ASSERT_EQ(0, sut_unlinkat(3, "x", 0));
+  ASSERT_EQ(3, SEEN(unlink_context, 2).dirfd);
+  ASSERT_STREQ("x", seen_path);
+}
+
+UTEST(unistd, chown_family) {
+  reset();
+  ASSERT_EQ(0, sut_chown("c", 1, 2));
+  ASSERT_EQ(L_AT_FDCWD, SEEN(chown_context, 0).fd);
+  ASSERT_EQ(0, sut_lchown("c", 1, 2));
+  ASSERT_EQ(L_AT_SYMLINK_NOFOLLOW, SEEN(chown_context, 1).flags);
+  ASSERT_EQ(0, sut_fchown(4, 1, 2));
+  ASSERT_TRUE(SEEN(chown_context, 2).path == nullptr);
+  ASSERT_EQ(4, SEEN(chown_context, 2).fd);
+  ASSERT_EQ(0, sut_fchownat(5, "z", 1, 2, 0));
+  ASSERT_EQ(5, SEEN(chown_context, 3).fd);
+}
+
+UTEST(unistd, working_directory) {
+  reset();
+  ASSERT_EQ(0, sut_chdir("/tmp"));
+  ASSERT_STREQ("/tmp", seen_path);
+  ASSERT_EQ(0, sut_fchdir(3));
+  ASSERT_EQ(3, seen[1].number);
+  char buf[16] = undefined;
+  ASSERT_TRUE(sut_getcwd(buf, sizeof buf) == buf);
+  ASSERT_STREQ("/home", buf);
+}
+
+UTEST(unistd, getcwd_errors_and_allocation) {
+  reset();
+  char buf[4] = undefined;
+  ASSERT_TRUE(sut_getcwd(buf, 0) == nullptr);
+  ASSERT_EQ(L_EINVAL, sut_errno);
+  ASSERT_EQ(0, calls);
+  results[0] = -1;
+  errors[0] = L_ERANGE;
+  ASSERT_TRUE(sut_getcwd(buf, sizeof buf) == nullptr);
+  ASSERT_EQ(L_ERANGE, sut_errno);
+
+  reset();
+  char *?owned(sut_free) got = sut_getcwd(nullptr, 32);
+  ASSERT_TRUE(got != nullptr);
+  if (got)
+    EXPECT_STREQ("/home", got);
+  sut_free(move(got));
+}
+
+UTEST(unistd, syncs) {
+  reset();
+  ASSERT_EQ(0, sut_fsync(1));
+  ASSERT_EQ(0, sut_fdatasync(1));
+  ASSERT_EQ(0, calls); /* nothing is deferred */
+  sut_sync();
+  ASSERT_EQ(sys_sync, numbers[0]);
+}
+
+UTEST(unistd, execve_and_execv) {
+  reset();
+  const char *?argv[] = {"p", "q", nullptr};
+  const char *?envp[] = {"A=1", nullptr};
+  results[0] = -1;
+  ASSERT_EQ(-1, sut_execve("/x", argv, envp));
+  ASSERT_STREQ("/x", exec_paths[0]);
+  ASSERT_EQ(2, exec_argc);
+  ASSERT_STREQ("A=1", exec_env0);
+  set_env("B=2");
+  results[1] = -1;
+  ASSERT_EQ(-1, sut_execv("/y", argv));
+  ASSERT_STREQ("B=2", exec_env0);
+}
+
+UTEST(unistd, execl_family) {
+  reset();
+  set_env("B=2");
+  ASSERT_EQ(-1, sut_execl("/x", "a", "b", "c", (char *)nullptr));
+  ASSERT_EQ(3, exec_argc);
+  ASSERT_STREQ("c", exec_args[2]);
+  ASSERT_STREQ("B=2", exec_env0);
+  const char *?envp[] = {"C=3", nullptr};
+  ASSERT_EQ(-1, sut_execle("/y", "a", (char *)nullptr, envp));
+  ASSERT_EQ(1, exec_argc);
+  ASSERT_STREQ("C=3", exec_env0);
+}
+
+UTEST(unistd, execvp_searches_path) {
+  reset();
+  set_env("PATH=/one:/two");
+  const char *?argv[] = {"tool", nullptr};
+  ASSERT_EQ(-1, sut_execvp("tool", argv));
+  ASSERT_EQ(2, execs);
+  ASSERT_STREQ("/one/tool", exec_paths[0]);
+  ASSERT_STREQ("/two/tool", exec_paths[1]);
+  reset();
+  ASSERT_EQ(-1, sut_execlp("dir/tool", "tool", (char *)nullptr));
+  ASSERT_EQ(1, execs);
+  ASSERT_STREQ("dir/tool", exec_paths[0]);
+}
+
+UTEST(unistd, execvp_name_too_long) {
+  reset();
+  set_env("PATH=/one");
+  static char name[600];
+  @discard(memset(name, 'n', sizeof name - 1));
+  const char *?argv[] = {"n", nullptr};
+  ASSERT_EQ(-1, sut_execvp(name, argv));
+  ASSERT_EQ(L_ENAMETOOLONG, sut_errno);
+  ASSERT_EQ(0, execs);
+}
+
+UTEST(unistd, exit_hands_over_the_status) {
+  reset();
+  if (!setjmp(exited))
+    sut__exit(42);
+  ASSERT_EQ(sys_exit, numbers[0]);
+  ASSERT_EQ(42, exit_status);
+}
+
+UTEST(unistd, process_ids) {
+  reset();
+  results[0] = 11;
+  results[1] = 10;
+  results[2] = 11;
+  ASSERT_EQ(11, sut_getpid());
+  ASSERT_EQ(10, sut_getppid());
+  ASSERT_EQ(11, sut_getpgrp());
+}
+
+UTEST(unistd, sleeping) {
+  reset();
+  ASSERT_EQ(0u, sut_sleep(3));
+  ASSERT_EQ(3L, seen_sec);
+  errors[1] = L_EINTR;
+  results[1] = -1;
+  unslept = 2;
+  ASSERT_EQ(2u, sut_sleep(5));
+  ASSERT_EQ(0, sut_usleep(2500000));
+  ASSERT_EQ(2L, seen_sec);
+  ASSERT_EQ(500000000L, seen_nsec);
+  errors[3] = L_EINTR;
+  results[3] = -1;
+  ASSERT_EQ(-1, sut_usleep(1));
+  ASSERT_EQ(L_EINTR, sut_errno);
+}
+
+UTEST(unistd, pause_returns_when_interrupted) {
+  reset();
+  results[1] = -1;
+  errors[1] = L_EINTR;
+  ASSERT_EQ(-1, sut_pause());
+  ASSERT_EQ(2, calls);
+  ASSERT_EQ(L_EINTR, sut_errno);
+}
+
+UTEST(unistd, ids) {
+  reset();
+  for (int i = 0; i < 4; i++)
+    results[i] = 20 + i;
+  ASSERT_EQ(20, (int)sut_getuid());
+  ASSERT_EQ(21, (int)sut_geteuid());
+  ASSERT_EQ(22, (int)sut_getgid());
+  ASSERT_EQ(23, (int)sut_getegid());
+  reset();
+  errors[0] = L_ENOSYS;
+  results[0] = -1;
+  ASSERT_EQ(0, (int)sut_getgid());
+  ASSERT_EQ(0, sut_errno);
+}
+
+UTEST(unistd, saved_ids_are_the_effective_ones) {
+  reset();
+  results[0] = 1;
+  results[1] = 2;
+  results[2] = 2;
+  uid_t r = 0, e = 0, s = 0;
+  ASSERT_EQ(0, sut_getresuid(&r, &e, &s));
+  ASSERT_EQ(1, (int)r);
+  ASSERT_EQ(2, (int)s);
+  reset();
+  results[0] = 3;
+  results[1] = 4;
+  results[2] = 4;
+  gid_t gr = 0, ge = 0, gs = 0;
+  ASSERT_EQ(0, sut_getresgid(&gr, &ge, &gs));
+  ASSERT_EQ(3, (int)gr);
+  ASSERT_EQ(4, (int)gs);
+}
+
+UTEST(unistd, set_ids) {
+  reset();
+  ASSERT_EQ(0, sut_setuid(5));
+  ASSERT_EQ(0, sut_seteuid(6));
+  ASSERT_EQ(0, sut_setgid(7));
+  ASSERT_EQ(0, sut_setegid(8));
+  ASSERT_EQ(sys_setegid, numbers[3]);
+  ASSERT_EQ(-1, sut_setuid((uid_t)-1));
+  ASSERT_EQ(L_EINVAL, sut_errno);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_setgid((gid_t)-1));
+  ASSERT_EQ(L_EINVAL, sut_errno);
+  ASSERT_EQ(4, calls);
+}
+
+UTEST(unistd, getgroups_answers) {
+  reset();
+  gid_t list[2] = {0, 0};
+  results[0] = 1;
+  ASSERT_EQ(1, sut_getgroups(2, list));
+  ASSERT_EQ(5, (int)list[0]);
+  errors[1] = L_ENOSYS;
+  results[1] = -1;
+  ASSERT_EQ(0, sut_getgroups(0, nullptr));
+  ASSERT_EQ(0, sut_errno);
+  ASSERT_EQ(-1, sut_getgroups(-1, list));
+  ASSERT_EQ(L_EINVAL, sut_errno);
+}
+
+UTEST(unistd, login_and_host) {
+  const char *?login = sut_getlogin();
+  ASSERT_TRUE(login != nullptr);
+  if (login)
+    ASSERT_STREQ("root", login);
+  char name[16] = undefined;
+  ASSERT_EQ(0, sut_gethostname(name, sizeof name));
+  ASSERT_STREQ("localhost", name);
+  char tiny[4] = undefined;
+  ASSERT_EQ(-1, sut_gethostname(tiny, sizeof tiny));
+  ASSERT_EQ(L_ENAMETOOLONG, sut_errno);
+}
+
+UTEST(unistd, isatty_asks_the_kernel) {
+  reset();
+  results[0] = 1;
+  ASSERT_EQ(1, sut_isatty(2));
+  ASSERT_EQ(2, seen[0].number);
+}
+
+/* ---- the stubs ---- */
+
+#define FAILS_ENOSYS(call)                                                     \
+  do {                                                                         \
+    reset();                                                                   \
+    ASSERT_EQ(-1, (int)(call));                                                \
+    ASSERT_EQ(L_ENOSYS, sut_errno);                                            \
+    ASSERT_EQ(0, calls);                                                       \
+  } while (0)
+
+UTEST(unistd, process_stubs) {
+  FAILS_ENOSYS(sut_fork());
+  FAILS_ENOSYS(sut__Fork());
+  const char *?argv[] = {"p", nullptr};
+  FAILS_ENOSYS(sut_fexecve(3, argv, argv));
+  FAILS_ENOSYS(sut_getpgid(1));
+  FAILS_ENOSYS(sut_setpgid(1, 1));
+  FAILS_ENOSYS(sut_setsid());
+  FAILS_ENOSYS(sut_getsid(1));
+  FAILS_ENOSYS(sut_tcgetpgrp(0));
+  FAILS_ENOSYS(sut_tcsetpgrp(0, 1));
+  FAILS_ENOSYS(sut_nice(1));
+  reset();
+  ASSERT_EQ(0u, sut_alarm(5));
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(unistd, other_stubs) {
+  FAILS_ENOSYS(sut_lockf(1, 1, 0));
+  FAILS_ENOSYS(sut_chroot("/"));
+  FAILS_ENOSYS(sut_setreuid(1, 1));
+  FAILS_ENOSYS(sut_setregid(1, 1));
+  FAILS_ENOSYS(sut_setresuid(1, 1, 1));
+  FAILS_ENOSYS(sut_setresgid(1, 1, 1));
+  FAILS_ENOSYS(sut_sethostname("h", 1));
+  reset();
+  ASSERT_EQ(0L, sut_gethostid());
+  ASSERT_TRUE(sut_crypt("k", "ab") == nullptr);
+  ASSERT_EQ(L_ENOSYS, sut_errno);
+  char block[64] = {1};
+  sut_errno = 0;
+  sut_encrypt(block, 0);
+  ASSERT_EQ(L_ENOSYS, sut_errno);
+  ASSERT_TRUE(block[0] == 1);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(unistd, terminal_name_stubs) {
+  reset();
+  results[0] = 1;
+  ASSERT_TRUE(sut_ttyname(0) == nullptr);
+  ASSERT_EQ(L_ENOSYS, sut_errno);
+  reset();
+  ASSERT_TRUE(sut_ttyname(3) == nullptr);
+  ASSERT_EQ(L_ENOTTY, sut_errno);
+  char buf[4] = {'x'};
+  reset();
+  results[0] = 1;
+  ASSERT_EQ(L_ENOSYS, sut_ttyname_r(0, buf, sizeof buf));
+  reset();
+  ASSERT_EQ(L_ENOTTY, sut_ttyname_r(3, buf, sizeof buf));
+  ASSERT_TRUE(buf[0] == 'x');
+}
+
+/* getentropy() hands the request to the kernel, which has no source yet */
+UTEST(unistd, getentropy_limit_and_kernel) {
+  reset();
+  char bytes[8] = {0};
+  results[0] = -1;
+  errors[0] = L_ENOSYS;
+  ASSERT_EQ(-1, sut_getentropy(bytes, sizeof bytes));
+  ASSERT_EQ(L_ENOSYS, sut_errno);
+  static char big[300];
+  reset();
+  ASSERT_EQ(-1, sut_getentropy(big, sizeof big));
+  ASSERT_EQ(L_EINVAL, sut_errno);
+  ASSERT_EQ(0, calls);
 }

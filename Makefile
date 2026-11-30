@@ -21,7 +21,7 @@ LDFLAGS += -larmv8m-libtcc1.a
 # What runs from a shared copy in SRAM (libs/tinycc/docs/hot_text.md).
 CFLAGS += -ffunction-sections
 LDFLAGS += -Wl,--hot-text=hot_functions.txt
-SRCS = arm/setjmp.S arm/vfork.S arm/call_with_got.S
+SRCS = arm/setjmp.yc arm/vfork.yc arm/call_with_got.yc
 LDFLAGS_ELF += -Wl,-oformat=elf32-littlearm -Wl,-Ttext=0x0
 ARM_BUILD = y
 EXTERNAL_LIBS += ../tinycc/armv8m-libtcc1.a
@@ -50,7 +50,7 @@ endif
 # them, so the host unit tests' gcc build leaves them out.  Sorted with the C
 # sources, so the objects keep their link order.  An umbrella module's parts
 # live in a directory named after it (stdio/, stdlib/, sys/).
-SUBDIRS := stdio stdlib sys sys/syscall arpa net netinet linux unistd math_runtime time
+SUBDIRS := internal internal/syscall stdio stdlib sys arpa net netinet unistd math_runtime time pthread threads wchar
 YASC_SRCS := $(wildcard *.yc) $(foreach d,$(SUBDIRS),$(wildcard $(d)/*.yc))
 SRCS += $(sort $(wildcard *.c) $(wildcard *.yc))
 SRCS += $(foreach d,$(SUBDIRS),$(sort $(wildcard $(d)/*.c) $(wildcard $(d)/*.yc)))
@@ -268,14 +268,17 @@ $(BUILD)/libc.ci: $(OBJS)
 
 $(BUILD)/arm/crt1.o $(BUILD)/arm/crti.o $(BUILD)/arm/crtn.o: $(HEADERS)
 
-$(BUILD)/arm/crt1.o: arm/crt1.c | prepare
-	${CC} $(CFLAGS) $(CRT_CFLAGS) -c $< -o $@
+# crt1 imports modules; arm/ holds none of their sources, which -I. finds
+CRT_YASC_CFLAGS = $(YASC_CFLAGS) -I. $(CRT_CFLAGS)
 
-$(BUILD)/arm/crti.o: arm/crti.c | prepare
-	$(CC) $(CFLAGS) $(CRT_CFLAGS) -c $< -o $@
+$(BUILD)/arm/crt1.o: arm/crt1.yc | prepare
+	$(CC) $(CRT_YASC_CFLAGS) -c $< -o $@
 
-$(BUILD)/arm/crtn.o: arm/crtn.c | prepare
-	$(CC) $(CFLAGS) $(CRT_CFLAGS) -c $< -o $@
+$(BUILD)/arm/crti.o: arm/crti.yc | prepare
+	$(CC) $(CRT_YASC_CFLAGS) -c $< -o $@
+
+$(BUILD)/arm/crtn.o: arm/crtn.yc | prepare
+	$(CC) $(CRT_YASC_CFLAGS) -c $< -o $@
 
 
 install: $(TARGET_SHARED) $(TARGET_STATIC) $(BUILD)/arm/crt1.o $(BUILD)/arm/crti.o $(BUILD)/arm/crtn.o

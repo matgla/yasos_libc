@@ -1,0 +1,17 @@
+# <ndbm.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/ndbm.h.html
+datum
+size_t
+DBM
+DBM_INSERT
+DBM_REPLACE
+dbm_clearerr
+dbm_close
+dbm_delete
+dbm_error
+dbm_fetch
+dbm_firstkey
+dbm_nextkey
+dbm_open
+dbm_store
+mode_t

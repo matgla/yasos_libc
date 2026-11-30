@@ -24,7 +24,7 @@
 module pwd;
 
 export public {
-import sys.types *;
+  import sys.types *;
 
   struct passwd {
     const char *c_api(char *) pw_name;   /* user name */
@@ -41,9 +41,11 @@ import sys.types *;
   struct passwd *?borrows(static) getpwuid(uid_t uid);
   /* ERANGE: buf too small.  inout, not out buf[size]: tinycc
    * docs/bugs/yasc-c-header-forward-bound.md */
-  int getpwnam_r(char *name, out struct passwd *pwd, inout char *buf, size_t size,
+  int getpwnam_r(char *name, out struct passwd *pwd, inout char *buf,
+                 size_t size,
                  out struct passwd *?borrows(pwd) *result);
-  int getpwuid_r(uid_t uid, out struct passwd *pwd, inout char *buf, size_t size,
+  int getpwuid_r(uid_t uid, out struct passwd *pwd, inout char *buf,
+                 size_t size,
                  out struct passwd *?borrows(pwd) *result);
 
   struct passwd *?borrows(static) getpwent(void);
@@ -54,7 +56,8 @@ import sys.types *;
 import internal.dbfile *;
 import errno *;
 import stdlib.malloc: realloc, free;
-import string: memcpy, strcmp;
+import string.mem: memcpy;
+import string.str: strcmp;
 
 const char passwd_path[] = "/etc/passwd";
 const char builtin_users[] = "root:x:0:0:root:/root:/bin/sh\n";
@@ -76,7 +79,8 @@ bool parse(inout char *line, out struct fields *f) {
   size_t end = 0;
   unsigned long uid = 0;
   unsigned long gid = 0;
-  if (!__db_fields(line, 7, at, &end) || !__db_id(line + at[2], cast<trunc(uid_t)>(-1), &uid) ||
+  if (!__db_fields(line, 7, at, &end) ||
+      !__db_id(line + at[2], cast<trunc(uid_t)>(-1), &uid) ||
       !__db_id(line + at[3], cast<trunc(gid_t)>(-1), &gid))
     return false;
   f->passwd = at[1];
@@ -90,7 +94,8 @@ bool parse(inout char *line, out struct fields *f) {
 }
 
 /* 0, or ERANGE */
-int fill(char *line, struct fields *f, out struct passwd *pwd, inout char buf[size], size_t size) {
+int fill(char *line, struct fields *f, out struct passwd *pwd,
+         inout char buf[size], size_t size) {
   if (size < f->end + 1) {
     *pwd = (struct passwd){};
     return ERANGE;
@@ -110,7 +115,8 @@ int fill(char *line, struct fields *f, out struct passwd *pwd, inout char buf[si
 }
 
 /* by NAME, or by UID when NAME is null: 1, 0 not found, or -errno */
-int find(inout struct db_file *pf, char *?name, uid_t uid, out struct fields *f) {
+int find(inout struct db_file *pf, char *?name, uid_t uid,
+         out struct fields *f) {
   *f = (struct fields){};
   for (;;) {
     const int r = __db_next_line(pf);
@@ -124,8 +130,9 @@ int find(inout struct db_file *pf, char *?name, uid_t uid, out struct fields *f)
   }
 }
 
-int lookup_r(char *?name, uid_t uid, out struct passwd *pwd, inout char *buf, size_t size,
-                    out struct passwd *?borrows(pwd) *result) {
+int lookup_r(char *?name, uid_t uid, out struct passwd *pwd, inout char *buf,
+             size_t size,
+             out struct passwd *?borrows(pwd) *result) {
   *result = nullptr;
   *pwd = (struct passwd){};
   const int saved = errno;

@@ -5,15 +5,29 @@
 
 module dirent;
 
+/* <dirent.h> (POSIX.1-2024), a single-topic module. What is not written yet
+ * is a stub marked @unimplemented (each call warns, -Wunimplemented-call):
+ * posix_getdents, readdir_r, seekdir, telldir, scandir and alphasort. The DT_* constants
+ * are not POSIX's; the file-type constants DT_MQ, DT_SEM, DT_SHM and DT_TMO are
+ * optional and not declared. */
+
 export public {
-#include <sys/_attrs.h>
+  import stddef: size_t;
+  import sys.types: ino_t, reclen_t, ssize_t;
 
   struct dirent {
-    unsigned long d_ino;
+    ino_t d_ino;
     unsigned long d_off;
     unsigned short d_reclen;
     unsigned char d_type;
     char d_name[256];
+  };
+
+  struct posix_dent {
+    ino_t d_ino;
+    reclen_t d_reclen;
+    unsigned char d_type;
+    char d_name[];
   };
 
   typedef struct __dirent_dir DIR;
@@ -34,18 +48,48 @@ export public {
   DIR *?@(owned(closedir), takes(fd)) fdopendir(int owned(close) fd);
   /* null at the end of the directory or on an error */
   struct dirent *?borrows(dir) readdir(inout DIR *dir);
+  /* POSIX: *result = entry; a result that borrows an out parameter is not expressible yet */
+  @unimplemented("*result would borrow the out parameter entry") int readdir_r(inout DIR *dir, ?out struct dirent *entry,
+                                                                               ?out struct dirent *?*result);
+  void rewinddir(inout DIR *dir);
+  /* the descriptor the DIR reads, -1 with EBADF when there is none */
+  int dirfd(DIR *?dir);
+
+  @unimplemented("kernel records have no posix_dent layout") ssize_t posix_getdents(int view fd, ?out void *buf, size_t nbyte);
+  @unimplemented("directory positions are not kept") long telldir(DIR *dir);
+  @unimplemented("directory positions are not kept") void seekdir(DIR *dir,
+                                                                  long loc);
+  @unimplemented("no directory sorting yet") int scandir(char *path,
+                                                         ?out struct dirent ***namelist, int (*?sel)(struct dirent *),
+                                                         int (*?compar)(struct dirent *@(c_api(const struct dirent *)) *a,
+                                                                        struct dirent *@(c_api(const struct dirent *)) *b));
+  @unimplemented("no directory sorting yet") int alphasort(
+      struct dirent *@(c_api(const struct dirent *)) *a,
+      struct dirent *@(c_api(const struct dirent *)) *b);
 }
 
-// #include <fcntl.h>
-#include <stdlib.h>
-#include <string.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#include <errno.h>
+import fcntl *;
+import string.mem: memset;
+import stdlib.malloc: malloc, free;
+import unistd: close, lseek;
+import internal.syscall.core: trigger_syscall, sys_getdents;
+import internal.syscall.fs: getdents_context;
+import errno *;
 
-import fcntl;
-/* readdir's batch read: a syscall wrapper, not in <dirent.h> or <unistd.h> */
-import syscalls: getdents;
+/* readdir's batch read: the kernel's records are struct dirent's.  Linux's
+   getdents, kept here: not in <dirent.h> or any other header. */
+ssize_t getdents(int view fd, out struct dirent *de, size_t len) {
+  ssize_t result = -1;
+  const getdents_context context = {
+      .fd = cast<as(int)>(fd),
+      .dirp = de,
+      .count = len,
+      .result = &result,
+  };
+  if (trigger_syscall(sys_getdents, &context) < 0)
+    return -1;
+  return result;
+}
 
 struct __dirent_dir {
   int ?owned(close) fd;
@@ -92,15 +136,41 @@ struct dirent *?borrows(dir) readdir(inout DIR *dir) {
       errno = EBADF;
       return nullptr;
     }
-    len = getdents(dir->fd, cast<ptr(struct dirent *view)>(dir->buf), sizeof(dir->buf));
+    len = getdents(dir->fd, cast<ptr(struct dirent *view)>(dir->buf),
+                   sizeof(dir->buf));
     if (len <= 0)
       return nullptr;
     dir->buf_pos = 0;
     dir->buf_end = len;
   }
-  struct dirent *de = cast<ptr(struct dirent *), align(4)>(dir->buf + dir->buf_pos);
+  struct dirent *de =
+      cast<ptr(struct dirent *), align(4)>(dir->buf + dir->buf_pos);
   dir->buf_pos += de->d_reclen;
   return de;
+}
+
+int readdir_r(inout DIR *dir, ?out struct dirent *entry,
+              ?out struct dirent *?*result) {
+  unused(dir, entry, result);
+  return ENOSYS;
+}
+
+/* rewinddir: the kernel offset back to 0 and the batch buffer dropped, so the
+ * next readdir reads from the first record again. */
+void rewinddir(inout DIR *dir) {
+  dir->buf_pos = 0;
+  dir->buf_end = 0;
+  if (dir->fd < 0)
+    return;
+  @discard(lseek(dir->fd, 0, SEEK_SET));
+}
+
+int dirfd(DIR *?dir) {
+  if (!dir) {
+    errno = EINVAL;
+    return -1;
+  }
+  return cast<as(int)>(dir->fd);
 }
 
 DIR *?@(owned(closedir), takes(fd)) fdopendir(int owned(close) fd) {
@@ -120,4 +190,38 @@ DIR *?@(owned(closedir), takes(fd)) fdopendir(int owned(close) fd) {
   @discard(memset(borrow(dir), 0, sizeof(*dir)));
   dir->fd = move(fd);
   return dir;
+}
+
+ssize_t posix_getdents(int view fd, ?out void *buf, size_t nbyte) {
+  unused(fd, buf, nbyte);
+  errno = ENOSYS;
+  return -1;
+}
+
+long telldir(DIR *dir) {
+  unused(dir);
+  errno = ENOSYS;
+  return -1;
+}
+
+void seekdir(DIR *dir, long loc) {
+  unused(dir, loc);
+  errno = ENOSYS;
+}
+
+int scandir(char *path, ?out struct dirent ***namelist,
+            int (*?sel)(struct dirent *),
+            int (*?compar)(struct dirent *@(c_api(const struct dirent *)) *a,
+                           struct dirent *@(c_api(const struct dirent *)) *b)) {
+  unused(path, namelist, sel, compar);
+  errno = ENOSYS;
+  return -1;
+}
+
+/* POSIX has no error return here: ENOSYS is set, and the order is 0 (equal) */
+int alphasort(struct dirent *@(c_api(const struct dirent *)) *a,
+              struct dirent *@(c_api(const struct dirent *)) *b) {
+  unused(a, b);
+  errno = ENOSYS;
+  return 0;
 }

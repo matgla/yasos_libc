@@ -1,0 +1,27 @@
+# <sys/wait.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/sys_wait.h.html
+WCONTINUED
+WNOHANG
+WUNTRACED
+WCOREDUMP
+WEXITSTATUS
+WIFCONTINUED
+WIFEXITED
+WIFSIGNALED
+WIFSTOPPED
+WSTOPSIG
+WTERMSIG
+WEXITED
+WNOWAIT
+WSTOPPED
+idtype_t
+id_t
+pid_t
+siginfo_t
+union sigval
+wait
+waitid
+waitpid
+P_ALL
+P_PGID
+P_PID

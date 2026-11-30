@@ -72,6 +72,8 @@
 #ifdef __YASC__
 #pragma yasc import sys.mman
 #else
+#ifndef __yasc_def_sys_mman_mmap_context
+#define __yasc_def_sys_mman_mmap_context
 typedef struct mmap_context {
   void * addr;
   int length;
@@ -81,6 +83,7 @@ typedef struct mmap_context {
   int offset;
   void * * result;
 } mmap_context;
+#endif
 void * mmap(void * addr, int len, int prot, int flags, int fd, int offset);
 int munmap(void * addr, int len);
 void * mremap(void * addr, int old_len, int new_len, int flags);

@@ -18,13 +18,63 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+/* sched: */
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* sys.types: */
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+/* sys.ucontext: */
+// Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
 /* C header of yasc module spawn (spawn.yc), written by tcc -fmodule-header.
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_SPAWN_H
 #define YASC_MODULE_SPAWN_H
-#include <sched.h>
-#include <signal.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <endian.h>
 #include <sys/types.h>
+#include <sys/_time.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -41,6 +91,7 @@
 #endif
 #endif
 #endif
+
 
 #define POSIX_SPAWN_RESETIDS 1
 #define POSIX_SPAWN_SETPGROUP 2
@@ -62,7 +113,23 @@
 #ifdef __YASC__
 #pragma yasc import spawn
 #else
-typedef struct posix_spawnattr {
+#ifndef __yasc_def_sched_sched_param
+#define __yasc_def_sched_sched_param
+struct sched_param {
+  int sched_priority;
+};
+#endif
+typedef uint16_t mode_t;
+typedef int32_t pid_t;
+#ifndef __yasc_def_sys_ucontext_sigset
+#define __yasc_def_sys_ucontext_sigset
+typedef struct sigset {
+  unsigned long __bits[128 / sizeof(long)];
+} sigset_t;
+#endif
+#ifndef __yasc_def_spawn_posix_spawnattr_t
+#define __yasc_def_spawn_posix_spawnattr_t
+typedef struct {
   short __flags;
   pid_t __pgroup;
   int __policy;
@@ -70,10 +137,14 @@ typedef struct posix_spawnattr {
   sigset_t __sigdefault;
   sigset_t __sigmask;
 } posix_spawnattr_t;
-typedef struct posix_spawn_file_actions {
+#endif
+#ifndef __yasc_def_spawn_posix_spawn_file_actions_t
+#define __yasc_def_spawn_posix_spawn_file_actions_t
+typedef struct {
   int __count;
   void * __actions;
 } posix_spawn_file_actions_t;
+#endif
 __yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawn(pid_t * pid, char const * path, posix_spawn_file_actions_t const * file_actions, posix_spawnattr_t const * attrp, char * const argv[], char * const envp[]) __attribute__((__nonnull__(2, 5, 6)));
 __yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawnp(pid_t * pid, char const * file, posix_spawn_file_actions_t const * file_actions, posix_spawnattr_t const * attrp, char * const argv[], char * const envp[]) __attribute__((__nonnull__(2, 5, 6)));
 __yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawn_file_actions_init(posix_spawn_file_actions_t * file_actions) __attribute__((__nonnull__(1)));

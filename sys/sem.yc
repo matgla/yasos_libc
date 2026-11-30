@@ -24,8 +24,10 @@ module sys.sem;
  * none, so every call fails with ENOSYS. */
 
 export public {
-#include <sys/ipc.h>
-#include <sys/types.h>
+  /* <sys/ipc.h>, which POSIX has this header include */
+  import sys.ipc *;
+  import stddef: size_t;
+  import sys.types: key_t, pid_t, time_t;
 
   struct semid_ds {
     struct ipc_perm sem_perm;

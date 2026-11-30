@@ -18,13 +18,19 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* setmntent/getmntent/addmntent/endmntent/hasmntopt (mntent.yc): the fstab(5)
- * reader and writer over a stream in memory, so the lines here are exactly the
- * bytes the parser sees. */
+/* setmntent/getmntent/addmntent/endmntent/hasmntopt (mntent.yc), as glibc's
+ * <mntent.h> has them: the fstab(5) reader and writer over a stream in memory,
+ * so the lines here are exactly the bytes the parser sees; setmntent's open
+ * against a faked kernel; and the getmntent_r stub. */
 
 #include "utest.h"
 
 #include <string.h>
+
+#include "syscalls_stub.h"
+
+/* libc's own <fcntl.h>: the kernel reads libc's open flags */
+#include "../include/fcntl.h"
 
 /* libc's struct mntent (mntent.yc), spelled here: newlib has no <mntent.h>,
  * and libc's imports libc's stdio module, whose constants (_IONBF, TMP_MAX)
@@ -45,15 +51,25 @@ struct mntent *?borrows(static) sut_getmntent(in void *stream);
 int sut_addmntent(in void *stream, in struct mntent *mnt);
 int sut_endmntent(in void *stream);
 char *?borrows(mnt) sut_hasmntopt(in struct mntent *mnt, char *opt);
+void *?view sut_setmntent(char *filename, char *type);
+struct mntent *?borrows(result) sut_getmntent_r(in void *stream,
+                                                ?out struct mntent *result,
+                                                ?out char buffer[?bufsize],
+                                                int bufsize);
+extern int sut_errno;
+#define LIBC_ENOSYS 38 /* newlib's is 88 */
+#define LIBC_EROFS 30
+#define FAKE_FD 7
+
 int sut_fclose(in void *stream); /* closing what fmemopen opened: the
  * streams here are plain views, nothing releases them by itself */
 
 static char card[] = "# a comment line\n"
-                     "\n"
-                     "fs\\040name /mnt\\040dir ext4 ro,errors=remount-ro 0 2\n"
-                     "short\n"
-                     "last fs none\n"
-                     "o2 d2 none super,remount-ro 1 1\n";
+"\n"
+"fs\\040name /mnt\\040dir ext4 ro,errors=remount-ro 0 2\n"
+"short\n"
+"last fs none\n"
+"o2 d2 none super,remount-ro 1 1\n";
 static char written[256];
 
 /* the entry's fields are nullable where the reader wrote them: compare through
@@ -63,7 +79,8 @@ static int same_text(char *?text, char *want) {
 }
 
 UTEST(mntent, a_line_is_split_into_its_fields) {
-  void *in = unsafe_cast<ptr(void *), const>(sut_fmemopen(card, sizeof(card), "r"));
+  void *in =
+      unsafe_cast<ptr(void *), const>(sut_fmemopen(card, sizeof(card), "r"));
   ASSERT_TRUE(in != nullptr);
   struct mntent *?m = sut_getmntent(in); /* the comment and blank lines are skipped */
   ASSERT_TRUE(m != nullptr);
@@ -77,7 +94,8 @@ UTEST(mntent, a_line_is_split_into_its_fields) {
 }
 
 UTEST(mntent, a_line_with_too_few_fields_is_skipped) {
-  void *in = unsafe_cast<ptr(void *), const>(sut_fmemopen(card, sizeof(card), "r"));
+  void *in =
+      unsafe_cast<ptr(void *), const>(sut_fmemopen(card, sizeof(card), "r"));
   ASSERT_TRUE(in != nullptr);
   struct mntent *?m = sut_getmntent(in);
   ASSERT_TRUE(m != nullptr);
@@ -97,18 +115,20 @@ UTEST(mntent, a_line_with_too_few_fields_is_skipped) {
 }
 
 UTEST(mntent, the_end_of_the_list_is_null) {
-  void *in = unsafe_cast<ptr(void *), const>(sut_fmemopen(card, sizeof(card), "r"));
+  void *in =
+      unsafe_cast<ptr(void *), const>(sut_fmemopen(card, sizeof(card), "r"));
   ASSERT_TRUE(in != nullptr);
   int seen = 0;
   while (sut_getmntent(in) != nullptr)
     seen++;
-  ASSERT_EQ(3, seen); /* the three well-formed lines */
+  ASSERT_EQ(3, seen);                        /* the three well-formed lines */
   ASSERT_TRUE(sut_getmntent(in) == nullptr); /* and it stays null after */
   @discard(sut_fclose(in));
 }
 
 UTEST(mntent, the_answers_share_one_entry) {
-  void *in = unsafe_cast<ptr(void *), const>(sut_fmemopen(card, sizeof(card), "r"));
+  void *in =
+      unsafe_cast<ptr(void *), const>(sut_fmemopen(card, sizeof(card), "r"));
   ASSERT_TRUE(in != nullptr);
   struct mntent *?first = sut_getmntent(in);
   ASSERT_TRUE(first != nullptr);
@@ -125,23 +145,29 @@ UTEST(mntent, the_answers_share_one_entry) {
 }
 
 UTEST(mntent, endmntent_answers_one) {
-  void *in = unsafe_cast<ptr(void *), const>(sut_fmemopen(card, sizeof(card), "r"));
+  void *in =
+      unsafe_cast<ptr(void *), const>(sut_fmemopen(card, sizeof(card), "r"));
   ASSERT_TRUE(in != nullptr);
   ASSERT_EQ(1, sut_endmntent(in)); /* always 1, per the man page */
   /* endmntent closed it: no second fclose here */
 }
 
 UTEST(mntent, addmntent_writes_the_entry_back_escaped) {
-  void *in = unsafe_cast<ptr(void *), const>(sut_fmemopen(card, sizeof(card), "r"));
+  void *in =
+      unsafe_cast<ptr(void *), const>(sut_fmemopen(card, sizeof(card), "r"));
   ASSERT_TRUE(in != nullptr);
   struct mntent *?m = sut_getmntent(in); /* the line with escaped blanks */
   ASSERT_TRUE(m != nullptr);
   written[0] = '\0';
-  void *out = unsafe_cast<ptr(void *), const>(sut_fmemopen(written, sizeof(written), "w"));
+  void *out = unsafe_cast<ptr(void *), const>(sut_fmemopen(written,
+                                                           sizeof(written),
+                                                           "w"));
   ASSERT_TRUE(out != nullptr);
   ASSERT_EQ(0, sut_addmntent(out, m));
   /* what was written is what getmntent reads back: the same entry */
-  void *back = unsafe_cast<ptr(void *), const>(sut_fmemopen(written, sizeof(written), "r"));
+  void *back = unsafe_cast<ptr(void *), const>(sut_fmemopen(written,
+                                                            sizeof(written),
+                                                            "r"));
   ASSERT_TRUE(back != nullptr);
   struct mntent *?m2 = sut_getmntent(back);
   ASSERT_TRUE(m2 != nullptr);
@@ -155,7 +181,8 @@ UTEST(mntent, addmntent_writes_the_entry_back_escaped) {
 }
 
 UTEST(mntent, hasmntopt_matches_a_whole_option) {
-  void *in = unsafe_cast<ptr(void *), const>(sut_fmemopen(card, sizeof(card), "r"));
+  void *in =
+      unsafe_cast<ptr(void *), const>(sut_fmemopen(card, sizeof(card), "r"));
   ASSERT_TRUE(in != nullptr);
   struct mntent *?m = sut_getmntent(in); /* its options are "ro,errors=..." */
   ASSERT_TRUE(m != nullptr);
@@ -177,5 +204,75 @@ UTEST(mntent, hasmntopt_matches_a_whole_option) {
   hit = sut_hasmntopt(other, "remount-ro");
   ASSERT_TRUE(hit != nullptr);
   ASSERT_TRUE(same_text(hit, "remount-ro")); /* the match starts at the word */
+  @discard(sut_fclose(in));
+}
+
+/* a kernel whose only filesystem is read-only, as /proc is: it opens for
+ * reading and refuses anything else */
+static struct {
+  int calls;
+  int opens;
+  int closes;
+  int flags;
+} kernel;
+
+static void read_only_kernel(int number, void *args,
+                             inout syscall_result *result) {
+  kernel.calls++;
+  result->result = 0;
+  result->err = 0;
+  if (number == sys_open) {
+    const auto ctx = cast<ptr(const open_context *)>(args);
+    kernel.opens++;
+    kernel.flags = ctx->flags;
+    if (ctx->flags != O_RDONLY) {
+      result->result = -1;
+      result->err = LIBC_EROFS;
+      return;
+    }
+    result->result = FAKE_FD;
+  } else if (number == sys_close) {
+    kernel.closes++;
+  }
+}
+
+static void reset_kernel(void) {
+  @discard(memset(&kernel, 0, sizeof(kernel)));
+  sut_errno = 0;
+  RESET_FAKE(trigger_supervisor_call);
+  trigger_supervisor_call_fake.custom_fake = read_only_kernel;
+}
+
+UTEST(mntent, setmntent_opens_a_read_only_table_for_reading) {
+  reset_kernel();
+  void *?table = sut_setmntent("/proc/mounts", "r");
+  ASSERT_TRUE(table != nullptr);
+  ASSERT_EQ(1, kernel.opens);
+  ASSERT_EQ(O_RDONLY, kernel.flags);
+  if (table != nullptr)
+    ASSERT_EQ(1, sut_endmntent(table));
+  ASSERT_EQ(1, kernel.closes);
+}
+
+UTEST(mntent, setmntent_passes_the_mode_on_and_reports_the_error) {
+  reset_kernel();
+  ASSERT_TRUE(sut_setmntent("/proc/mounts", "r+") == nullptr);
+  ASSERT_EQ(O_RDWR, kernel.flags);
+  ASSERT_EQ(LIBC_EROFS, sut_errno);
+}
+
+UTEST(mntent, getmntent_r_is_not_written) {
+  reset_kernel();
+  void *in =
+      unsafe_cast<ptr(void *), const>(sut_fmemopen(card, sizeof(card), "r"));
+  ASSERT_TRUE(in != nullptr);
+  struct mntent entry =
+      {.mnt_dir = "d", .mnt_type = "t", .mnt_opts = "o", .mnt_freq = 1234};
+  char buffer[32] = "untouched";
+  ASSERT_TRUE(sut_getmntent_r(in, &entry, buffer, sizeof(buffer)) == nullptr);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(1234, entry.mnt_freq);
+  ASSERT_STREQ("untouched", buffer);
+  ASSERT_EQ(0, kernel.calls);
   @discard(sut_fclose(in));
 }

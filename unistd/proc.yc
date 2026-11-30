@@ -11,14 +11,14 @@ module unistd.proc;
  * keeps no process groups or sessions: those are stubs marked @unimplemented
  * (each call warns, -Wunimplemented-call). */
 
-#include <sys/types.h>
-
 export public {
-  /* what the start code handed over (arm/crt1.c); setenv and friends
+  import sys.types: pid_t;
+
+  /* what the start code handed over (arm/crt1.yc); setenv and friends
      (stdlib/env.yc) keep it */
   char **environ;
 
-  /* arm/vfork.S: the child borrows the parent's stack until it execs or
+  /* arm/vfork.yc: the child borrows the parent's stack until it execs or
      _exits (not POSIX since 2008, but the only way to start one here) */
   pid_t vfork(void);
   /* No MMU, so no copy of the address space to give a child: vfork() it is. */
@@ -50,23 +50,36 @@ export public {
   @unimplemented("no timer signals") unsigned alarm(unsigned seconds);
   /* until a signal ends the process: no handler ever runs (signal.yc) */
   int pause(void);
-  int sleep(int n);
+  /* the seconds left when a signal cut the sleep short, else 0 */
+  unsigned sleep(unsigned seconds);
   /* removed from POSIX in 2008; nanosleep() is the standard one */
-  int usleep(int n);
+  int usleep(unsigned usec);
 }
 
-#include <errno.h>
-#include <stdarg.h>
-#include <string.h>
-#include <sys/syscall.h>
-#include <sys/time.h> /* struct timespec */
+export private {
+  import stdint: uint32_t;
+
+  /* arm/vfork.yc's: the syscall around the parent's saved registers */
+  pid_t _vfork_process(inout void *lr, inout void *r9, inout void *sp,
+                       uint32_t is_fpu_used);
+}
+
+import stdarg: va_list;
+import string.str: strchr, strcpy, strlen;
+import internal.syscall *;
+import sys._time: timespec;
 
 import errno *;
 /* execvp reads PATH: the environment part alone, not <stdlib.h> (whose
    bodies import <unistd.h>) */
 import stdlib.env: getenv;
-/* sleep and usleep: not <time.h>, which is above <unistd.h> */
-import syscalls: nanosleep;
+/* sleep and usleep: the clock part, not <time.h>, which is above <unistd.h> */
+import time.clock: nanosleep;
+/* _vfork_process winds the child's allocations and streams back in the
+   parent */
+import stdlib.malloc: __malloc_vfork_save, __malloc_vfork_restore;
+extern void __stdio_vfork_prepare(void);
+extern void __stdio_vfork_restore(void);
 
 #define EXECARGS (1 << 7)
 
@@ -108,16 +121,26 @@ int execvp(char *cmd, char *?@(c_api(char *const)) argv[]) {
     return unsafe(execve(cmd, argv, environ));
   if (!p)
     p = "/bin";
+  const size_t name_size = strlen(cmd) + 1;
   while (*p) {
-    char *s = path;
+    char *const start = p;
     while (*p && *p != ':')
-      *s++ = *p++;
-    if (s != path)
-      *s++ = '/';
-    unsafe(@discard(strcpy(s, cmd)));
-    unsafe(@discard(execve(path, argv, environ)));
+      p++;
+    const size_t dir = cast<int(size_t)>(p - start);
     if (*p == ':')
       p++;
+    /* the directory, '/', the name and its NUL */
+    if (dir + 1 + name_size > sizeof path) {
+      errno = ENAMETOOLONG;
+      continue;
+    }
+    size_t at = 0;
+    for (; at < dir; at++)
+      path[at] = start[at];
+    if (dir)
+      path[at++] = '/';
+    unsafe(@discard(strcpy(path + at, cmd)));
+    unsafe(@discard(execve(path, argv, environ)));
   }
   return -1;
 }
@@ -250,18 +273,40 @@ int pause(void) {
   return -1;
 }
 
-int sleep(int n) {
-  struct timespec req = {n, 0};
+unsigned sleep(unsigned seconds) {
+  /* tv_sec is a signed long: the longest sleep it holds */
+  struct timespec req = {cast<int(long)>(@min(seconds, 0x7fffffffu)), 0};
   struct timespec rem = {};
   if (nanosleep(&req, &rem))
-    return rem.tv_sec;
+    return cast<int(unsigned)>(rem.tv_sec);
   return 0;
 }
 
-int usleep(int n) {
-  struct timespec req = {0, n * 1000};
-  struct timespec rem = {};
-  if (nanosleep(&req, &rem))
-    return rem.tv_sec;
-  return 0;
+int usleep(unsigned usec) {
+  struct timespec req = {cast<int(long)>(usec / 1000000),
+                         cast<int(long)>((usec % 1000000) * 1000)};
+  return nanosleep(&req, nullptr);
+}
+
+/* Called from arm/vfork.yc with the caller's saved registers, so this stays as
+ * the asm and the kernel both read it: raw words, not objects. */
+pid_t _vfork_process(inout void *lr, inout void *r9, inout void *sp,
+                     uint32_t is_fpu_used) {
+  pid_t pid = 0;
+  vfork_context context = {
+      .pid = &pid,
+      .lr = lr,
+      .r9 = r9,
+      .sp = sp,
+      .is_fpu_used = is_fpu_used,
+  };
+  /* Save malloc pool state before child runs on shared address space.
+     The child may allocate/free, corrupting the bump-allocator position.
+     Restore after the syscall returns (always in the parent). */
+  __stdio_vfork_prepare();
+  __malloc_vfork_save();
+  pid_t result = trigger_syscall(sys_vfork, &context);
+  __malloc_vfork_restore();
+  __stdio_vfork_restore();
+  return result;
 }

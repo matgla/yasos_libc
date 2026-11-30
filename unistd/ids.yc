@@ -10,9 +10,10 @@ module unistd.ids;
  * (unistd.yc), whose C header holds it.  The kernel keeps no saved ids: the
  * calls that set them are stubs marked @unimplemented. */
 
-#include <sys/types.h>
-
 export public {
+  import stddef: size_t;
+  import sys.types: gid_t, uid_t;
+
   uid_t getuid(void);
   uid_t geteuid(void);
   gid_t getgid(void);
@@ -24,8 +25,10 @@ export public {
   int seteuid(uid_t uid);
   int setgid(gid_t gid);
   int setegid(gid_t gid);
-  @unimplemented("the kernel keeps no saved ids") int setreuid(uid_t ruid, uid_t euid);
-  @unimplemented("the kernel keeps no saved ids") int setregid(gid_t rgid, gid_t egid);
+  @unimplemented("the kernel keeps no saved ids") int setreuid(uid_t ruid,
+                                                               uid_t euid);
+  @unimplemented("the kernel keeps no saved ids") int setregid(gid_t rgid,
+                                                               gid_t egid);
   @unimplemented("the kernel keeps no saved ids")
   int setresuid(uid_t ruid, uid_t euid, uid_t suid);
   @unimplemented("the kernel keeps no saved ids")
@@ -36,9 +39,9 @@ export public {
   int getlogin_r(?out char name[size], size_t size);
 }
 
-#include <errno.h>
-#include <string.h>
-#include <sys/syscall.h>
+import string.mem: memcpy;
+import string.str: strlen;
+import internal.syscall *;
 
 import errno *;
 
@@ -148,7 +151,8 @@ int getgroups(int size, ?out gid_t *?list) {
     errno = EINVAL;
     return -1;
   }
-  const getgroups_context context = {.size = size, .list = size ? list : nullptr};
+  const getgroups_context context =
+      {.size = size, .list = size ? list : nullptr};
   const int saved = errno;
   errno = 0;
   const int n = trigger_syscall(sys_getgroups, &context);

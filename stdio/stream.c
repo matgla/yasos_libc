@@ -9,11 +9,13 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <stdarg.h>
+#include <private/stdio/__file.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/_stdio.h>
 
-#include "sys/syscall.h"
+#include <private/internal/__syscall.h>
 #include <unistd.h>
 
 #include <fcntl.h>
@@ -37,6 +39,55 @@ static FILE _stderr = {2, EOF, .oown = STDIO_OBUF_LAZY};
 FILE *stdin = &_stdin;
 FILE *stdout = &_stdout;
 FILE *stderr = &_stderr;
+
+/* A stream fopen(), fdopen() or fmemopen() made: kept on a list, which is how
+ * fflush(NULL) finds it.  FILE comes first, so a FILE * is its node. */
+struct stdio_node {
+  FILE file;
+  struct stdio_node *next;
+  int append; /* fmemopen "a": every write goes to the end */
+};
+
+static struct stdio_node *open_streams;
+/* Between vfork and the child's exec or _exit the list is left alone: the child
+ * runs on the parent's memory, and the parent's allocator takes back whatever
+ * the child allocated (__malloc_vfork_restore). */
+static int in_vfork_child;
+
+static FILE *stdio_new_stream(void) {
+  struct stdio_node *node = malloc(sizeof(*node));
+  if (node == NULL)
+    return NULL;
+  memset(node, 0, sizeof(*node));
+  return &node->file;
+}
+
+static void stdio_link_stream(FILE *fp) {
+  struct stdio_node *node = (struct stdio_node *)fp;
+  if (in_vfork_child)
+    return;
+  node->next = open_streams;
+  open_streams = node;
+}
+
+static void stdio_unlink_stream(FILE *fp) {
+  struct stdio_node **link;
+  if (in_vfork_child)
+    return;
+  for (link = &open_streams; *link; link = &(*link)->next) {
+    if (&(*link)->file == fp) {
+      *link = (*link)->next;
+      return;
+    }
+  }
+}
+
+/* fmemopen()'s streams: one buffer to read and write, and no descriptor.  Their
+ * icur and olen are the one position, ilen is where the data ends and isize the
+ * buffer's size. */
+static int stdio_is_memory(const FILE *fp) {
+  return fp->fd == -1 && fp->ibuf != NULL && fp->ibuf == fp->obuf;
+}
 
 static int stdio_parse_mode(const char *mode) {
   int flags;
@@ -74,6 +125,7 @@ static void stdio_reset_stream(FILE *fp) {
   fp->icur = 0;
   fp->ostat = 0;
   fp->istat = 0;
+  fp->full = 0;
 }
 
 /* A standard stream's first write: give it its buffer. 0 leaves it unbuffered,
@@ -101,6 +153,12 @@ static int stdio_lazy_obuf(FILE *fp) {
  * an error yet, that first use of stderr would allocate. */
 void __stdio_vfork_prepare(void) {
   stdio_lazy_obuf(&_stderr);
+  in_vfork_child = 1;
+}
+
+/* The parent again. */
+void __stdio_vfork_restore(void) {
+  in_vfork_child = 0;
 }
 
 static int stdio_ensure_buffers(FILE *fp) {
@@ -130,11 +188,6 @@ static int stdio_ensure_buffers(FILE *fp) {
   return 0;
 }
 
-FILE *tmpfile(void) {
-  printf("TODO: implement tmpfile()\n");
-  return NULL;
-}
-
 FILE *fopen(const char *path, const char *mode) {
   FILE *fp;
   int flags = stdio_parse_mode(mode);
@@ -142,10 +195,9 @@ FILE *fopen(const char *path, const char *mode) {
   if (flags < 0)
     return NULL;
 
-  fp = malloc(sizeof(*fp));
+  fp = stdio_new_stream();
   if (fp == NULL)
     return NULL;
-  memset(fp, 0, sizeof(*fp));
   fp->fd = open(path, flags, 0600);
   if (fp->fd < 0) {
     free(fp);
@@ -157,6 +209,7 @@ FILE *fopen(const char *path, const char *mode) {
     return NULL;
   }
   stdio_reset_stream(fp);
+  stdio_link_stream(fp);
   return fp;
 }
 
@@ -167,10 +220,9 @@ FILE *fdopen(int fd, const char *mode) {
   if (flags < 0)
     return NULL;
 
-  fp = malloc(sizeof(*fp));
+  fp = stdio_new_stream();
   if (fp == NULL)
     return NULL;
-  memset(fp, 0, sizeof(*fp));
   if (fcntl(fd, F_GETFL) < 0) {
     free(fp);
     return NULL;
@@ -181,6 +233,7 @@ FILE *fdopen(int fd, const char *mode) {
     return NULL;
   }
   stdio_reset_stream(fp);
+  stdio_link_stream(fp);
   return fp;
 }
 
@@ -188,8 +241,13 @@ FILE *freopen(const char *path, const char *mode, FILE *fp) {
   int flags;
   int fd;
 
-  if (fp == NULL || path == NULL) {
+  if (fp == NULL) {
     errno = EINVAL;
+    return NULL;
+  }
+  /* no mode change in place: what POSIX answers when it is not permitted */
+  if (path == NULL) {
+    errno = EBADF;
     return NULL;
   }
 
@@ -226,8 +284,11 @@ FILE *freopen(const char *path, const char *mode, FILE *fp) {
 }
 
 int fclose(FILE *fp) {
-  fflush(fp);
-  int ret = close(fp->fd);
+  int flushed = fflush(fp);
+  /* a memory stream has no descriptor to close */
+  int ret = stdio_is_memory(fp) ? 0 : close(fp->fd);
+  if (flushed)
+    ret = EOF;
   if (fp->iown)
     free(fp->ibuf);
   if (fp->oown)
@@ -247,6 +308,7 @@ int fclose(FILE *fp) {
     fp->osize = 0;
     stdio_reset_stream(fp);
   } else {
+    stdio_unlink_stream(fp);
     free(fp);
   }
   return ret;
@@ -266,6 +328,10 @@ int fflush(FILE *fp) {
       r = EOF;
     if (fflush(stderr))
       r = EOF;
+    for (struct stdio_node *node = open_streams; node; node = node->next) {
+      if (fflush(&node->file))
+        r = EOF;
+    }
     return r;
   }
   if (fp->fd < 0 || fp->olen == 0)
@@ -279,6 +345,22 @@ int fflush(FILE *fp) {
 }
 
 int fputc(int c, FILE *fp) {
+  if (stdio_is_memory(fp)) {
+    if (((struct stdio_node *)fp)->append)
+      fp->olen = fp->ilen;
+    /* no room, or opened for reading: dropped, as for a string sink */
+    if (fp->olen >= fp->osize)
+      return c;
+    fp->obuf[fp->olen++] = c;
+    fp->ostat++;
+    fp->icur = fp->olen;
+    if (fp->olen > fp->ilen) {
+      fp->ilen = fp->olen;
+      if (fp->ilen < fp->isize)
+        fp->obuf[fp->ilen] = '\0';
+    }
+    return c;
+  }
   if (fp->osize == 0 && !stdio_lazy_obuf(fp)) {
     // String sinks (fd < 0) with no room — e.g. the vsnprintf(NULL, 0, ...)
     // length-measuring idiom — must only count (via vfprintf's return), never
@@ -295,7 +377,7 @@ int fputc(int c, FILE *fp) {
     fp->obuf[fp->olen++] = c;
     fp->ostat++;
   }
-  if (c == '\n' || fp->olen == fp->osize)
+  if ((c == '\n' && !fp->full) || fp->olen == fp->osize)
     if (fflush(fp))
       return EOF;
   return c;
@@ -992,7 +1074,7 @@ int puts(const char *s) {
    every ~256 bytes, and flushing on each one made every write a syscall).
    Line-timed console output still goes through fputc/fputs. String sinks
    and unbuffered streams keep the fputc path for its counting semantics. */
-long fwrite(void *v, long sz, long n, FILE *fp) {
+size_t fwrite(const void *v, size_t sz, size_t n, FILE *fp) {
   const unsigned char *s = v;
   long total = n * sz;
   long left = total;
@@ -1036,8 +1118,30 @@ long fwrite(void *v, long sz, long n, FILE *fp) {
 }
 
 int fseek(FILE *fp, long offset, int whence) {
-  if (fp->fd < 0) {
+  if (stdio_is_memory(fp)) {
+    long base;
+    if (whence == SEEK_SET)
+      base = 0;
+    else if (whence == SEEK_CUR)
+      base = fp->icur - (fp->back != EOF);
+    else if (whence == SEEK_END)
+      base = fp->ilen;
+    else {
+      errno = EINVAL;
+      return -1;
+    }
+    if (offset < -base || offset > fp->isize - base) {
+      errno = EINVAL;
+      return -1;
+    }
+    fp->icur = fp->olen = base + offset;
+    fp->back = EOF;
+    fp->istat &= ~_FILE_EOF;
     return 0;
+  }
+  if (fp->fd < 0) {
+    errno = EBADF;
+    return -1;
   }
   fflush(fp);
   if (lseek(fp->fd, offset, whence) < 0)
@@ -1050,8 +1154,12 @@ int fseek(FILE *fp, long offset, int whence) {
 }
 
 long ftell(FILE *fp) {
-  if (fp->fd < 0)
+  if (stdio_is_memory(fp))
+    return fp->icur - (fp->back != EOF);
+  if (fp->fd < 0) {
+    errno = EBADF;
     return -1;
+  }
   fflush(fp);
   return lseek(fp->fd, 0, SEEK_CUR) - fp->ilen + fp->icur;
 }
@@ -1084,10 +1192,6 @@ int pclose(FILE *stream) {
   return ret;
 }
 
-FILE *popen(const char *command, const char *type) {
-  return NULL;
-}
-
 int renameat2(int olddirfd, const char *oldpath, int newdirfd,
               const char *newpath, unsigned int flags) {
   const rename_context context = {
@@ -1111,36 +1215,50 @@ int rename(const char *oldpath, const char *newpath) {
 
 FILE *fmemopen(void *buf, size_t size, const char *mode) {
   FILE *fp;
+  size_t length = 0;
   int flags = stdio_parse_mode(mode);
 
   if (flags < 0)
     return NULL;
+  /* nothing to allocate, nothing given */
+  if (buf == NULL && size == 0) {
+    errno = EINVAL;
+    return NULL;
+  }
 
-  fp = malloc(sizeof(*fp));
+  fp = stdio_new_stream();
   if (fp == NULL)
     return NULL;
-  memset(fp, 0, sizeof(*fp));
   fp->fd = -1;
   if (buf == NULL) {
-    fp->ibuf = malloc(size);
+    buf = malloc(size);
+    if (buf == NULL) {
+      free(fp);
+      errno = ENOMEM;
+      return NULL;
+    }
+    memset(buf, 0, size);
     fp->iown = 1;
-    fp->obuf = fp->ibuf;
+  } else if (flags & O_TRUNC) {
+    if (size > 0)
+      *(char *)buf = '\0';
+  } else if (flags & O_APPEND) {
+    length = strnlen(buf, size);
   } else {
-    fp->ibuf = buf;
-    fp->obuf = buf;
+    /* "r" and "r+": the buffer's SIZE bytes are the data, NULs too */
+    length = size;
   }
 
+  fp->ibuf = buf;
+  fp->obuf = buf;
   fp->isize = size;
-
-  if (flags & O_WRONLY || flags & O_RDWR) {
+  if (flags & O_WRONLY || flags & O_RDWR)
     fp->osize = fp->isize;
-  }
-  fp->ilen = strnlen(buf, size);
-  fp->icur = 0;
-
-  fp->olen = fp->ilen;
+  fp->ilen = length;
+  ((struct stdio_node *)fp)->append = (flags & O_APPEND) != 0;
+  fp->icur = fp->olen = (flags & O_APPEND) ? length : 0;
   fp->back = EOF;
-  fp->oown = 0;
+  stdio_link_stream(fp);
   return fp;
 }
 
@@ -1175,6 +1293,7 @@ ssize_t getdelim(char **lineptr, size_t *n, int delimiter, FILE *stream) {
     char *fresh = realloc(*lineptr, 128);
     if (fresh == NULL) {
       errno = ENOMEM;
+      stream->istat |= _FILE_ERR;
       return -1;
     }
     *lineptr = fresh;
@@ -1188,6 +1307,7 @@ ssize_t getdelim(char **lineptr, size_t *n, int delimiter, FILE *stream) {
       char *fresh = realloc(*lineptr, want);
       if (fresh == NULL) {
         errno = ENOMEM;
+        stream->istat |= _FILE_ERR;
         return -1;
       }
       *lineptr = fresh;
@@ -1213,29 +1333,59 @@ void clearerr(FILE *fp) {
 }
 
 int setvbuf(FILE *fp, char *buf, int mode, size_t size) {
-  if (fp->fd < 0)
+  char *fresh = NULL;
+  int owned = 0;
+
+  if (mode != _IOFBF && mode != _IOLBF && mode != _IONBF) {
+    errno = EINVAL;
     return -1;
-  if (buf == NULL && size == 0) {
-    fp->obuf = NULL;
-    fp->oown = 0;
-  } else if (buf == NULL) {
-    fp->obuf = malloc(size);
-    fp->oown = 1;
-  } else {
-    fp->obuf = buf;
-    fp->oown = 0;
   }
+  if (fp->fd < 0) {
+    errno = EBADF;
+    return -1;
+  }
+  if (fflush(fp))
+    return -1;
+
+  /* a caller's buffer of no bytes is no buffer */
+  if (mode == _IONBF || (buf != NULL && size == 0)) {
+    size = 0;
+  } else if (buf != NULL) {
+    fresh = buf;
+  } else {
+    if (size == 0)
+      size = BUFSIZ;
+    fresh = malloc(size);
+    if (fresh == NULL) {
+      errno = ENOMEM;
+      return -1;
+    }
+    owned = 1;
+  }
+
+  /* oown may be STDIO_OBUF_LAZY: nothing allocated yet */
+  if (fp->oown == 1 && fp->obuf != fresh)
+    free(fp->obuf);
+  fp->obuf = fresh;
+  fp->oown = owned;
   fp->osize = size;
   fp->olen = 0;
+  fp->full = mode == _IOFBF;
   return 0;
 }
+
+void setbuf(FILE *fp, char *buf) {
+  setvbuf(fp, buf, buf ? _IOFBF : _IONBF, BUFSIZ);
+}
+
 int vdprintf(int fildes, const char *format, va_list ap) {
   char buf[BUFSIZ];
   FILE f = {fildes, EOF, NULL, buf, 0, sizeof(buf)};
   int ret = vfprintf(&f, format, ap);
-  if (f.olen > 0)
-    write(fildes, f.obuf, f.olen);
-  return ret;
+  /* a full buffer was flushed on the way: its failure is in istat */
+  if (f.olen > 0 && write(fildes, f.obuf, f.olen) != f.olen)
+    return -1;
+  return (f.istat & _FILE_ERR) ? -1 : ret;
 }
 
 int dprintf(int fildes, const char *format, ...) {

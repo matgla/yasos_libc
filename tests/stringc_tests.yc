@@ -1,4 +1,4 @@
-/* stringc.yc (yasc: `make qemu` runs this on QEMU) -- strncpy, strcat,
+/* string/str.yc and string/dup.yc (yasc: `make qemu` runs this on QEMU) -- strncpy, strcat,
  * strncat, strstr and strdup. The point of the sweeps is the padding and the
  * truncation: strncpy writes exactly n bytes (copy then zeroes), strncat
  * appends at most n source bytes and always terminates. */
@@ -27,17 +27,13 @@
 
 #include <stdlib.h>
 
-char *borrows(d) sut_strncpy(out char d[n], char *s, long n);
+char *borrows(d) sut_strncpy(out char d[n], char *s, size_t n);
 char *borrows(dst) sut_strcat(inout char *dst, char *src);
 char *?borrows(s) sut_strstr(char *s, char *r);
 char *?owned sut_strdup(char *s);
 void sut_free(drop char *?owned p);
 
-#pragma tcc c_begin
-/* strncat has no bounded yasc contract (its bound is the source's): so does
-   this declaration. */
-char *sut_strncat(char *d, const char *s, size_t n);
-#pragma tcc c_end
+char *borrows(d) sut_strncat(inout char *d, char *s, size_t n);
 
 /* A string result's offset in S, -1 when it is null. */
 static long at(char *?p, char *s) {
@@ -63,6 +59,13 @@ UTEST(stringc_tests, strncpy_pads_and_truncates) {
     dst[i] = '#';
   @discard(sut_strncpy(dst, "hello world", 3));
   ASSERT_EQ(0, memcmp(dst, "hel#####", 8));
+}
+
+UTEST(stringc_tests, strncpy_takes_an_unterminated_source) {
+  char src[3] = {'a', 'b', 'c'};
+  char dst[4] = "###";
+  @discard(sut_strncpy(dst, src, sizeof src));
+  ASSERT_EQ(0, memcmp(dst, "abc", 4));
 }
 
 UTEST(stringc_tests, strcat_appends) {
@@ -96,4 +99,17 @@ UTEST(stringc_tests, strdup_copies) {
     char *v = borrow(p);
     ASSERT_STREQ("copy me", v);
   }
+}
+
+UTEST(stringc_tests, strstr_does_not_read_past_an_empty_string) {
+  /* what follows the terminator would match: it is not part of the string */
+  char s[] = "\0a";
+  ASSERT_EQ(-1, at(sut_strstr(s, "a"), s));
+}
+
+UTEST(stringc_tests, strstr_needle_longer_than_the_rest) {
+  char s[] = "abab";
+  ASSERT_EQ(-1, at(sut_strstr(s, "abc"), s));
+  ASSERT_EQ(-1, at(sut_strstr(s, "ababa"), s));
+  ASSERT_EQ(2, at(sut_strstr(s + 1, "ab"), s));
 }

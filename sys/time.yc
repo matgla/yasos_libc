@@ -14,7 +14,7 @@ export public {
   int utimes(char *path, struct timeval times[?2]);
 }
 
-import sys.syscall *;
+import internal.syscall *;
 
 /* The kernel writes both: tz is what the timezone comes back in. */
 int gettimeofday(out struct timeval *?tv, out struct timezone *?tz) {

@@ -20,14 +20,20 @@
 
 module sys.inotify;
 
+/* <sys/inotify.h> (Linux).  The kernel has none: every call fails with
+ * ENOSYS. */
+
 export public {
 #include <stdint.h>
 
 #include <sys/xattr.h>
 #include <sys/_attrs.h>
 
+  @unimplemented("the kernel has no inotify")
   int ?owned(close) inotify_init(void);
+  @unimplemented("the kernel has no inotify")
   int ?owned(close) inotify_init1(int flags);
+  @unimplemented("the kernel has no inotify")
   int inotify_add_watch(int view fd, char *pathname, uint32_t mask);
 
   constexpr int IN_ACCESS = 0x00000001;
@@ -44,11 +50,30 @@ export public {
   constexpr int IN_OPEN = 0x00000800;
 
   struct inotify_event {
-    int wd;          /* Watch descriptor */
-    uint32_t mask;   /* Mask describing event */
+    int wd;        /* Watch descriptor */
+    uint32_t mask; /* Mask describing event */
     uint32_t cookie; /* Unique cookie associating related
                         events (for rename(2)) */
-    uint32_t len;    /* Size of name field */
-    char name[];     /* Optional null-terminated name */
+    uint32_t len; /* Size of name field */
+    char name[];  /* Optional null-terminated name */
   };
+}
+
+import errno: errno, ENOSYS;
+
+int ?owned(close) inotify_init(void) {
+  errno = ENOSYS;
+  return -1;
+}
+
+int ?owned(close) inotify_init1(int flags) {
+  unused(flags);
+  errno = ENOSYS;
+  return -1;
+}
+
+int inotify_add_watch(int view fd, char *pathname, uint32_t mask) {
+  unused(fd, pathname, mask);
+  errno = ENOSYS;
+  return -1;
 }

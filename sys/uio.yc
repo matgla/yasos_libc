@@ -20,5 +20,34 @@
 
 module sys.uio;
 
+/* <sys/uio.h> (POSIX.1-2024, XSI): scatter and gather I/O.  readv and writev
+ * are not written yet. */
+
 export public {
+  import stddef: size_t;
+  import sys.types: ssize_t;
+
+  struct iovec {
+    void *?iov_base; /* may be null when iov_len is 0 */
+    size_t iov_len;
+  };
+
+  @unimplemented("readv is not written yet: call read for each buffer")
+  ssize_t readv(int view fd, struct iovec iov[iovcnt], int iovcnt);
+  @unimplemented("writev is not written yet: call write for each buffer")
+  ssize_t writev(int view fd, struct iovec iov[iovcnt], int iovcnt);
+}
+
+import errno: errno, ENOSYS;
+
+ssize_t readv(int view fd, struct iovec iov[iovcnt], int iovcnt) {
+  unused(fd, iov, iovcnt);
+  errno = ENOSYS;
+  return -1;
+}
+
+ssize_t writev(int view fd, struct iovec iov[iovcnt], int iovcnt) {
+  unused(fd, iov, iovcnt);
+  errno = ENOSYS;
+  return -1;
 }

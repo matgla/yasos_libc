@@ -26,7 +26,7 @@
 module assert;
 
 export public {
-#include <stdbool.h>
+  import stdbool;
 
   /* C11 spells it _Static_assert and leaves the short name to this header; C23
      and C++ make static_assert a keyword of their own. */
@@ -47,7 +47,7 @@ export public {
 }
 
 import stdlib.process: abort;
-import string: strlen;
+import string.str: strlen;
 import unistd: write;
 
 void put(char *s) {

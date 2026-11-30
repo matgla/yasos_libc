@@ -52,7 +52,7 @@ export public {
     constexpr long LONG_MAX = 2147483647l;
     constexpr unsigned long ULONG_MAX = 4294967295ul;
     /* also <stdint.h>'s, which includes this header */
-    constexpr unsigned long SIZE_MAX = 0xfffffffflu;
+    constexpr unsigned SIZE_MAX = 0xffffffffu;
   }
 
   constexpr int LOGIN_NAME_MAX = 32;

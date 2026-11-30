@@ -28,27 +28,38 @@
 #ifdef __YASC__
 #pragma yasc import sys.ucontext
 #else
+#ifndef __yasc_def_sys_ucontext_sigset
+#define __yasc_def_sys_ucontext_sigset
 typedef struct sigset {
   unsigned long __bits[128 / sizeof(long)];
 } sigset_t;
+#endif
+#ifndef __yasc_def_sys_ucontext_mcontext
+#define __yasc_def_sys_ucontext_mcontext
 typedef struct mcontext {
   uint32_t arm_pc;
   uint32_t arm_lr;
   uint32_t arm_fp;
 } mcontext_t;
+#endif
+#ifndef __yasc_def_sys_ucontext_stack_t
+#define __yasc_def_sys_ucontext_stack_t
 typedef struct {
   void * ss_sp;
   int ss_flags;
   size_t ss_size;
 } stack_t;
+#endif
 struct ucontext_t;
+#ifndef __yasc_def_sys_ucontext_ucontext
+#define __yasc_def_sys_ucontext_ucontext
 typedef struct ucontext {
   struct ucontext_t * uc_link;
   sigset_t uc_sigmask;
   stack_t uc_stack;
   mcontext_t uc_mcontext;
 } ucontext_t;
-int sigaltstack(stack_t const * signal_stack, stack_t * old_signal_stack);
+#endif
 #endif
 
 #endif

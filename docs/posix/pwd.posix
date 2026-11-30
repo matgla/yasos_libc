@@ -1,0 +1,13 @@
+# <pwd.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/pwd.h.html
+struct passwd
+gid_t
+uid_t
+size_t
+endpwent                        # [XSI]
+getpwent                        # [XSI]
+getpwnam
+getpwnam_r
+getpwuid
+getpwuid_r
+setpwent                        # [XSI]

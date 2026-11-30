@@ -20,16 +20,17 @@
 
 module spawn;
 
-/* <spawn.h> (POSIX.1-2024): spawning processes.  Not written yet: vfork
- * and the exec family are.  The functions return an error number, so the
- * stubs return ENOSYS and leave errno alone. */
+/* <spawn.h> (POSIX.1-2024): spawning processes.  Nothing is written yet, so
+ * every function is a stub marked @unimplemented; vfork() and the exec family
+ * (<unistd.h>) work.  These functions return an error number: the stubs return
+ * ENOSYS and leave errno alone. */
 
 export public {
-#include <sched.h>
-#include <signal.h>
-#include <sys/types.h>
+  import sched: sched_param;
+  import sys.types: mode_t, pid_t;
+  import sys.ucontext: sigset_t;
 
-  typedef struct posix_spawnattr {
+  typedef struct {
     short __flags;
     pid_t __pgroup;
     int __policy;
@@ -37,7 +38,7 @@ export public {
     sigset_t __sigdefault;
     sigset_t __sigmask;
   } posix_spawnattr_t;
-  typedef struct posix_spawn_file_actions {
+  typedef struct {
     int __count;
     void *?owned __actions;
   } posix_spawn_file_actions_t;

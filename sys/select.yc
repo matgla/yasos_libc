@@ -24,9 +24,10 @@ module sys.select;
  * FD_* functions work; select and pselect are not written yet (poll is). */
 
 export public {
-#include <sys/types.h>
-#include <sys/_time.h>
-#include <sys/ucontext.h>
+  import stddef: size_t;
+  import sys._time: timeval, timespec;
+  import sys.types: time_t, suseconds_t;
+  import sys.ucontext: sigset_t;
 
   /* the highest descriptor number a set holds, plus one; up into the types:
      fd_set is sized by it */
@@ -53,9 +54,8 @@ export public {
     return (set->fds_bits[n / (8 * sizeof(
         unsigned long))] & (1UL << (n % (8 * sizeof(unsigned long))))) != 0;
   }
-  inline void FD_ZERO(inout fd_set *set) {
-    for (size_t i = 0; i < sizeof(set->fds_bits) / sizeof(unsigned long); i++)
-      set->fds_bits[i] = 0;
+  inline void FD_ZERO(out fd_set *set) {
+    *set = (fd_set){};
   }
 
   @unimplemented("select is not written yet: use poll")

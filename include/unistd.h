@@ -3,28 +3,7 @@
 // Modified by:
 // Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
 
-/* syscalls: */
-// Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
-//
-// Permission is hereby granted, free of charge, to any person obtaining a copy
-// of this software and associated documentation files (the "Software"), to deal
-// in the Software without restriction, including without limitation the rights
-// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-// copies of the Software, and to permit persons to whom the Software is
-// furnished to do so, subject to the following conditions:
-//
-// The above copyright notice and this permission notice shall be included in
-// all copies or substantial portions of the Software.
-//
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-// SOFTWARE.
-
-/* unistd.conf: */
+/* stdint: */
 // Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -45,12 +24,35 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+/* fcntl: */
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
 /* C header of yasc module unistd (unistd.yc), written by tcc -fmodule-header.
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_UNISTD_H
 #define YASC_MODULE_UNISTD_H
+#include <stdint.h>
+#include <stddef.h>
+#include <endian.h>
+#include <limits.h>
+#include <stddef.h>
 #include <sys/types.h>
-#include <fcntl.h>
+#include <stdint.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -68,9 +70,12 @@
 #endif
 #endif
 
-#define SEEK_SET 0
-#define SEEK_CUR 1
-#define SEEK_END 2
+#if __x86_64__
+typedef long intptr_t;
+#else
+typedef int intptr_t;
+#endif
+
 #define SEEK_DATA 3
 #define SEEK_HOLE 4
 #define STDIN_FILENO 0
@@ -82,12 +87,95 @@
 #define F_TEST 3
 #define POSIX_CLOSE_RESTART 0
 
+#define O_CLOFORK 040000000
+#define O_CLOEXEC 02000000
+#define SEEK_SET 0
+#define SEEK_CUR 1
+#define SEEK_END 2
+
 #define R_OK 4
 #define W_OK 2
 #define X_OK 1
 #define F_OK 0
 
 #define _POSIX_VERSION 200112L
+#define _POSIX2_VERSION 200112L
+#define _XOPEN_VERSION 600
+#define _POSIX_ADVISORY_INFO -1
+#define _POSIX_ASYNCHRONOUS_IO -1
+#define _POSIX_BARRIERS -1
+#define _POSIX_CHOWN_RESTRICTED -1
+#define _POSIX_CLOCK_SELECTION -1
+#define _POSIX_CPUTIME -1
+#define _POSIX_DEVICE_CONTROL -1
+#define _POSIX_FSYNC -1
+#define _POSIX_IPV6 -1
+#define _POSIX_JOB_CONTROL -1
+#define _POSIX_MAPPED_FILES -1
+#define _POSIX_MEMLOCK -1
+#define _POSIX_MEMLOCK_RANGE -1
+#define _POSIX_MEMORY_PROTECTION -1
+#define _POSIX_MESSAGE_PASSING -1
+#define _POSIX_MONOTONIC_CLOCK -1
+#define _POSIX_NO_TRUNC -1
+#define _POSIX_PRIORITIZED_IO -1
+#define _POSIX_PRIORITY_SCHEDULING -1
+#define _POSIX_RAW_SOCKETS -1
+#define _POSIX_READER_WRITER_LOCKS -1
+#define _POSIX_REALTIME_SIGNALS -1
+#define _POSIX_REGEXP 1
+#define _POSIX_SAVED_IDS -1
+#define _POSIX_SEMAPHORES -1
+#define _POSIX_SHARED_MEMORY_OBJECTS -1
+#define _POSIX_SHELL 1
+#define _POSIX_SPAWN -1
+#define _POSIX_SPIN_LOCKS -1
+#define _POSIX_SPORADIC_SERVER -1
+#define _POSIX_SYNCHRONIZED_IO -1
+#define _POSIX_THREAD_ATTR_STACKADDR -1
+#define _POSIX_THREAD_ATTR_STACKSIZE -1
+#define _POSIX_THREAD_CPUTIME -1
+#define _POSIX_THREAD_PRIO_INHERIT -1
+#define _POSIX_THREAD_PRIO_PROTECT -1
+#define _POSIX_THREAD_PRIORITY_SCHEDULING -1
+#define _POSIX_THREAD_PROCESS_SHARED -1
+#define _POSIX_THREAD_ROBUST_PRIO_INHERIT -1
+#define _POSIX_THREAD_ROBUST_PRIO_PROTECT -1
+#define _POSIX_THREAD_SAFE_FUNCTIONS -1
+#define _POSIX_THREAD_SPORADIC_SERVER -1
+#define _POSIX_THREADS -1
+#define _POSIX_TIMEOUTS -1
+#define _POSIX_TIMERS -1
+#define _POSIX_TYPED_MEMORY_OBJECTS -1
+#define _POSIX_V7_ILP32_OFF32 -1
+#define _POSIX_V7_ILP32_OFFBIG -1
+#define _POSIX_V7_LP64_OFF64 -1
+#define _POSIX_V7_LPBIG_OFFBIG -1
+#define _POSIX_V8_ILP32_OFF32 -1
+#define _POSIX_V8_ILP32_OFFBIG -1
+#define _POSIX_V8_LP64_OFF64 -1
+#define _POSIX_V8_LPBIG_OFFBIG -1
+#define _POSIX2_C_BIND -1
+#define _POSIX2_C_DEV -1
+#define _POSIX2_CHAR_TERM -1
+#define _POSIX2_FORT_RUN -1
+#define _POSIX2_LOCALEDEF -1
+#define _POSIX2_SW_DEV -1
+#define _POSIX2_UPE -1
+#define _POSIX2_SYMLINKS -1
+#define _XOPEN_CRYPT -1
+#define _XOPEN_ENH_I18N -1
+#define _XOPEN_REALTIME -1
+#define _XOPEN_REALTIME_THREADS -1
+#define _XOPEN_SHM -1
+#define _XOPEN_UNIX -1
+#define _XOPEN_UUCP -1
+#define _POSIX_ASYNC_IO -1
+#define _POSIX_FALLOC -1
+#define _POSIX_PRIO_IO -1
+#define _POSIX_SYNC_IO -1
+#define _POSIX_TIMESTAMP_RESOLUTION -1
+#define _POSIX_VDISABLE 0
 #define _SC_ARG_MAX 1
 #define _SC_PAGESIZE 2
 #define _SC_CLK_TCK 3
@@ -253,10 +341,11 @@
 #define _CS_POSIX_V7_LPBIG_OFFBIG_CFLAGS 27
 #define _CS_POSIX_V7_LPBIG_OFFBIG_LDFLAGS 28
 #define _CS_POSIX_V7_LPBIG_OFFBIG_LIBS 29
+#define _CS_POSIX_V8_THREADS_CFLAGS 30
+#define _CS_POSIX_V8_THREADS_LDFLAGS 31
+#define _CS_POSIX_V7_THREADS_CFLAGS 32
+#define _CS_POSIX_V7_THREADS_LDFLAGS 33
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
-#pragma tcc yasc_constexpr SEEK_SET
-#pragma tcc yasc_constexpr SEEK_CUR
-#pragma tcc yasc_constexpr SEEK_END
 #pragma tcc yasc_constexpr SEEK_DATA
 #pragma tcc yasc_constexpr SEEK_HOLE
 #pragma tcc yasc_constexpr STDIN_FILENO
@@ -267,11 +356,93 @@
 #pragma tcc yasc_constexpr F_TLOCK
 #pragma tcc yasc_constexpr F_TEST
 #pragma tcc yasc_constexpr POSIX_CLOSE_RESTART
+#pragma tcc yasc_constexpr O_CLOFORK
+#pragma tcc yasc_constexpr O_CLOEXEC
+#pragma tcc yasc_constexpr SEEK_SET
+#pragma tcc yasc_constexpr SEEK_CUR
+#pragma tcc yasc_constexpr SEEK_END
 #pragma tcc yasc_constexpr R_OK
 #pragma tcc yasc_constexpr W_OK
 #pragma tcc yasc_constexpr X_OK
 #pragma tcc yasc_constexpr F_OK
 #pragma tcc yasc_constexpr _POSIX_VERSION
+#pragma tcc yasc_constexpr _POSIX2_VERSION
+#pragma tcc yasc_constexpr _XOPEN_VERSION
+#pragma tcc yasc_constexpr _POSIX_ADVISORY_INFO
+#pragma tcc yasc_constexpr _POSIX_ASYNCHRONOUS_IO
+#pragma tcc yasc_constexpr _POSIX_BARRIERS
+#pragma tcc yasc_constexpr _POSIX_CHOWN_RESTRICTED
+#pragma tcc yasc_constexpr _POSIX_CLOCK_SELECTION
+#pragma tcc yasc_constexpr _POSIX_CPUTIME
+#pragma tcc yasc_constexpr _POSIX_DEVICE_CONTROL
+#pragma tcc yasc_constexpr _POSIX_FSYNC
+#pragma tcc yasc_constexpr _POSIX_IPV6
+#pragma tcc yasc_constexpr _POSIX_JOB_CONTROL
+#pragma tcc yasc_constexpr _POSIX_MAPPED_FILES
+#pragma tcc yasc_constexpr _POSIX_MEMLOCK
+#pragma tcc yasc_constexpr _POSIX_MEMLOCK_RANGE
+#pragma tcc yasc_constexpr _POSIX_MEMORY_PROTECTION
+#pragma tcc yasc_constexpr _POSIX_MESSAGE_PASSING
+#pragma tcc yasc_constexpr _POSIX_MONOTONIC_CLOCK
+#pragma tcc yasc_constexpr _POSIX_NO_TRUNC
+#pragma tcc yasc_constexpr _POSIX_PRIORITIZED_IO
+#pragma tcc yasc_constexpr _POSIX_PRIORITY_SCHEDULING
+#pragma tcc yasc_constexpr _POSIX_RAW_SOCKETS
+#pragma tcc yasc_constexpr _POSIX_READER_WRITER_LOCKS
+#pragma tcc yasc_constexpr _POSIX_REALTIME_SIGNALS
+#pragma tcc yasc_constexpr _POSIX_REGEXP
+#pragma tcc yasc_constexpr _POSIX_SAVED_IDS
+#pragma tcc yasc_constexpr _POSIX_SEMAPHORES
+#pragma tcc yasc_constexpr _POSIX_SHARED_MEMORY_OBJECTS
+#pragma tcc yasc_constexpr _POSIX_SHELL
+#pragma tcc yasc_constexpr _POSIX_SPAWN
+#pragma tcc yasc_constexpr _POSIX_SPIN_LOCKS
+#pragma tcc yasc_constexpr _POSIX_SPORADIC_SERVER
+#pragma tcc yasc_constexpr _POSIX_SYNCHRONIZED_IO
+#pragma tcc yasc_constexpr _POSIX_THREAD_ATTR_STACKADDR
+#pragma tcc yasc_constexpr _POSIX_THREAD_ATTR_STACKSIZE
+#pragma tcc yasc_constexpr _POSIX_THREAD_CPUTIME
+#pragma tcc yasc_constexpr _POSIX_THREAD_PRIO_INHERIT
+#pragma tcc yasc_constexpr _POSIX_THREAD_PRIO_PROTECT
+#pragma tcc yasc_constexpr _POSIX_THREAD_PRIORITY_SCHEDULING
+#pragma tcc yasc_constexpr _POSIX_THREAD_PROCESS_SHARED
+#pragma tcc yasc_constexpr _POSIX_THREAD_ROBUST_PRIO_INHERIT
+#pragma tcc yasc_constexpr _POSIX_THREAD_ROBUST_PRIO_PROTECT
+#pragma tcc yasc_constexpr _POSIX_THREAD_SAFE_FUNCTIONS
+#pragma tcc yasc_constexpr _POSIX_THREAD_SPORADIC_SERVER
+#pragma tcc yasc_constexpr _POSIX_THREADS
+#pragma tcc yasc_constexpr _POSIX_TIMEOUTS
+#pragma tcc yasc_constexpr _POSIX_TIMERS
+#pragma tcc yasc_constexpr _POSIX_TYPED_MEMORY_OBJECTS
+#pragma tcc yasc_constexpr _POSIX_V7_ILP32_OFF32
+#pragma tcc yasc_constexpr _POSIX_V7_ILP32_OFFBIG
+#pragma tcc yasc_constexpr _POSIX_V7_LP64_OFF64
+#pragma tcc yasc_constexpr _POSIX_V7_LPBIG_OFFBIG
+#pragma tcc yasc_constexpr _POSIX_V8_ILP32_OFF32
+#pragma tcc yasc_constexpr _POSIX_V8_ILP32_OFFBIG
+#pragma tcc yasc_constexpr _POSIX_V8_LP64_OFF64
+#pragma tcc yasc_constexpr _POSIX_V8_LPBIG_OFFBIG
+#pragma tcc yasc_constexpr _POSIX2_C_BIND
+#pragma tcc yasc_constexpr _POSIX2_C_DEV
+#pragma tcc yasc_constexpr _POSIX2_CHAR_TERM
+#pragma tcc yasc_constexpr _POSIX2_FORT_RUN
+#pragma tcc yasc_constexpr _POSIX2_LOCALEDEF
+#pragma tcc yasc_constexpr _POSIX2_SW_DEV
+#pragma tcc yasc_constexpr _POSIX2_UPE
+#pragma tcc yasc_constexpr _POSIX2_SYMLINKS
+#pragma tcc yasc_constexpr _XOPEN_CRYPT
+#pragma tcc yasc_constexpr _XOPEN_ENH_I18N
+#pragma tcc yasc_constexpr _XOPEN_REALTIME
+#pragma tcc yasc_constexpr _XOPEN_REALTIME_THREADS
+#pragma tcc yasc_constexpr _XOPEN_SHM
+#pragma tcc yasc_constexpr _XOPEN_UNIX
+#pragma tcc yasc_constexpr _XOPEN_UUCP
+#pragma tcc yasc_constexpr _POSIX_ASYNC_IO
+#pragma tcc yasc_constexpr _POSIX_FALLOC
+#pragma tcc yasc_constexpr _POSIX_PRIO_IO
+#pragma tcc yasc_constexpr _POSIX_SYNC_IO
+#pragma tcc yasc_constexpr _POSIX_TIMESTAMP_RESOLUTION
+#pragma tcc yasc_constexpr _POSIX_VDISABLE
 #pragma tcc yasc_constexpr _SC_ARG_MAX
 #pragma tcc yasc_constexpr _SC_PAGESIZE
 #pragma tcc yasc_constexpr _SC_CLK_TCK
@@ -437,22 +608,26 @@
 #pragma tcc yasc_constexpr _CS_POSIX_V7_LPBIG_OFFBIG_CFLAGS
 #pragma tcc yasc_constexpr _CS_POSIX_V7_LPBIG_OFFBIG_LDFLAGS
 #pragma tcc yasc_constexpr _CS_POSIX_V7_LPBIG_OFFBIG_LIBS
+#pragma tcc yasc_constexpr _CS_POSIX_V8_THREADS_CFLAGS
+#pragma tcc yasc_constexpr _CS_POSIX_V8_THREADS_LDFLAGS
+#pragma tcc yasc_constexpr _CS_POSIX_V7_THREADS_CFLAGS
+#pragma tcc yasc_constexpr _CS_POSIX_V7_THREADS_LDFLAGS
 #endif
 
 #ifdef __YASC__
 #pragma yasc import unistd
 #else
+typedef uint16_t gid_t;
+typedef uint16_t uid_t;
+typedef intptr_t ssize_t;
+typedef int32_t pid_t;
+typedef signed long off_t;
+typedef long long off64_t;
 int close(int fd);
+ssize_t read(int fd, void * buf, size_t n);
 ssize_t write(int fd, void const * buf, size_t n);
-char * getcwd(char buf[], size_t size);
 off_t lseek(int fd, off_t offset, int whence);
 off64_t lseek64(int fd, off64_t offset, int whence);
-int isatty(int fd);
-int chdir(char const * path) __attribute__((__nonnull__(1)));
-int fchdir(int fd);
-int fsync(int fd);
-int fdatasync(int fd);
-ssize_t read(int fd, void * buf, size_t n);
 ssize_t pread(int fd, void * buf, size_t n, off_t offset);
 ssize_t pwrite(int fd, void const * buf, size_t n, off_t offset);
 int pipe(int fds[2]) __attribute__((__nonnull__(1)));
@@ -464,14 +639,19 @@ int posix_close(int fd, int flag);
 int ftruncate(int fd, off_t length);
 __yasc_unimplemented("no record locks") int lockf(int fd, int cmd, off_t len);
 int access(char const * name, int mode) __attribute__((__nonnull__(1)));
+char * getcwd(char buf[], size_t size);
+int chdir(char const * path) __attribute__((__nonnull__(1)));
+int fchdir(int fd);
+int fsync(int fd);
+int fdatasync(int fd);
 int faccessat(int dirfd, char const * pathname, int mode, int flags) __attribute__((__nonnull__(2)));
 int truncate(char const * path, off_t length) __attribute__((__nonnull__(1)));
 int link(char const * oldpath, char const * newpath) __attribute__((__nonnull__(1, 2)));
 int linkat(int olddirfd, char const * oldpath, int newdirfd, char const * newpath, int flags) __attribute__((__nonnull__(2, 4)));
 int symlink(char const * target, char const * linkpath) __attribute__((__nonnull__(1, 2)));
 int symlinkat(char const * target, int newdirfd, char const * linkpath) __attribute__((__nonnull__(1, 3)));
-ssize_t readlink(char const * pathname, char * buf, size_t bufsiz) __attribute__((__nonnull__(1, 2)));
-ssize_t readlinkat(int dirfd, char const * pathname, char * buf, size_t bufsiz) __attribute__((__nonnull__(2, 3)));
+ssize_t readlink(char const * pathname, char buf[], size_t bufsiz) __attribute__((__nonnull__(1, 2)));
+ssize_t readlinkat(int dirfd, char const * pathname, char buf[], size_t bufsiz) __attribute__((__nonnull__(2, 3)));
 int unlink(char const * pathname) __attribute__((__nonnull__(1)));
 int unlinkat(int dirfd, char const * pathname, int flags) __attribute__((__nonnull__(2)));
 int rmdir(char const * pathname) __attribute__((__nonnull__(1)));
@@ -505,8 +685,8 @@ __yasc_unimplemented("no process groups") int tcsetpgrp(int fd, pid_t pgrp);
 __yasc_unimplemented("no scheduler priorities") int nice(int incr);
 __yasc_unimplemented("no timer signals") unsigned alarm(unsigned seconds);
 int pause(void);
-int sleep(int n);
-int usleep(int n);
+unsigned sleep(unsigned seconds);
+int usleep(unsigned usec);
 uid_t getuid(void);
 uid_t geteuid(void);
 gid_t getgid(void);
@@ -524,6 +704,7 @@ __yasc_unimplemented("the kernel keeps no saved ids") int setresgid(gid_t rgid, 
 int getgroups(int size, gid_t * list);
 char * getlogin(void);
 int getlogin_r(char name[], size_t size) __attribute__((__nonnull__(1)));
+int isatty(int fd);
 __yasc_unimplemented("the kernel keeps no terminal names") char * ttyname(int fd);
 __yasc_unimplemented("the kernel keeps no terminal names") int ttyname_r(int fd, char buf[], size_t size);
 int gethostname(char name[], size_t size) __attribute__((__nonnull__(1)));

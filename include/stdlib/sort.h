@@ -9,7 +9,6 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_STDLIB_SORT_H
 #define YASC_MODULE_STDLIB_SORT_H
-#include <stddef.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -27,9 +26,11 @@
 #endif
 #endif
 
+
 #ifdef __YASC__
 #pragma yasc import stdlib.sort
 #else
+typedef __SIZE_TYPE__ size_t;
 void qsort(void * base, size_t nel, size_t width, int(* compar) (void const *, void const *)) __attribute__((__nonnull__(4)));
 __yasc_unimplemented("qsort_r is not written yet") void qsort_r(void * base, size_t nel, size_t width, int(* compar) (void const *, void const *, void const *), void const * arg) __attribute__((__nonnull__(4)));
 void * bsearch(void const * key, void const * base, size_t nmemb, size_t size, int(* compar) (void const *, void const *)) __attribute__((__nonnull__(1, 5)));

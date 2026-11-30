@@ -11,18 +11,27 @@
 #ifdef __YASC__
 #pragma yasc import stdlib.arith
 #else
+#ifndef __yasc_def_stdlib_arith_div_t
+#define __yasc_def_stdlib_arith_div_t
 typedef struct {
   int quot;
   int rem;
 } div_t;
+#endif
+#ifndef __yasc_def_stdlib_arith_ldiv_t
+#define __yasc_def_stdlib_arith_ldiv_t
 typedef struct {
   long int quot;
   long int rem;
 } ldiv_t;
+#endif
+#ifndef __yasc_def_stdlib_arith_lldiv_t
+#define __yasc_def_stdlib_arith_lldiv_t
 typedef struct {
   long long int quot;
   long long int rem;
 } lldiv_t;
+#endif
 int abs(int n);
 long int labs(long int n);
 long long int llabs(long long int n);

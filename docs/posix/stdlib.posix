@@ -1,0 +1,101 @@
+# <stdlib.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/stdlib.h.html
+EXIT_FAILURE
+EXIT_SUCCESS
+RAND_MAX
+size_t
+MB_CUR_MAX
+NULL
+div_t
+ldiv_t
+lldiv_t
+wchar_t
+WCOREDUMP                       # [CX]
+WEXITSTATUS                     # [CX]
+WIFEXITED                       # [CX]
+WIFSIGNALED                     # [CX]
+WIFSTOPPED                      # [CX]
+WNOHANG                         # [CX]
+WSTOPSIG                        # [CX]
+WTERMSIG                        # [CX]
+WUNTRACED                       # [CX]
+O_APPEND                        # [CX]
+O_CLOEXEC                       # [CX]
+O_CLOFORK                       # [CX]
+O_DSYNC                         # [CX]
+O_NOCTTY                        # [CX]
+O_RDWR                          # [CX]
+O_RSYNC                         # [CX]
+O_SYNC                          # [CX]
+_Exit
+a64l                            # [XSI]
+abort
+abs
+aligned_alloc
+at_quick_exit
+atexit
+atof
+atoi
+atol
+atoll
+bsearch
+calloc
+div
+drand48                         # [XSI]
+erand48                         # [XSI]
+exit
+free
+getenv
+getsubopt                       # [CX]
+grantpt                         # [XSI]
+initstate                       # [XSI]
+jrand48                         # [XSI]
+l64a                            # [XSI]
+labs
+lcong48                         # [XSI]
+ldiv
+llabs
+lldiv
+lrand48                         # [XSI]
+malloc
+mblen
+mbstowcs
+mbtowc
+mkdtemp                         # [CX]
+mkostemp                        # [CX]
+mkstemp                         # [CX]
+mrand48                         # [XSI]
+nrand48                         # [XSI]
+posix_memalign                  # [ADV]
+posix_openpt                    # [XSI]
+ptsname                         # [XSI]
+ptsname_r                       # [XSI]
+putenv                          # [XSI]
+qsort
+quick_exit
+qsort_r                         # [CX]
+rand
+random                          # [XSI]
+realloc
+reallocarray                    # [CX]
+realpath                        # [CX]
+secure_getenv                   # [CX]
+seed48                          # [XSI]
+setenv                          # [CX]
+setkey                          # [OB XSI]
+setstate                        # [XSI]
+srand
+srand48                         # [XSI]
+srandom                         # [XSI]
+strtod
+strtof
+strtol
+strtold
+strtoll
+strtoul
+strtoull
+system
+unlockpt                        # [XSI]
+unsetenv                        # [CX]
+wcstombs
+wctomb

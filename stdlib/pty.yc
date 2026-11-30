@@ -24,17 +24,18 @@ module stdlib.pty;
  * every call fails (ENOSYS).  A part of the `stdlib` umbrella (stdlib.yc),
  * whose C header holds it. */
 
-#include <stddef.h>
-
 export public {
+  import stddef: size_t;
   /* a descriptor of a new master side, or -1 */
-  @unimplemented("the kernel has no pseudo-terminals") int posix_openpt(int oflag);
+  @unimplemented("the kernel has no pseudo-terminals") int posix_openpt(
+      int oflag);
   @unimplemented("the kernel has no pseudo-terminals") int grantpt(int fildes);
   @unimplemented("the kernel has no pseudo-terminals") int unlockpt(int fildes);
   /* the slave side's name, or null */
   @unimplemented("the kernel has no pseudo-terminals") char *?borrows(static) ptsname(int fildes);
   /* POSIX 2024: the name into BUF; 0 or an error number */
-  @unimplemented("the kernel has no pseudo-terminals") int ptsname_r(int fildes, ?out char buf[buflen], size_t buflen);
+  @unimplemented("the kernel has no pseudo-terminals") int ptsname_r(int fildes,
+                                                                     ?out char buf[buflen], size_t buflen);
 }
 
 import errno *;

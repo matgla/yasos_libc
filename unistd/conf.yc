@@ -32,15 +32,94 @@ module unistd.conf;
  * _SC_ARG_MAX .. _SC_NGROUPS_MAX keep their old numbers: the kernel reads
  * <unistd.h> for _SC_CLK_TCK (source/libc_imports.h). */
 
-#include <limits.h>
-#include <sys/types.h>
-#include <sys/syscall.h>
-#include <string.h>
-
 export public {
-  /* The POSIX edition this libc follows; no option macro (_POSIX_THREADS, ...)
-     is defined: what is there sysconf() answers. */
+  import stddef: size_t;
+
+  /* The POSIX editions this libc follows. */
   constexpr long _POSIX_VERSION = 200112L;
+  constexpr long _POSIX2_VERSION = 200112L;
+  constexpr int _XOPEN_VERSION = 600;
+
+  /* The options: -1, "not supported" (POSIX.1-2024), for all but what
+     sysconf() answers with 1. */
+  constexpr int _POSIX_ADVISORY_INFO = -1;
+  constexpr int _POSIX_ASYNCHRONOUS_IO = -1;
+  constexpr int _POSIX_BARRIERS = -1;
+  constexpr int _POSIX_CHOWN_RESTRICTED = -1;
+  constexpr int _POSIX_CLOCK_SELECTION = -1;
+  constexpr int _POSIX_CPUTIME = -1;
+  constexpr int _POSIX_DEVICE_CONTROL = -1;
+  constexpr int _POSIX_FSYNC = -1;
+  constexpr int _POSIX_IPV6 = -1;
+  constexpr int _POSIX_JOB_CONTROL = -1;
+  constexpr int _POSIX_MAPPED_FILES = -1;
+  constexpr int _POSIX_MEMLOCK = -1;
+  constexpr int _POSIX_MEMLOCK_RANGE = -1;
+  constexpr int _POSIX_MEMORY_PROTECTION = -1;
+  constexpr int _POSIX_MESSAGE_PASSING = -1;
+  constexpr int _POSIX_MONOTONIC_CLOCK = -1;
+  constexpr int _POSIX_NO_TRUNC = -1;
+  constexpr int _POSIX_PRIORITIZED_IO = -1;
+  constexpr int _POSIX_PRIORITY_SCHEDULING = -1;
+  constexpr int _POSIX_RAW_SOCKETS = -1;
+  constexpr int _POSIX_READER_WRITER_LOCKS = -1;
+  constexpr int _POSIX_REALTIME_SIGNALS = -1;
+  constexpr int _POSIX_REGEXP = 1;
+  constexpr int _POSIX_SAVED_IDS = -1;
+  constexpr int _POSIX_SEMAPHORES = -1;
+  constexpr int _POSIX_SHARED_MEMORY_OBJECTS = -1;
+  constexpr int _POSIX_SHELL = 1;
+  constexpr int _POSIX_SPAWN = -1;
+  constexpr int _POSIX_SPIN_LOCKS = -1;
+  constexpr int _POSIX_SPORADIC_SERVER = -1;
+  constexpr int _POSIX_SYNCHRONIZED_IO = -1;
+  constexpr int _POSIX_THREAD_ATTR_STACKADDR = -1;
+  constexpr int _POSIX_THREAD_ATTR_STACKSIZE = -1;
+  constexpr int _POSIX_THREAD_CPUTIME = -1;
+  constexpr int _POSIX_THREAD_PRIO_INHERIT = -1;
+  constexpr int _POSIX_THREAD_PRIO_PROTECT = -1;
+  constexpr int _POSIX_THREAD_PRIORITY_SCHEDULING = -1;
+  constexpr int _POSIX_THREAD_PROCESS_SHARED = -1;
+  constexpr int _POSIX_THREAD_ROBUST_PRIO_INHERIT = -1;
+  constexpr int _POSIX_THREAD_ROBUST_PRIO_PROTECT = -1;
+  constexpr int _POSIX_THREAD_SAFE_FUNCTIONS = -1;
+  constexpr int _POSIX_THREAD_SPORADIC_SERVER = -1;
+  constexpr int _POSIX_THREADS = -1;
+  constexpr int _POSIX_TIMEOUTS = -1;
+  constexpr int _POSIX_TIMERS = -1;
+  constexpr int _POSIX_TYPED_MEMORY_OBJECTS = -1;
+  constexpr int _POSIX_V7_ILP32_OFF32 = -1;
+  constexpr int _POSIX_V7_ILP32_OFFBIG = -1;
+  constexpr int _POSIX_V7_LP64_OFF64 = -1;
+  constexpr int _POSIX_V7_LPBIG_OFFBIG = -1;
+  constexpr int _POSIX_V8_ILP32_OFF32 = -1;
+  constexpr int _POSIX_V8_ILP32_OFFBIG = -1;
+  constexpr int _POSIX_V8_LP64_OFF64 = -1;
+  constexpr int _POSIX_V8_LPBIG_OFFBIG = -1;
+  constexpr int _POSIX2_C_BIND = -1;
+  constexpr int _POSIX2_C_DEV = -1;
+  constexpr int _POSIX2_CHAR_TERM = -1;
+  constexpr int _POSIX2_FORT_RUN = -1;
+  constexpr int _POSIX2_LOCALEDEF = -1;
+  constexpr int _POSIX2_SW_DEV = -1;
+  constexpr int _POSIX2_UPE = -1;
+  constexpr int _POSIX2_SYMLINKS = -1;
+  constexpr int _XOPEN_CRYPT = -1;
+  constexpr int _XOPEN_ENH_I18N = -1;
+  constexpr int _XOPEN_REALTIME = -1;
+  constexpr int _XOPEN_REALTIME_THREADS = -1;
+  constexpr int _XOPEN_SHM = -1;
+  constexpr int _XOPEN_UNIX = -1;
+  constexpr int _XOPEN_UUCP = -1;
+
+  /* the same options per file: pathconf() */
+  constexpr int _POSIX_ASYNC_IO = -1;
+  constexpr int _POSIX_FALLOC = -1;
+  constexpr int _POSIX_PRIO_IO = -1;
+  constexpr int _POSIX_SYNC_IO = -1;
+  constexpr int _POSIX_TIMESTAMP_RESOLUTION = -1;
+  /* the c_cc value that disables a terminal's special character */
+  constexpr int _POSIX_VDISABLE = 0;
 
   /* sysconf() */
   constexpr int _SC_ARG_MAX = 1;
@@ -212,6 +291,10 @@ export public {
   constexpr int _CS_POSIX_V7_LPBIG_OFFBIG_CFLAGS = 27;
   constexpr int _CS_POSIX_V7_LPBIG_OFFBIG_LDFLAGS = 28;
   constexpr int _CS_POSIX_V7_LPBIG_OFFBIG_LIBS = 29;
+  constexpr int _CS_POSIX_V8_THREADS_CFLAGS = 30;
+  constexpr int _CS_POSIX_V8_THREADS_LDFLAGS = 31;
+  constexpr int _CS_POSIX_V7_THREADS_CFLAGS = 32;
+  constexpr int _CS_POSIX_V7_THREADS_LDFLAGS = 33;
 
   /* -1 with errno untouched: no such option here, or no fixed limit */
   long sysconf(int name);
@@ -223,8 +306,13 @@ export public {
   size_t confstr(int name, ?out char buf[?len], size_t len);
 }
 
+import string.mem: memcpy;
+import string.str: strlen;
+
 import errno *;
-import sys.syscall.core: trigger_syscall;
+import internal.syscall *;
+import limits: HOST_NAME_MAX, LOGIN_NAME_MAX, NAME_MAX, NGROUPS_MAX, PATH_MAX,
+               PIPE_BUF, RE_DUP_MAX, TTY_NAME_MAX;
 
 long clock_tick(void) {
   long result = -1;
@@ -273,6 +361,10 @@ long sysconf(int name) {
     return 32;
   case _SC_VERSION:
     return _POSIX_VERSION;
+  case _SC_2_VERSION:
+    return _POSIX2_VERSION;
+  case _SC_XOPEN_VERSION:
+    return _XOPEN_VERSION;
   /* the options there are: regcomp/regexec and a shell */
   case _SC_REGEXP:
   case _SC_SHELL:
@@ -298,7 +390,7 @@ long path_limit(int name) {
   case _PC_MAX_INPUT:
     return 255; /* the console's line, POSIX's minimum */
   case _PC_VDISABLE:
-    return 0; /* <sys/ioctl.h> _POSIX_VDISABLE */
+    return _POSIX_VDISABLE;
   case _PC_FILESIZEBITS:
     return 32; /* what off_t holds; lseek64 goes further */
   case _PC_2_SYMLINKS:
@@ -326,7 +418,7 @@ size_t confstr(int name, ?out char buf[?len], size_t len) {
   char *value = "";
   if (name == _CS_PATH)
     value = "/bin:/usr/bin";
-  else if (name < _CS_PATH || name > _CS_POSIX_V7_LPBIG_OFFBIG_LIBS) {
+  else if (name < _CS_PATH || name > _CS_POSIX_V7_THREADS_LDFLAGS) {
     errno = EINVAL;
     return 0;
   }

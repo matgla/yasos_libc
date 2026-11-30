@@ -1,0 +1,64 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module threads.tss;
+
+/* Thread-specific storage of <threads.h>.  Stubs: no key can be created.
+ * A part of the `threads` umbrella (threads.yc), whose C header holds it. */
+export public {
+  import sys.types: pthread_key_t;
+
+  typedef pthread_key_t tss_t;
+  typedef void (*?tss_dtor_t)(inout void *?val);
+
+  /* tss_delete() runs a destructor at most this often per thread */
+  constexpr int TSS_DTOR_ITERATIONS = 4;
+
+  /* --- thread-specific storage --- */
+  @unimplemented("threads are not written yet")
+  int tss_create(?out tss_t *key, tss_dtor_t dtor);
+  @unimplemented("threads are not written yet")
+  void tss_delete(tss_t key);
+  @unimplemented("threads are not written yet")
+  void *?borrows(static) tss_get(tss_t key);
+  @unimplemented("threads are not written yet")
+  int tss_set(tss_t key, inout void *?val);
+}
+
+import threads.thread: thrd_error;
+
+int tss_create(?out tss_t *key, tss_dtor_t dtor) {
+  unused(key, dtor);
+  return thrd_error;
+}
+
+void tss_delete(tss_t key) {
+  unused(key);
+}
+
+void *?borrows(static) tss_get(tss_t key) {
+  unused(key);
+  return nullptr;
+}
+
+int tss_set(tss_t key, inout void *?val) {
+  unused(key, val);
+  return thrd_error;
+}

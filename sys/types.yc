@@ -45,11 +45,15 @@ export public {
   /* POSIX types: these live here (not in <fcntl.h>) so any TU that includes
      <sys/types.h> gets them without dragging in the open()/fcntl() surface. */
   typedef int32_t pid_t;
+  /* per-process timers (<time.h>) */
+  typedef int timer_t;
   typedef signed long off_t;
   /* For lseek64: block devices are bigger than a 32-bit off_t reaches. */
   typedef long long off64_t;
 
   typedef signed long ino_t;
+  /* the length of a directory record (POSIX.1-2024 posix_dent) */
+  typedef unsigned short reclen_t;
   typedef uint32_t uid32_t;
   typedef uint32_t gid32_t;
   typedef long fpos_t;

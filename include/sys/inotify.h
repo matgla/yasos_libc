@@ -26,6 +26,22 @@
 #include <sys/xattr.h>
 #include <sys/_attrs.h>
 
+/* attributes C compilers other than tcc may not know */
+#ifndef __yasc_unimplemented
+#if defined(__TINYC__) && defined(__has_attribute)
+#if __has_attribute(__yasc_unimplemented__)
+#define __yasc_unimplemented(why) __attribute__((__yasc_unimplemented__(why)))
+#endif
+#endif
+#ifndef __yasc_unimplemented
+#if defined(__GNUC__) || defined(__clang__) || defined(__TINYC__)
+#define __yasc_unimplemented(why) __attribute__((__deprecated__("unimplemented: " why)))
+#else
+#define __yasc_unimplemented(why)
+#endif
+#endif
+#endif
+
 #define IN_ACCESS 0x00000001
 #define IN_ATTRIB 0x00000002
 #define IN_CLOSE_WRITE 0x00000004
@@ -56,9 +72,11 @@
 #ifdef __YASC__
 #pragma yasc import sys.inotify
 #else
-int inotify_init(void);
-int inotify_init1(int flags);
-int inotify_add_watch(int fd, char const * pathname, uint32_t mask) __attribute__((__nonnull__(2)));
+__yasc_unimplemented("the kernel has no inotify") int inotify_init(void);
+__yasc_unimplemented("the kernel has no inotify") int inotify_init1(int flags);
+__yasc_unimplemented("the kernel has no inotify") int inotify_add_watch(int fd, char const * pathname, uint32_t mask) __attribute__((__nonnull__(2)));
+#ifndef __yasc_def_sys_inotify_inotify_event
+#define __yasc_def_sys_inotify_inotify_event
 struct inotify_event {
   int wd;
   uint32_t mask;
@@ -66,6 +84,7 @@ struct inotify_event {
   uint32_t len;
   char name[];
 };
+#endif
 #endif
 
 #endif

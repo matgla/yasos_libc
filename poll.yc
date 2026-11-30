@@ -20,9 +20,13 @@
 
 module poll;
 
-#include <sys/syscall/io.h>
+/* <poll.h> (POSIX.1-2024): poll waits until one of a set of open files can
+ * perform I/O.  ppoll is not written yet: an @unimplemented stub. */
 
 export public {
+  import sys._time: timespec;
+  import sys.ucontext: sigset_t;
+
   struct pollfd {
     int fd;
     short events;
@@ -41,13 +45,16 @@ export public {
   constexpr int POLLRDBAND = 0x0080;
   constexpr int POLLWRNORM = 0x0100;
   constexpr int POLLWRBAND = 0x0200;
-  constexpr int POLLMSG = 0x0400;
-  constexpr int POLLREMOVE = 0x1000;
 
   int poll(inout struct pollfd *?ufds, nfds_t nfds, int timeout);
+
+  @unimplemented("not written yet: use poll")
+  int ppoll(inout struct pollfd *?ufds, nfds_t nfds, struct timespec *?tmo,
+            sigset_t *?sigmask);
 }
 
-import syscalls;
+import errno *;
+import internal.syscall.core: trigger_syscall, sys_poll;
 
 /* `fds` stays in user memory: the kernel validates it and writes `revents`
  * back through it in place, the same shape `sys_read` uses for its buffer. */
@@ -67,4 +74,11 @@ int poll(inout struct pollfd *?ufds, nfds_t nfds, int timeout) {
       .timeout = timeout,
   };
   return trigger_syscall(sys_poll, &context);
+}
+
+int ppoll(inout struct pollfd *?ufds, nfds_t nfds, struct timespec *?tmo,
+          sigset_t *?sigmask) {
+  unused(ufds, nfds, tmo, sigmask);
+  errno = ENOSYS;
+  return -1;
 }

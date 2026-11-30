@@ -23,11 +23,10 @@ module iconv;
 /* <iconv.h> (POSIX.1-2024): codeset conversion.  Not written yet. */
 
 export public {
-#include <stddef.h>
-#include <stdint.h>
+  import stddef: size_t;
 
   /* a conversion descriptor; (iconv_t)-1 is none */
-  typedef intptr_t iconv_t;
+  typedef __PTRDIFF_TYPE__ iconv_t; /* intptr_t */
 
   /* iconv_open first names it as its deallocator */
   @unimplemented("codeset conversion is not written yet")
@@ -42,6 +41,7 @@ export public {
 }
 
 import errno *;
+import stdint: SIZE_MAX;
 
 int iconv_close(iconv_t drop ?owned(iconv_close) cd) {
   unsafe_suppress(leak, cd); /* iconv_open opens nothing yet */

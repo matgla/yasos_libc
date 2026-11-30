@@ -18,10 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* fnmatch(3) (fnmatch.yc): shell wildcards against a string. Nothing about it
- * was tested before, and it is what `apps/make` matches its rules with. The
- * flag values are libc's own (`include/fnmatch.h` says why they are glibc's),
- * so the header is included rather than spelled here. */
+/* fnmatch() (fnmatch.yc) against POSIX.1-2024 <fnmatch.h> and XCU 2.14. The
+ * flags are libc's, so its header is included. */
 
 #include "utest.h"
 
@@ -117,4 +115,48 @@ UTEST(fnmatch, noescape_leaves_the_backslash_ordinary) {
 UTEST(fnmatch, leading_dir_lets_a_pattern_stop_at_a_slash) {
   ASSERT_EQ(0, sut_fnmatch("dir", "dir/sub", FNM_LEADING_DIR));
   ASSERT_EQ(FNM_NOMATCH, sut_fnmatch("dir", "dirx", FNM_LEADING_DIR));
+}
+
+UTEST(fnmatch, period_flag_accepts_an_escaped_leading_dot) {
+  ASSERT_EQ(0, sut_fnmatch("\\.*", ".hidden", FNM_PERIOD));
+  ASSERT_EQ(0, sut_fnmatch("a/\\.x", "a/.x", FNM_PERIOD | FNM_PATHNAME));
+  /* an escaped something else is still not a period */
+  ASSERT_EQ(FNM_NOMATCH, sut_fnmatch("\\a", ".a", FNM_PERIOD));
+  /* under NOESCAPE the backslash is ordinary, so it is not a period either */
+  ASSERT_EQ(FNM_NOMATCH,
+            sut_fnmatch("\\.x", ".x", FNM_PERIOD | FNM_NOESCAPE));
+}
+
+UTEST(fnmatch, pathname_flag_makes_a_bracket_with_a_slash_ordinary) {
+  /* XCU 2.14.3: the '[' then matches itself */
+  ASSERT_EQ(0, sut_fnmatch("a[b/c]d", "a[b/c]d", FNM_PATHNAME));
+  ASSERT_EQ(FNM_NOMATCH, sut_fnmatch("a[b/c]d", "abd", FNM_PATHNAME));
+  ASSERT_EQ(0, sut_fnmatch("[/]", "[/]", FNM_PATHNAME));
+  ASSERT_EQ(0, sut_fnmatch("[a\\/]", "[a/]", FNM_PATHNAME));
+  /* without the flag a slash is an ordinary member */
+  ASSERT_EQ(0, match("a[b/c]d", "abd"));
+  ASSERT_EQ(0, match("a[b/c]d", "a/d"));
+}
+
+UTEST(fnmatch, an_escaped_bracket_does_not_open_a_class) {
+  /* the list is '[', ':', 'a', followed by a literal ":]" */
+  ASSERT_EQ(0, match("[\\[:a]:]", "[:]"));
+  ASSERT_EQ(0, match("[\\[:a]:]", "a:]"));
+  ASSERT_EQ(FNM_NOMATCH, match("[\\[:alpha:]", "q"));
+}
+
+UTEST(fnmatch, ignorecase_is_casefold) {
+  ASSERT_EQ(FNM_CASEFOLD, FNM_IGNORECASE);
+  ASSERT_EQ(0, sut_fnmatch("MaKe", "make", FNM_IGNORECASE));
+}
+
+UTEST(fnmatch, file_name_is_pathname) {
+  ASSERT_EQ(FNM_NOMATCH, sut_fnmatch("*", "a/b", FNM_FILE_NAME));
+}
+
+UTEST(fnmatch, empty_pattern_and_empty_string) {
+  ASSERT_EQ(0, match("", ""));
+  ASSERT_EQ(0, match("*", ""));
+  ASSERT_EQ(FNM_NOMATCH, match("?", ""));
+  ASSERT_EQ(FNM_NOMATCH, match("", "a"));
 }

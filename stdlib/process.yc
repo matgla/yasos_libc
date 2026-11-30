@@ -13,7 +13,7 @@ export public {
   constexpr int EXIT_SUCCESS = 0;
   constexpr int EXIT_FAILURE = 1;
   /* POSIX: <stdlib.h> gives WEXITSTATUS .. WUNTRACED as <sys/wait.h> does */
-#include <sys/wait.h>
+  import sys.wait;
 
   /* atexit handlers, stdio flushed, then _Exit */
   @noreturn void exit(int status);
@@ -28,7 +28,8 @@ export public {
   @noreturn void quick_exit(int status);
   int at_quick_exit(void (*func)(void));
 #ifndef YASLIBC_NOOS
-  /* the command's exit status, 128 + the signal that stopped the shell, or -1 */
+  /* the command's exit status, 128 + the signal that stopped the shell, or -1;
+     CMD null: nonzero, there is a shell */
   int system(char *?cmd);
 #endif
 }
@@ -40,18 +41,16 @@ export private {
   /* the exit path past the handlers' registration (destructors, handlers,
      stdio flushed, _exit): exit() and the no-OS start code */
   @noreturn void __libc_finalize_and_exit(int status);
-  /* crt1.c sets them: the program's destructor table and the GOT it runs with */
+  /* crt1.yc sets them: the program's destructor table and the GOT it runs with */
   void *?__yasos_fini_table;
   void *?__yasos_fini_got;
 }
 
-#include <sys/types.h>
-#include <sys/wait.h>
-#include <signal.h>
-
+import sys.types: pid_t;
+import sys.wait: waitpid;
 import stdio *;
 import unistd: execv, _exit;
-import signal: raise;
+import signal: raise, SIGABRT;
 
 /* C and POSIX's ATEXIT_MAX ask for at least 32 handlers; each slot is a
  * function pointer + an arg pointer in per-process .bss. */
@@ -67,19 +66,21 @@ extern @noreturn void __libc_finalize_and_exit(int status);
 
 /* The no-OS build has no processes to run a shell in. */
 #ifndef YASLIBC_NOOS
-/* arm/vfork.S: the child runs in the parent's memory until it execs */
+/* arm/vfork.yc: the child runs in the parent's memory until it execs */
 pid_t vfork(void);
 int system(char *?cmd) {
   const char *?argv[] = {"/bin/sh", "-c", cmd, nullptr};
   pid_t pid;
   int ret = undefined;
+  if (!cmd)
+    return 1;
   pid = vfork();
   if (pid < 0)
     return -1;
   if (!pid) {
     /* argv is this call's list of borrowed names: execv only reads it. */
     @discard(execv(argv[0], unsafe_cast<qual(char *view *)>(argv)));
-    exit(1);
+    _exit(127); /* the shell did not start; no handlers in a vfork child */
   }
   if (waitpid(pid, &ret, 0) != pid)
     return -1;
@@ -129,6 +130,10 @@ int atexit(void (*func)(void)) {
   _exit(status);
 }
 
+/* With no OS the embedding program may have its own (the kernel's panics). */
+#ifdef YASLIBC_NOOS
+__attribute__((weak))
+#endif
 @noreturn void abort(void) {
   @discard(raise(SIGABRT));
   /* a handler returned: the process ends all the same, as a SIGABRT would */
@@ -179,7 +184,6 @@ void __libc_finalize_and_exit(int status) {
     --atexit_cnt;
     (atexit_func[atexit_cnt].as_exit)(status, atexit_arg[atexit_cnt]);
   }
-  @discard(fflush(stdout));
-  @discard(fflush(stderr));
+  @discard(fflush(nullptr));
   _exit(status);
 }

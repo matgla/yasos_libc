@@ -21,10 +21,14 @@
 module search;
 
 /* <search.h> (POSIX.1-2024, XSI): hash tables, linear search, binary trees
- * and queues.  Not written yet. */
+ * and queues.  Nothing is written yet: every function is a stub marked
+ * @unimplemented (each call warns, -Wunimplemented-call) and reports failure
+ * the way POSIX's own convention does for it - hcreate answers 0, the ENTRY
+ * and node lookups answer null - and sets errno to ENOSYS so callers can
+ * tell. */
 
 export public {
-#include <stddef.h>
+  import stddef: size_t;
 
   typedef struct entry {
     char *key;
@@ -60,10 +64,10 @@ export public {
           int (*compar)(void *a, void *b));
   @unimplemented("binary trees are not written yet")
   posix_tnode *?borrows(rootp)
-  tfind(void *key, posix_tnode *?*?rootp, int (*compar)(void *a, void *b));
+  tfind(void *key, posix_tnode *?*rootp, int (*compar)(void *a, void *b));
   /* the deleted node's parent, null when not found */
   @unimplemented("binary trees are not written yet")
-  void *?borrows(rootp) tdelete(void *key, inout posix_tnode *?*?rootp,
+  void *?borrows(rootp) tdelete(void *key, inout posix_tnode *?*rootp,
                                 int (*compar)(void *a, void *b));
   @unimplemented("binary trees are not written yet")
   void twalk(posix_tnode *?root,
@@ -95,12 +99,14 @@ ENTRY *?borrows(static) hsearch(ENTRY item, ACTION action) {
 void *?borrows(base) lfind(void *key, void *base, size_t *nelp, size_t width,
                            int (*compar)(void *a, void *b)) {
   unused(key, base, nelp, width, compar);
+  errno = ENOSYS;
   return nullptr;
 }
 
 void *?borrows(base) lsearch(void *key, inout void *base, inout size_t *nelp,
                              size_t width, int (*compar)(void *a, void *b)) {
   unused(key, base, nelp, width, compar);
+  errno = ENOSYS;
   return nullptr;
 }
 
@@ -112,14 +118,16 @@ posix_tnode *?borrows(rootp) tsearch(void *key, inout posix_tnode *?*rootp,
 }
 
 posix_tnode *?borrows(rootp)
-tfind(void *key, posix_tnode *?*?rootp, int (*compar)(void *a, void *b)) {
+tfind(void *key, posix_tnode *?*rootp, int (*compar)(void *a, void *b)) {
   unused(key, rootp, compar);
+  errno = ENOSYS;
   return nullptr;
 }
 
-void *?borrows(rootp) tdelete(void *key, inout posix_tnode *?*?rootp,
+void *?borrows(rootp) tdelete(void *key, inout posix_tnode *?*rootp,
                               int (*compar)(void *a, void *b)) {
   unused(key, rootp, compar);
+  errno = ENOSYS;
   return nullptr;
 }
 

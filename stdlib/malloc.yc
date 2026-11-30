@@ -37,13 +37,15 @@ export public {
      caller's */
   void *?@(owned(free), takes(ptr)) realloc(void *?owned ptr, size_t size);
   /* realloc(p, n * m), but null (ENOMEM) when n * m overflows */
-  void *?@(owned(free), takes(p)) reallocarray(void *?owned p, size_t n, size_t m);
+  void *?@(owned(free), takes(p)) reallocarray(void *?owned p, size_t n,
+                                               size_t m);
 
   /* Over-aligned allocation.  malloc itself only promises 8-byte alignment;
      these take an explicit one (a power of two, and for posix_memalign a
      multiple of sizeof(void *)).  Blocks from any of them go back to free(). */
   /* MEMPTR null: EINVAL; on failure *memptr is set to null */
-  int posix_memalign(out void *?owned(free) *?memptr, size_t alignment, size_t size);
+  int posix_memalign(out void *?owned(free) *?memptr, size_t alignment,
+                     size_t size);
   void *?owned(free) aligned_alloc(size_t alignment, size_t size);
 }
 
@@ -58,7 +60,7 @@ export private {
   /* bytes usable through a malloc'd pointer: the size it was asked for (0 for
      null) */
   size_t malloc_usable_size(void *?ptr);
-  /* around a vfork (syscalls.yc _vfork_process): the child runs on the
+  /* around a vfork (unistd/proc.yc _vfork_process): the child runs on the
      parent's pools, the parent winds them back when it resumes */
   void __malloc_vfork_save(void);
   void __malloc_vfork_restore(void);
@@ -67,6 +69,7 @@ export private {
 }
 #endif
 
+/* #include, not import: a test #includes this file as plain source (above) */
 #include <errno.h>
 #include <limits.h>
 #include <stdint.h>
@@ -85,10 +88,11 @@ export private {
 /* GDB: break malloc_debug_trap */
 volatile int malloc_debug_trap_hit;
 void malloc_debug_trap(void *block, int size, int alloc_size);
-void __attribute__((noinline)) malloc_debug_trap(void *block, int size, int alloc_size) {
+void __attribute__((noinline)) malloc_debug_trap(void *block, int size,
+                                                 int alloc_size) {
   malloc_debug_trap_hit++;
 #if defined(__arm__) || defined(__thumb__)
-  asm volatile("bkpt #1");
+  asm volatile ("bkpt #1");
 #endif
   (void)block;
   (void)size;
@@ -293,7 +297,8 @@ struct large_hdr {
   } u;
   struct mhdr h; /* moff = LARGE_MOFF, and the user-visible size */
 };
-_Static_assert(sizeof(struct large_hdr) == LARGE_HDR, "the large header is LARGE_HDR bytes");
+_Static_assert(sizeof(struct large_hdr) == LARGE_HDR,
+               "the large header is LARGE_HDR bytes");
 
 /* A free block 8 bytes larger than a request is handed out whole: 8 bytes
    cannot be a free block of their own.  The header records the requested size
@@ -365,12 +370,14 @@ int __malloc_map_flags; /* the module has it in its export private block */
 #define MAP_HEAP (MAP_PRIVATE | MAP_ANONYMOUS | MAP_UNINITIALIZED | __malloc_map_flags)
 
 inout void *?borrows(static) map_pages(long len) {
-  void *raw = unsafe(mmap(nullptr, len, PROT_READ | PROT_WRITE, MAP_HEAP, -1, 0));
+  void *raw =
+      unsafe(mmap(nullptr, len, PROT_READ | PROT_WRITE, MAP_HEAP, -1, 0));
   return raw == MAP_FAILED ? nullptr : raw;
 }
 
 void *?owned(munmap) map_owned(long len) {
-  void *raw = unsafe(mmap(nullptr, len, PROT_READ | PROT_WRITE, MAP_HEAP, -1, 0));
+  void *raw =
+      unsafe(mmap(nullptr, len, PROT_READ | PROT_WRITE, MAP_HEAP, -1, 0));
   if (raw == MAP_FAILED)
     return nullptr;
   return unsafe(raw);
@@ -465,14 +472,19 @@ inout struct mset *?borrows(static) retired_owner(void *p) {
 
 void retired_add(inout struct mset *ms) {
   if (nbinned_pools == cap_retired) {
-    const long bytes = (cast<as(long)>(cap_retired ? cap_retired * 2 : 64) * cast<int(long)>(sizeof(*retired)) + PGMASK) & ~PGMASK;
+    const long bytes = (cast<as(long)>(
+        cap_retired ? cap_retired * 2 : 64) * cast<int(long)>(
+            sizeof(*retired)) + PGMASK) & ~PGMASK;
     struct mset **?owned(munmap) n = map_owned(bytes);
     if (!n)
       return; /* its holes just stay out of the bins */
     if (retired) {
       /* (no yasc words in mmap / munmap / mremap arguments: a test makes them
          regular-C macros, tests/malloc_tests.c) */
-      const int old_bytes = cast<int(int)>((cast<as(long)>(cap_retired) * cast<int(long)>(sizeof(*retired)) + PGMASK) & ~PGMASK);
+      const int old_bytes = cast<int(int)>(
+          (cast<as(long)>(
+              cap_retired) * cast<int(long)>(
+                  sizeof(*retired)) + PGMASK) & ~PGMASK);
       void *old = unsafe(block_back(move(retired)));
       @discard(memcpy(borrow(n), old, cast<int(size_t)>(nbinned_pools) * sizeof(*retired)));
       @discard(munmap(old, old_bytes));
@@ -548,7 +560,8 @@ void punch_retired(void);
 int cache_fit(long total) {
   int best = -1;
   for (int i = 0; i < LARGE_CACHE_SLOTS; i++) {
-    if (large_cache[i].base && large_cache[i].mapped >= total && large_cache[i].mapped <= total * 2 &&
+    if (large_cache[i].base && large_cache[i].mapped >= total &&
+        large_cache[i].mapped <= total * 2 &&
         (best < 0 || large_cache[i].mapped < large_cache[best].mapped))
       best = i;
   }
@@ -621,7 +634,7 @@ int vfork_saved_pool_size;
 int vfork_saved_pool_refs;
 struct free_node *?vfork_saved_pool_freelist;
 
-/* vfork() (syscalls.c) calls these around the child */
+/* vfork() (unistd/proc.yc _vfork_process) calls these around the child */
 void __malloc_vfork_save(void);
 void __malloc_vfork_restore(void);
 
@@ -680,8 +693,11 @@ int pool_trim_end(inout struct mset *ms, int from) {
 /* The pages pool_punch would give back from free block FN of MS, [*p0, *p1)
    from the pool's start, and the pieces left of it (sizes in 8s, 0 = none):
    zero when there is nothing worth giving. */
-int punch_range(struct mset *ms, struct free_node *fn, out int *p0, out int *p1, out int *left, out int *right) {
-  const int lo = cast<int(int)>(cast<ptr(const char *)>(fn) - cast<ptr(const char *)>(ms)), hi = lo + fn->block_size;
+int punch_range(struct mset *ms, struct free_node *fn, out int *p0, out int *p1,
+                out int *left, out int *right) {
+  const int lo = cast<int(int)>(
+      cast<ptr(const char *)>(fn) - cast<ptr(const char *)>(ms)), hi =
+      lo + fn->block_size;
   if (ms->len > MS_HOLE_PAGES * PGSIZE) {
     *p0 = *p1 = *left = *right = 0;
     return 0;
@@ -714,7 +730,8 @@ int punch_range(struct mset *ms, struct free_node *fn, out int *p0, out int *p1,
    block after the hole is put on the free list (and in its bin, if BINNED)
    here.  A pool with holes is unmapped piece by piece (pool_unmap_holes) and
    never reused whole. */
-struct free_node *?view pool_punch(inout struct mset *ms, inout struct free_node *fn, int binned) {
+struct free_node *?view pool_punch(inout struct mset *ms,
+                                   inout struct free_node *fn, int binned) {
   char *base = cast<ptr(char *)>(ms);
   int p0, p1, left, right;
   if (!punch_range(ms, fn, &p0, &p1, &left, &right))
@@ -780,7 +797,8 @@ void pool_unmap_holes(inout struct mset *ms) {
 void punch_retired(void) {
   if (in_vfork_window || !nbinned_pools)
     return;
-  for (int b = bin_next_used(bin_of(PGSIZE)); b < NBINS; b = bin_next_used(b + 1)) {
+  for (int b = bin_next_used(bin_of(PGSIZE)); b < NBINS; b =
+       bin_next_used(b + 1)) {
   again:
     for (struct free_node *?fn = bins[b]; fn; fn = fn->bin_next) {
       int p0, p1, left, right;
@@ -808,10 +826,12 @@ void freelist_insert(inout struct mset *mset, int off, int block_size) {
 #if MALLOC_DEBUG
   /* Validate block is within the pool */
   if (off < MSET_SIZE || off + block_size > mset->len)
-    fprintf(stderr, "[malloc] BAD FREE: off=%d blk=%d pool=%p len=%d\n", off, block_size, cast<ptr(void *)>(mset),
+    fprintf(stderr, "[malloc] BAD FREE: off=%d blk=%d pool=%p len=%d\n", off,
+            block_size, cast<ptr(void *)>(mset),
             mset->len);
 #endif
-  struct free_node *fn = cast<ptr(struct free_node *), align>(cast<ptr(char *)>(mset) + off);
+  struct free_node *fn =
+      cast<ptr(struct free_node *), align>(cast<ptr(char *)>(mset) + off);
   fn->block_size = block_size;
 
   struct free_node *?*prev = &mset->freelist;
@@ -838,25 +858,32 @@ void freelist_insert(inout struct mset *mset, int off, int block_size) {
     fn->next = cur->next;
 #if MALLOC_DEBUG
     /* Re-poison merged area so stale free_node headers don't cause false positives */
-    memset(cast<ptr(char *)>(fn) + FREE_NODE_SIZE, 0xDE, cast<int(size_t)>(fn->block_size - FREE_NODE_SIZE));
+    memset(cast<ptr(char *)>(fn) + FREE_NODE_SIZE, 0xDE,
+           cast<int(size_t)>(fn->block_size - FREE_NODE_SIZE));
 #endif
   }
 
   /* Coalesce with previous block if adjacent */
-  if (prev_node && cast<ptr(char *)>(prev_node) + prev_node->block_size == cast<ptr(char *)>(fn)) {
+  if (prev_node &&
+      cast<ptr(char *)>(
+          prev_node) + prev_node->block_size == cast<ptr(char *)>(fn)) {
     if (binned)
       bin_remove(prev_node);
     prev_node->block_size += fn->block_size;
     prev_node->next = fn->next;
 #if MALLOC_DEBUG
-    memset(cast<ptr(char *)>(prev_node) + FREE_NODE_SIZE, 0xDE, cast<int(size_t)>(prev_node->block_size - FREE_NODE_SIZE));
+    memset(cast<ptr(char *)>(prev_node) + FREE_NODE_SIZE, 0xDE,
+           cast<int(size_t)>(prev_node->block_size - FREE_NODE_SIZE));
 #endif
     fn = prev_node;
   }
   /* A retired pool's free space reaching its end: hand its whole pages back. */
   if (mset != pool && !MS_HOLES(mset) &&
-      cast<ptr(char *)>(fn) + fn->block_size == cast<ptr(char *)>(mset) + mset->len && fn->block_size >= PGSIZE) {
-    const int at = cast<int(int)>(cast<ptr(char *)>(fn) - cast<ptr(char *)>(mset));
+      cast<ptr(char *)>(
+          fn) + fn->block_size == cast<ptr(char *)>(mset) + mset->len &&
+      fn->block_size >= PGSIZE) {
+    const int at =
+        cast<int(int)>(cast<ptr(char *)>(fn) - cast<ptr(char *)>(mset));
     const int len = pool_trim_end(mset, at + FREE_NODE_SIZE);
     if (len < at + fn->block_size)
       fn->block_size = len - at;
@@ -869,7 +896,8 @@ void freelist_insert(inout struct mset *mset, int off, int block_size) {
    user pointer would be page-aligned are skipped -- page-aligned pointers are
    mistaken for large allocations by msize()/free()/realloc(). */
 int block_fits(struct free_node *fn, int alloc_size) {
-  return fn->block_size >= alloc_size && ((cast<addr(unsigned long)>(fn) + sizeof(struct mhdr)) & PGMASK);
+  return fn->block_size >= alloc_size &&
+      ((cast<addr(unsigned long)>(fn) + sizeof(struct mhdr)) & PGMASK);
 }
 
 /* Unlink the free block `*prev` points at, splitting what `alloc_size` does not
@@ -885,14 +913,16 @@ void take_block(inout struct free_node *?*prev, int alloc_size) {
      sizeof(struct free_node) is only 8, but min alloc_size is 16,
      so 8-byte splits would create permanently unusable fragments. */
   if (remainder >= 2 * MHDR_SIZE) {
-    struct free_node *split = cast<ptr(struct free_node *), align>(cast<ptr(char *)>(fn) + alloc_size);
+    struct free_node *split = cast<ptr(struct free_node *), align>(
+        cast<ptr(char *)>(fn) + alloc_size);
     split->block_size = remainder;
     split->next = *prev;
     *prev = split;
     fn->block_size = alloc_size;
 #if MALLOC_DEBUG
     /* Poison the split remainder's data area */
-    memset(cast<ptr(char *)>(split) + FREE_NODE_SIZE, 0xDE, cast<int(size_t)>(remainder - FREE_NODE_SIZE));
+    memset(cast<ptr(char *)>(split) + FREE_NODE_SIZE, 0xDE,
+           cast<int(size_t)>(remainder - FREE_NODE_SIZE));
 #endif
   }
 }
@@ -910,7 +940,8 @@ struct free_node *?view freelist_take(inout struct mset *ms, int alloc_size) {
 #if MALLOC_DEBUG
       /* Check poison pattern to detect use-after-free */
       {
-        unsigned char *data = cast<ptr(unsigned char *)>(fn) + sizeof(struct mhdr);
+        unsigned char *data =
+            cast<ptr(unsigned char *)>(fn) + sizeof(struct mhdr);
         int data_len = fn->block_size - MHDR_SIZE;
         int corrupted = 0;
         for (int j = 0; j < data_len && j < 64; j++) {
@@ -920,7 +951,8 @@ struct free_node *?view freelist_take(inout struct mset *ms, int alloc_size) {
           }
         }
         if (corrupted) {
-          fprintf(stderr, "[malloc] POISON VIOLATED: reuse %p blk=%d for %d\n", cast<ptr(void *)>(fn), fn->block_size,
+          fprintf(stderr, "[malloc] POISON VIOLATED: reuse %p blk=%d for %d\n",
+                  cast<ptr(void *)>(fn), fn->block_size,
                   alloc_size);
           fprintf(stderr, "[malloc] data: ");
           for (int j = 0; j < 32 && j < data_len; j++)
@@ -967,10 +999,12 @@ void retire(void) {
 /* Hand out free block FN of pool MS for a request of SIZE bytes, which takes
    ALLOC_SIZE of it (FN may be 8 bytes longer, MOFF_SLACK8): its header, and
    the pointer the caller gets. */
-char *view hand_out(inout struct mset *ms, inout struct free_node *fn, int alloc_size, int size) {
+char *view hand_out(inout struct mset *ms, inout struct free_node *fn,
+                    int alloc_size, int size) {
   const int slack = fn->block_size != alloc_size ? MOFF_SLACK8 : 0;
   struct mhdr *h = cast<ptr(struct mhdr *)>(fn);
-  h->moff = cast<int(int)>(cast<ptr(char *)>(fn) - cast<ptr(char *)>(ms)) | slack;
+  h->moff =
+      cast<int(int)>(cast<ptr(char *)>(fn) - cast<ptr(char *)>(ms)) | slack;
   h->size = size;
   ms->refs++;
 #if MALLOC_ZEROES
@@ -987,7 +1021,8 @@ char *view hand_out(inout struct mset *ms, inout struct free_node *fn, int alloc
    (bins above the request's own hold only blocks that are big enough).  The
    pool keeps it, and stays where it is.  NULL when no hole fits. */
 inout char *?borrows(static) bin_take(int alloc_size, int size) {
-  for (int b = bin_next_used(bin_of(alloc_size)); b < NBINS; b = bin_next_used(b + 1)) {
+  for (int b = bin_next_used(bin_of(alloc_size)); b < NBINS; b =
+       bin_next_used(b + 1)) {
     for (struct free_node *?fn = bins[b]; fn; fn = fn->bin_next) {
       if (!block_fits(fn, alloc_size))
         continue;
@@ -1113,7 +1148,8 @@ int header_spills_page(size_t n) {
 
 /* The pool offset after OFF where a block's header may go. */
 int bump_offset(struct mset *ms, int off) {
-  if (!((cast<addr(unsigned long)>(cast<ptr(const char *)>(ms) + off) + sizeof(struct mhdr)) & PGMASK))
+  if (!((cast<addr(unsigned long)>(
+      cast<ptr(const char *)>(ms) + off) + sizeof(struct mhdr)) & PGMASK))
     off += PAGE_SKIP;
   return off;
 }
@@ -1167,7 +1203,8 @@ void *?owned(free) malloc(size_t n) {
     return unsafe(hand_out(p, fn, alloc_size, size));
   int offset = bump_offset(p, p->size);
   if (offset + alloc_size > p->len) {
-    if (!pool_grow(offset + alloc_size + 8) && mk_pool(alloc_size + MSET_SIZE + 8)) {
+    if (!pool_grow(offset + alloc_size + 8) &&
+        mk_pool(alloc_size + MSET_SIZE + 8)) {
       errno = ENOMEM;
       return nullptr;
     }
@@ -1176,7 +1213,8 @@ void *?owned(free) malloc(size_t n) {
       unreachable;
     offset = bump_offset(p, p->size);
   }
-  struct mhdr *h = cast<ptr(struct mhdr *), align>(cast<ptr(char *)>(p) + offset);
+  struct mhdr *h =
+      cast<ptr(struct mhdr *), align>(cast<ptr(char *)>(p) + offset);
   h->moff = offset;
   h->size = size;
   p->refs++;
@@ -1206,11 +1244,15 @@ void free(drop void *?owned v) {
     cache_unmap(lh, lh->u.mapped);
     return;
   }
-  struct mset *mset = cast<ptr(struct mset *), align>(cast<ptr(char *)>(mhdr) - MOFF_OFFSET(mhdr->moff));
+  struct mset *mset = cast<ptr(struct mset *), align>(
+      cast<ptr(char *)>(mhdr) - MOFF_OFFSET(mhdr->moff));
 #if MALLOC_DEBUG
-  if (cast<addr(unsigned long)>(raw) < 0x10000000UL || (cast<addr(unsigned long)>(mset) & PGMASK) ||
-      MOFF_OFFSET(mhdr->moff) < MSET_SIZE || MOFF_OFFSET(mhdr->moff) >= MSETLEN_MAX) {
-    fprintf(stderr, "[malloc] WILD FREE v=%p moff=%d size=%d mset=%p ra=%p\n", raw, mhdr->moff, mhdr->size,
+  if (cast<addr(unsigned long)>(raw) < 0x10000000UL ||
+      (cast<addr(unsigned long)>(mset) & PGMASK) ||
+      MOFF_OFFSET(mhdr->moff) < MSET_SIZE ||
+      MOFF_OFFSET(mhdr->moff) >= MSETLEN_MAX) {
+    fprintf(stderr, "[malloc] WILD FREE v=%p moff=%d size=%d mset=%p ra=%p\n",
+            raw, mhdr->moff, mhdr->size,
             cast<ptr(void *)>(mset), __builtin_return_address(0));
     return;
   }
@@ -1288,9 +1330,11 @@ void *@(owned(free), takes(v)) shrink(void *owned v, size_t sz) {
     struct large_hdr *lh = cast<ptr(struct large_hdr *)>(borrow(v)) - 1;
     const long mapped = lh->u.mapped;
     const int large = sz >= cast<int(size_t)>(cur_msetmax());
-    const long need = large ? (size + LARGE_HDR + PGMASK) & ~PGMASK : size + MHDR_SIZE;
+    const long need =
+        large ? (size + LARGE_HDR + PGMASK) & ~PGMASK : size + MHDR_SIZE;
     if (large && mapped - need >= PGSIZE && !in_vfork_window) {
-      const int old_len = cast<int(int)>(mapped), new_len = cast<int(int)>(need);
+      const int old_len = cast<int(int)>(mapped), new_len =
+          cast<int(int)>(need);
       if (mremap(lh, old_len, new_len, 0) == lh) {
         lh->u.mapped = need;
         mhdr->size = size;
@@ -1313,17 +1357,20 @@ void *@(owned(free), takes(v)) shrink(void *owned v, size_t sz) {
        is big enough to be a block of its own (freelist_take's split rule). */
     const int old_block = mhdr_block_size(mhdr);
     const int new_block = (size + MHDR_SIZE + 7) & ~7;
-    struct mset *mset = cast<ptr(struct mset *), align>(cast<ptr(char *)>(mhdr) - MOFF_OFFSET(mhdr->moff));
+    struct mset *mset = cast<ptr(struct mset *), align>(
+        cast<ptr(char *)>(mhdr) - MOFF_OFFSET(mhdr->moff));
     if (old_block - new_block >= 2 * MHDR_SIZE) {
       if (!(mset != pool && in_vfork_window)) {
         mhdr->size = size;
         mhdr->moff &= ~MOFF_SLACK8;
-        freelist_insert(mset, MOFF_OFFSET(mhdr->moff) + new_block, old_block - new_block);
+        freelist_insert(mset, MOFF_OFFSET(mhdr->moff) + new_block,
+                        old_block - new_block);
       }
     } else {
       /* Too little to give back: the block keeps it, the size stays exact. */
       mhdr->size = size;
-      mhdr->moff = MOFF_OFFSET(mhdr->moff) | (old_block != new_block ? MOFF_SLACK8 : 0);
+      mhdr->moff =
+          MOFF_OFFSET(mhdr->moff) | (old_block != new_block ? MOFF_SLACK8 : 0);
     }
     return v;
   }
@@ -1362,7 +1409,8 @@ void *?@(owned(free), takes(v)) realloc(void *?owned v, size_t sz) {
     const long new_mapped = (want + LARGE_HDR + PGMASK) & ~PGMASK;
     if (in_vfork_window || cache_fit(new_mapped) < 0) {
       before_fresh_pages();
-      const int old_len = cast<int(int)>(mapped), new_len = cast<int(int)>(new_mapped);
+      const int old_len = cast<int(int)>(mapped), new_len =
+          cast<int(int)>(new_mapped);
       void *?r = unsafe(mremap(lh, old_len, new_len, 0));
       if (r && r != MAP_FAILED) {
         /* the mapping moved or grew: v is the block at its new place */
@@ -1409,7 +1457,8 @@ void *?owned(free) alloc_aligned(size_t alignment, size_t size) {
     return nullptr;
 
   const size_t base = cast<addr(size_t)>(raw);
-  const size_t addr = (base + sizeof(void *view) + sizeof(struct mhdr) + alignment - 1) & ~(alignment - 1);
+  const size_t addr = (base + sizeof(
+      void *view) + sizeof(struct mhdr) + alignment - 1) & ~(alignment - 1);
   char *user = cast<ptr(char *)>(borrow(raw)) + (addr - base);
 
   struct mhdr *hdr = cast<ptr(struct mhdr *), align>(user) - 1;
@@ -1421,7 +1470,8 @@ void *?owned(free) alloc_aligned(size_t alignment, size_t size) {
   return unsafe(user);
 }
 
-int posix_memalign(out void *?owned(free) *?out, size_t alignment, size_t size) {
+int posix_memalign(out void *?owned(free) *?out, size_t alignment,
+                   size_t size) {
   if (!out)
     return EINVAL;
   /* On failure *out is null (POSIX: unchanged or null). */
@@ -1432,7 +1482,8 @@ int posix_memalign(out void *?owned(free) *?out, size_t alignment, size_t size) 
   if (size == 0)
     return 0;
   /* Nothing to do when malloc's own guarantee already covers it. */
-  void *?owned(free) p = alignment <= 8 ? malloc(size) : alloc_aligned(alignment, size);
+  void *?owned(free) p =
+      alignment <= 8 ? malloc(size) : alloc_aligned(alignment, size);
   if (!p)
     return ENOMEM;
   *out = move(p);
@@ -1477,8 +1528,10 @@ void stats_pool(struct mset *ms, inout long *free_b, inout long *free_pg) {
         k = b < 64 ? 0 : b < 256 ? 1 : b < 1024 ? 2 : b < 2048 ? 3 : b < 4096 ? 4 : b < 8192 ? 5 : b < 16384 ? 6 : 7;
     stats_hist[k] += b;
     const unsigned long at = cast<addr(unsigned long)>(fn);
-    const unsigned long a = (at + sizeof(struct free_node) + PGMASK) & ~cast<int(unsigned long)>(PGMASK);
-    const unsigned long e = (at + cast<int(unsigned long)>(fn->block_size)) & ~cast<int(unsigned long)>(PGMASK);
+    const unsigned long a = (at + sizeof(
+        struct free_node) + PGMASK) & ~cast<int(unsigned long)>(PGMASK);
+    const unsigned long e = (at + cast<int(unsigned long)>(
+        fn->block_size)) & ~cast<int(unsigned long)>(PGMASK);
     *free_b += fn->block_size;
     if (e > a)
       *free_pg += cast<int(long)>(e - a);
@@ -1527,7 +1580,8 @@ size_t malloc_usable_size(void *?v) {
 /* A null result (overflow or realloc out of memory) leaves P untouched and
    still the caller's to free; takes(p) says so and the checker holds both
    sides to it. */
-void *?@(owned(free), takes(p)) reallocarray(void *?owned p, size_t n, size_t m) {
+void *?@(owned(free), takes(p)) reallocarray(void *?owned p, size_t n,
+                                             size_t m) {
   if (m && n > SIZE_MAX / m) {
     errno = ENOMEM;
     return nullptr;

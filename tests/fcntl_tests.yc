@@ -18,11 +18,13 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* openat() (fcntl.yc): the sys_open context it builds -- path, flags and dirfd
- * as given, the mode read from the variadic argument only with O_CREAT and
- * passed through the creation mask (umask, sys/stat.c) -- and the kernel's
- * answer handed back, errno set from it on a failure.  The syscall is faked;
- * the fake copies the context, which lives in openat's frame. */
+/* openat(), creat() and fcntl() (fcntl.yc): the sys_open/sys_fcntl contexts
+ * they build -- path, flags and dirfd as given, the mode read from the
+ * variadic argument only with O_CREAT and passed through the creation mask
+ * (umask, sys/stat.c), the fd/op/arg fcntl hands over -- and the kernel's
+ * answer handed back, errno set from it on a failure; the two unwritten
+ * functions fail with ENOSYS and make no syscall.  The syscall is faked;
+ * the fake copies the context, which lives in the caller's frame. */
 
 #include "utest.h"
 
@@ -38,6 +40,10 @@
 /* Declared without fcntl.h's owned(close): the fds here are the fake's
  * numbers, nothing to close. */
 int sut_openat(int dirfd, char *pathname, int flags, ...);
+int sut_creat(char *pathname, mode_t mode);
+int sut_fcntl(int view fd, int op, ...);
+int sut_posix_fadvise(int fd, off_t offset, off_t len, int advice);
+int sut_posix_fallocate(int fd, off_t offset, off_t len);
 int sut_umask(int mask);
 
 /* The library under test carries its own errno (the QEMU suite renames every
@@ -51,6 +57,8 @@ static struct {
   int flags;
   int mode;
   int fd;
+  int op;
+  ssize_t arg;
 } seen;
 
 /* what the fake answers */
@@ -69,6 +77,11 @@ static void fake_syscall(int number, void *args, inout syscall_result *result) {
     seen.flags = ctx->flags;
     seen.mode = ctx->mode;
     seen.fd = ctx->fd;
+  } else if (number == sys_fcntl) {
+    const auto ctx = cast<ptr(const fcntl_context *)>(args);
+    seen.fd = cast<as(int)>(ctx->fd);
+    seen.op = ctx->op;
+    seen.arg = ctx->arg;
   }
   result->result = answer_result;
   result->err = answer_err;
@@ -174,7 +187,8 @@ UTEST(fcntl, openat_failure_sets_errno) {
 
   reset(-1, EEXIST);
   @discard(sut_umask(DEFAULT_UMASK));
-  ASSERT_EQ(-1, sut_openat(AT_FDCWD, "there", O_WRONLY | O_CREAT | O_EXCL, 0644));
+  ASSERT_EQ(-1,
+            sut_openat(AT_FDCWD, "there", O_WRONLY | O_CREAT | O_EXCL, 0644));
   ASSERT_EQ(EEXIST, sut_errno);
 }
 
@@ -193,4 +207,56 @@ UTEST(fcntl, openat_empty_path_passed_through) {
   ASSERT_FALSE(seen.path_null);
   ASSERT_STREQ("", seen.path);
   ASSERT_EQ(ENOENT, sut_errno);
+}
+
+/* creat(): open(PATH, O_WRONLY | O_CREAT | O_TRUNC, MODE): the mode goes
+ * through the creation mask like any other open does. */
+UTEST(fcntl, creat_is_open_with_write_creat_trunc) {
+  reset(11, 0);
+  @discard(sut_umask(DEFAULT_UMASK));
+  ASSERT_EQ(11, sut_creat("new", 0666));
+  ASSERT_TRUE(seen.number == sys_open);
+  ASSERT_STREQ("new", seen.path);
+  ASSERT_EQ(O_WRONLY | O_CREAT | O_TRUNC, seen.flags);
+  ASSERT_EQ(0644, seen.mode);
+  ASSERT_EQ(AT_FDCWD, seen.fd);
+}
+
+UTEST(fcntl, creat_failure_sets_errno) {
+  reset(-1, EPERM);
+  ASSERT_EQ(-1, sut_creat("ro", 0644));
+  ASSERT_EQ(EPERM, sut_errno);
+}
+
+/* fcntl(): the fd, op and one varadic argument go to the kernel as one
+ * context; every operation is the same call here. */
+UTEST(fcntl, fcntl_passes_fd_op_arg) {
+  reset(0, 0);
+  ASSERT_EQ(0, sut_fcntl(3, F_SETFL, O_NONBLOCK));
+  ASSERT_TRUE(seen.number == sys_fcntl);
+  ASSERT_EQ(3, seen.fd);
+  ASSERT_EQ(F_SETFL, seen.op);
+  ASSERT_EQ(O_NONBLOCK, seen.arg);
+}
+
+UTEST(fcntl, fcntl_failure_sets_errno) {
+  reset(-1, ENOENT);
+  ASSERT_EQ(-1, sut_fcntl(3, F_SETLK, 0));
+  ASSERT_EQ(ENOENT, sut_errno);
+}
+
+/* the unwritten functions: -1 with ENOSYS, no syscall. */
+UTEST(fcntl, posix_fadvise_is_not_written) {
+  reset(0, 0);
+  ASSERT_EQ(-1, sut_posix_fadvise(3, 0, 0, POSIX_FADV_DONTNEED));
+  ASSERT_EQ(38 /* libc's ENOSYS, newlib's <errno.h> numbers it apart */,
+            sut_errno);
+  ASSERT_EQ(0u, trigger_supervisor_call_fake.call_count);
+}
+
+UTEST(fcntl, posix_fallocate_is_not_written) {
+  reset(0, 0);
+  ASSERT_EQ(-1, sut_posix_fallocate(3, 0, 4096));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0u, trigger_supervisor_call_fake.call_count);
 }

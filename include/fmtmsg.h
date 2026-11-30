@@ -95,7 +95,7 @@
 #ifdef __YASC__
 #pragma yasc import fmtmsg
 #else
-__yasc_unimplemented("fmtmsg is not written yet") int fmtmsg(long classification, char const * label, int severity, char const * text, char const * action, char const * tag);
+__yasc_unimplemented("fmtmsg is not written yet: use fprintf") int fmtmsg(long classification, char const * label, int severity, char const * text, char const * action, char const * tag);
 #endif
 
 #endif

@@ -1,0 +1,87 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module time.timer;
+
+/* Per-process timers of <time.h> (POSIX.1-2024): the kernel has none, so every
+ * function is a stub marked @unimplemented.  A part of the `time` umbrella
+ * (time.yc), whose C header holds it. */
+
+export public {
+  import sys._time: clockid_t, timespec;
+  import sys.types: timer_t;
+  import signal: sigval, sigevent;
+
+  struct itimerspec {
+    struct timespec it_interval;
+    struct timespec it_value;
+  };
+
+  /* timer_settime() and clock_nanosleep() */
+  constexpr int TIMER_ABSTIME = 1;
+
+  /* --- timers --- */
+  @unimplemented("the kernel has no per-process timers")
+  int timer_create(clockid_t clockid, inout struct sigevent *?evp,
+                   ?out timer_t *timerid);
+  @unimplemented("the kernel has no per-process timers")
+  int timer_delete(timer_t timerid);
+  @unimplemented("the kernel has no per-process timers")
+  int timer_getoverrun(timer_t timerid);
+  @unimplemented("the kernel has no per-process timers")
+  int timer_gettime(timer_t timerid, ?out struct itimerspec *value);
+  @unimplemented("the kernel has no per-process timers")
+  int timer_settime(timer_t timerid, int flags, struct itimerspec *value,
+                    ?out struct itimerspec *?ovalue);
+}
+
+import errno *;
+
+int timer_create(clockid_t clockid, inout struct sigevent *?evp,
+                 ?out timer_t *timerid) {
+  unused(clockid, evp, timerid);
+  errno = ENOSYS;
+  return -1;
+}
+
+int timer_delete(timer_t timerid) {
+  unused(timerid);
+  errno = ENOSYS;
+  return -1;
+}
+
+int timer_getoverrun(timer_t timerid) {
+  unused(timerid);
+  errno = ENOSYS;
+  return -1;
+}
+
+int timer_gettime(timer_t timerid, ?out struct itimerspec *value) {
+  unused(timerid, value);
+  errno = ENOSYS;
+  return -1;
+}
+
+int timer_settime(timer_t timerid, int flags, struct itimerspec *value,
+                  ?out struct itimerspec *?ovalue) {
+  unused(timerid, flags, value, ovalue);
+  errno = ENOSYS;
+  return -1;
+}

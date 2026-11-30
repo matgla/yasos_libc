@@ -1,0 +1,26 @@
+# <aio.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/aio.h.html
+struct aiocb
+off_t
+pthread_attr_t
+size_t
+ssize_t
+struct timespec
+struct sigevent
+union sigval
+AIO_ALLDONE
+AIO_CANCELED
+AIO_NOTCANCELED
+LIO_NOP
+LIO_NOWAIT
+LIO_READ
+LIO_WAIT
+LIO_WRITE
+aio_cancel
+aio_error
+aio_fsync                       # [FSC]
+aio_read
+aio_return
+aio_suspend
+aio_write
+lio_listio

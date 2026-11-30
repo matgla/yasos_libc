@@ -20,5 +20,13 @@
 
 module sys.un;
 
+/* <sys/un.h> (POSIX.1-2024): local socket addresses. */
+
 export public {
+  import netinet.in: sa_family_t;
+
+  struct sockaddr_un {
+    sa_family_t sun_family; /* AF_UNIX */
+    char sun_path[108];     /* Linux's size */
+  };
 }

@@ -22,7 +22,6 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_WORDEXP_H
 #define YASC_MODULE_WORDEXP_H
-#include <stddef.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -39,6 +38,7 @@
 #endif
 #endif
 #endif
+
 
 #define WRDE_DOOFFS 0x01
 #define WRDE_APPEND 0x02
@@ -68,11 +68,15 @@
 #ifdef __YASC__
 #pragma yasc import wordexp
 #else
-typedef struct wordexp {
+typedef __SIZE_TYPE__ size_t;
+#ifndef __yasc_def_wordexp_wordexp_t
+#define __yasc_def_wordexp_wordexp_t
+typedef struct {
   size_t we_wordc;
   char * * we_wordv;
   size_t we_offs;
 } wordexp_t;
+#endif
 __yasc_unimplemented("wordexp is not written yet") int wordexp(char const * words, wordexp_t * pwordexp, int flags) __attribute__((__nonnull__(1, 2)));
 __yasc_unimplemented("wordexp is not written yet") void wordfree(wordexp_t * pwordexp) __attribute__((__nonnull__(1)));
 #endif

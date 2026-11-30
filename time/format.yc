@@ -5,34 +5,58 @@
 
 module time.format;
 
-/* strftime() and strptime(): a part of the `time` umbrella (time.yc), whose C
- * header holds it. */
+/* Text of <time.h>: strftime(), strptime() and the stubs strftime_l() and
+ * getdate().  A part of the `time` umbrella (time.yc), whose C header holds
+ * it. */
 
 /* struct tm, and localtime_r()/mktime() for %s */
 import time.zone *;
 
+/* a macro header, not a module: ROREL */
 #include "../internal/rorel.h"
-#include <stdio.h>
-#include <stdlib.h>
 
-const char *ROREL const wday_ab[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+const char *ROREL const wday_ab[] =
+    {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
 const char *ROREL const wday[] = {"Sunday", "Monday", "Tuesday", "Wednesday",
-                                         "Thursday", "Friday", "Saturday"};
+                                  "Thursday", "Friday", "Saturday"};
 const char *ROREL const mon_ab[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
-                                           "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+                                    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
 const char *ROREL const mon[] = {"January", "February", "March", "April",
-                                        "May", "June", "July", "August",
-                                        "September", "October", "November", "December"};
+                                 "May", "June", "July", "August",
+                                 "September", "October", "November", "December"};
 
 export public {
-  long strftime(out char s[n], size_t n, char *f, struct tm *tm);
+  import stddef: size_t;
+  import locale: locale_t;
+
+  /* getdate()'s error number */
+  int getdate_err;
+
+  /* --- text --- */
+  size_t strftime(out char s[n], size_t n, char *f, struct tm *tm);
+  @unimplemented("there is one locale: use strftime()")
+  size_t strftime_l(?out char s[?maxsize], size_t maxsize, char *format,
+                    struct tm *timeptr, locale_t locale);
   char *?borrows(s) strptime(char *s, char *fmt, inout struct tm *tm);
+  @unimplemented("use strptime()")
+  struct tm *?borrows(static) getdate(char *string);
 }
 
-char *borrows(d) putstr(inout char *d, char *s) {
-  while (*s)
-    *d++ = *s++;
-  return d;
+import errno *;
+
+int getdate_err;
+
+size_t strftime_l(?out char s[?maxsize], size_t maxsize, char *format,
+                  struct tm *timeptr, locale_t locale) {
+  unused(s, maxsize, format, timeptr, locale);
+  errno = ENOSYS;
+  return 0;
+}
+
+struct tm *?borrows(static) getdate(char *string) {
+  unused(string);
+  errno = ENOSYS;
+  return nullptr;
 }
 
 char *borrows(s) puti(inout char *s, unsigned long n, int wid, int zpad) {
@@ -82,147 +106,177 @@ char *borrows(s) puttz(inout char *s, struct tm *tm) {
   return s;
 }
 
-long strftime(out char s[n], size_t n, char *f, struct tm *tm) {
-  int val;
-  char *beg = s;
-  char *e = s + n;
-  while (s + 1 < e && *f) {
+/* Nothing is written past S's N bytes: each conversion is made apart (TMP, or
+   a name) and copied in.  A result that does not fit with its NUL is 0, and S
+   then holds the empty string; with N 0 nothing is written at all. */
+size_t strftime(out char s[n], size_t n, char *f, struct tm *tm) {
+  if (!n)
+    return 0;
+  size_t len = 0;
+  while (*f) {
+    char tmp[24] = {}; /* a number: the longest is %s's */
+    const char *text = tmp;
+    const char *?sub = nullptr; /* a conversion that is a format itself */
+    int val;
     char c = *f++;
     if (c != '%') {
-      *s++ = c;
+      tmp[0] = c;
+    } else {
+      if (!*f)
+        break;
+      /* a name for a field out of its range: "?" */
+      const int wd = tm->tm_wday >= 0 && tm->tm_wday < 7 ? tm->tm_wday : -1;
+      const int mo = tm->tm_mon >= 0 && tm->tm_mon < 12 ? tm->tm_mon : -1;
+      switch (*f++) {
+      case '%':
+        tmp[0] = '%';
+        break;
+      case 'a':
+        text = wd < 0 ? "?" : wday_ab[wd];
+        break;
+      case 'A':
+        text = wd < 0 ? "?" : wday[wd];
+        break;
+      case 'b':
+      case 'h':
+        text = mo < 0 ? "?" : mon_ab[mo];
+        break;
+      case 'B':
+        text = mo < 0 ? "?" : mon[mo];
+        break;
+      // case 'c':
+      //   sub = "%b %a %d %k:%M:%S %Z %Y";
+      //   break;
+      case 'C':
+        @discard(puti(tmp,
+                      cast<int(unsigned long)>((1900 + tm->tm_year) / 100), 2,
+                      1));
+        break;
+      case 'd':
+        @discard(puti(tmp, cast<int(unsigned long)>(tm->tm_mday), 2, 1));
+        break;
+      case 'D':
+      case 'x': /* the C locale's date */
+        sub = "%m/%d/%y";
+        break;
+      case 'e':
+        @discard(puti(tmp, cast<int(unsigned long)>(tm->tm_mday), 2, 0));
+        break;
+      case 'F':
+        /* ISO 8601, which is what %F means -- dashes, not slashes. `ls -l`
+           uses it for every timestamp it prints, so the slashes were visible
+           on every long listing the system has ever produced. */
+        sub = "%Y-%m-%d";
+        break;
+      case 'H':
+      case 'k':
+        @discard(puti(tmp, cast<int(unsigned long)>(tm->tm_hour), 2, 1));
+        break;
+      case 'I':
+        val = tm->tm_hour > 12 ? tm->tm_hour - 12 : tm->tm_hour;
+        @discard(puti(tmp, cast<int(unsigned long)>(val ? val : 12), 2, 1));
+        break;
+      case 'j':
+        @discard(puti(tmp, cast<int(unsigned long)>(tm->tm_yday + 1), 3, 1));
+        break;
+      case 'm':
+        @discard(puti(tmp, cast<int(unsigned long)>(tm->tm_mon + 1), 2, 1));
+        break;
+      case 'M':
+        @discard(puti(tmp, cast<int(unsigned long)>(tm->tm_min), 2, 1));
+        break;
+      case 'n':
+        tmp[0] = '\n';
+        break;
+      case 'p':
+        text = tm->tm_hour >= 12 ? "PM" : "AM";
+        break;
+      case 'P':
+        text = tm->tm_hour >= 12 ? "pm" : "am";
+        break;
+      case 'r':
+        sub = "%I:%M:%S %p";
+        break;
+      case 'R':
+        sub = "%H:%M";
+        break;
+      case 's':
+        /* Seconds since the epoch. mktime() is the inverse of the localtime()
+           that produced `tm`, timezone included. toybox's `date` asks for this
+           with a bare "%s" and treats a zero-length result as a bad format, so
+           its absence made `date +%s` an error rather than a missing field. */
+        {
+          /* mktime normalises what it is given; the caller's tm is not ours */
+          struct tm t = *tm;
+          @discard(putul(tmp, cast<trunc(unsigned long)>(mktime(&t))));
+        }
+        break;
+      case 'S':
+        @discard(puti(tmp, cast<int(unsigned long)>(tm->tm_sec), 2, 1));
+        break;
+      case 't':
+        tmp[0] = '\t';
+        break;
+      case 'T':
+        sub = "%H:%M:%S";
+        break;
+      case 'u':
+        @discard(puti(tmp,
+                      cast<int(unsigned long)>(tm->tm_wday ? tm->tm_wday : 7),
+                      1, 0));
+        break;
+      case 'w':
+        @discard(puti(tmp, cast<int(unsigned long)>(tm->tm_wday), 1, 0));
+        break;
+      // case 'X':
+      //   sub = "%k:%M:%S";
+      //   break;
+      case 'y':
+        @discard(
+            puti(tmp, cast<int(unsigned long)>(tm->tm_year % 100), 2, 1));
+        break;
+      case 'Y':
+        @discard(
+            puti(tmp, cast<int(unsigned long)>(1900 + tm->tm_year), 4, 1));
+        break;
+      case 'z':
+        @discard(puttz(tmp, tm));
+        break;
+      case 'Z':
+        /* tm_zone, which localtime() points at the zone's abbreviation; a
+           struct tm put together by hand has none, and gets the current zone's
+           name for its tm_isdst. */
+        if (tm->tm_zone) {
+          text = tm->tm_zone;
+        } else {
+          tzset();
+          text = tzname[tm->tm_isdst > 0];
+        }
+        break;
+      default:
+        break;
+      }
+    }
+    if (sub) {
+      /* never empty: 0 says it did not fit */
+      const size_t got = strftime(s + len, n - len, sub, tm);
+      if (!got) {
+        s[0] = '\0';
+        return 0;
+      }
+      len += got;
       continue;
     }
-    c = *f++;
-    switch (c) {
-    case '%':
-      *s++ = '%';
-      break;
-    case 'a':
-      s = putstr(s, wday_ab[tm->tm_wday]);
-      break;
-    case 'A':
-      s = putstr(s, wday[tm->tm_wday]);
-      break;
-    case 'b':
-    case 'h':
-      s = putstr(s, mon_ab[tm->tm_mon]);
-      break;
-    case 'B':
-      s = putstr(s, mon[tm->tm_mon]);
-      break;
-    // case 'c':
-    //   s += strftime(s, e - s, "%b %a %d %k:%M:%S %Z %Y", tm);
-    //   break;
-    case 'C':
-      s = puti(s, cast<int(unsigned long)>((1900 + tm->tm_year) / 100), 2, 1);
-      break;
-    case 'd':
-      s = puti(s, cast<int(unsigned long)>(tm->tm_mday), 2, 1);
-      break;
-    case 'D':
-      s += strftime(s, cast<int(unsigned long)>(e - s), "%m/%d/%y", tm);
-      break;
-    case 'e':
-      s = puti(s, cast<int(unsigned long)>(tm->tm_mday), 2, 0);
-      break;
-    case 'F':
-      /* ISO 8601, which is what %F means -- dashes, not slashes. `ls -l` uses
-         it for every timestamp it prints, so the slashes were visible on every
-         long listing the system has ever produced. */
-      s += strftime(s, cast<int(unsigned long)>(e - s), "%Y-%m-%d", tm);
-      break;
-    case 'H':
-      s = puti(s, cast<int(unsigned long)>(tm->tm_hour), 2, 1);
-      break;
-    case 'I':
-      val = tm->tm_hour > 12 ? tm->tm_hour - 12 : tm->tm_hour;
-      s = puti(s, cast<int(unsigned long)>(val ? val : 12), 2, 1);
-      break;
-    case 'j':
-      s = puti(s, cast<int(unsigned long)>(tm->tm_yday + 1), 3, 1);
-      break;
-    case 'k':
-      s = puti(s, cast<int(unsigned long)>(tm->tm_hour), 2, 1);
-      break;
-    case 'm':
-      s = puti(s, cast<int(unsigned long)>(tm->tm_mon + 1), 2, 1);
-      break;
-    case 'M':
-      s = puti(s, cast<int(unsigned long)>(tm->tm_min), 2, 1);
-      break;
-    case 'n':
-      *s++ = '\n';
-      break;
-    case 'p':
-      s = putstr(s, tm->tm_hour >= 12 ? "PM" : "AM");
-      break;
-    case 'P':
-      s = putstr(s, tm->tm_hour >= 12 ? "pm" : "am");
-      break;
-    case 'r':
-      s += strftime(s, cast<int(unsigned long)>(e - s), "%I:%M:%S %p", tm);
-      break;
-    case 'R':
-      s += strftime(s, cast<int(unsigned long)>(e - s), "%H:%M", tm);
-      break;
-    case 's':
-      /* Seconds since the epoch. mktime() is the inverse of the localtime()
-         that produced `tm`, timezone included. toybox's `date` asks for this
-         with a bare "%s" and treats a zero-length result as a bad format, so
-         its absence made `date +%s` an error rather than a missing field. */
-      {
-        /* mktime normalises what it is given; the caller's tm is not ours */
-        struct tm t = *tm;
-        s = putul(s, cast<trunc(unsigned long)>(mktime(&t)));
+    while (*text) {
+      if (len + 1 >= n) {
+        s[0] = '\0';
+        return 0;
       }
-      break;
-    case 'S':
-      s = puti(s, cast<int(unsigned long)>(tm->tm_sec), 2, 1);
-      break;
-    case 't':
-      *s++ = '\t';
-      break;
-    case 'T':
-      s += strftime(s, cast<int(unsigned long)>(e - s), "%H:%M:%S", tm);
-      break;
-    case 'u':
-      s = puti(s, cast<int(unsigned long)>(tm->tm_wday ? tm->tm_wday : 7), 1, 0);
-      break;
-    case 'w':
-      s = puti(s, cast<int(unsigned long)>(tm->tm_wday), 1, 0);
-      break;
-    case 'x':
-      s += strftime(s, cast<int(unsigned long)>(e - s), "%b %a %d", tm);
-      break;
-    // case 'X':
-    //   s += strftime(s, e - s, "%k:%M:%S", tm);
-    //   break;
-    case 'y':
-      s = puti(s, cast<int(unsigned long)>(tm->tm_year % 100), 2, 1);
-      break;
-    case 'Y':
-      s = puti(s, cast<int(unsigned long)>(1900 + tm->tm_year), 4, 1);
-      break;
-    case 'z':
-      s = puttz(s, tm);
-      break;
-    case 'Z':
-      /* tm_zone, which localtime() points at the zone's abbreviation; a
-         struct tm put together by hand has none, and gets the current zone's
-         name for its tm_isdst. */
-      if (tm->tm_zone) {
-        s = putstr(s, tm->tm_zone);
-      } else {
-        tzset();
-        s = putstr(s, tzname[tm->tm_isdst > 0]);
-      }
-      break;
-    default:
-      break;
+      s[len++] = *text++;
     }
   }
-  *s = '\0';
-  return s - beg;
+  s[len] = '\0';
+  return len;
 }
 
 /* --- strptime -------------------------------------------------------------
@@ -269,8 +323,9 @@ char *?borrows(s) sp_num(char *?s, int width, int lo, int hi, ?out int *value) {
 
 /* One of `n` names, full or abbreviated (`abbr`), any case; the longest
    match wins, so "Mar" does not stop short of "March". */
-char *?borrows(s) sp_name(char *?s, char *ROREL * full, char *ROREL * abbr, int n,
-                                 ?out int *value) {
+char *?borrows(s) sp_name(char *?s, char *ROREL * full, char *ROREL * abbr,
+                          int n,
+                          ?out int *value) {
   if (!s) {
     return nullptr;
   }
@@ -308,7 +363,7 @@ long sp_days(long y, int m, int d) {
 }
 
 char *?borrows(s) sp_parse(char *?s, char *f, inout struct tm *tm,
-                                  inout struct strptime_state *st) {
+                           inout struct strptime_state *st) {
   int v = 0;
   while (*f) {
     if (sp_space(*f)) {
@@ -541,7 +596,8 @@ char *?borrows(s) sp_parse(char *?s, char *f, inout struct tm *tm,
 }
 
 char *?borrows(s) strptime(char *s, char *fmt, inout struct tm *tm) {
-  static const unsigned short ydays[] = {0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334};
+  static const unsigned short ydays[] =
+      {0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334};
   struct strptime_state st = {0};
   const char *?end = sp_parse(s, fmt, tm, &st);
   if (!end)
@@ -552,7 +608,8 @@ char *?borrows(s) strptime(char *s, char *fmt, inout struct tm *tm) {
   if (st.have_century) {
     tm->tm_year = st.have_y ? st.century * 100 + st.year_in_century - 1900 : (st.century - 19) * 100;
   } else if (st.have_y) {
-    tm->tm_year = st.year_in_century < 69 ? st.year_in_century + 100 : st.year_in_century;
+    tm->tm_year =
+        st.year_in_century < 69 ? st.year_in_century + 100 : st.year_in_century;
   }
   if (st.want_xday) {
     long year = 1900L + tm->tm_year;
@@ -564,7 +621,8 @@ char *?borrows(s) strptime(char *s, char *fmt, inout struct tm *tm) {
       if (!st.have_mon)
         tm->tm_mon = m;
       if (!st.have_mday)
-        tm->tm_mday = tm->tm_yday - ydays[tm->tm_mon] - (tm->tm_mon > 1 && sp_leap(year)) + 1;
+        tm->tm_mday = tm->tm_yday - ydays[tm->tm_mon] - (tm->tm_mon > 1 &&
+                                                         sp_leap(year)) + 1;
       st.have_mon = st.have_mday = 1;
     }
     if (tm->tm_mon >= 0 && tm->tm_mon <= 11) {
@@ -572,7 +630,8 @@ char *?borrows(s) strptime(char *s, char *fmt, inout struct tm *tm) {
       if (!st.have_wday)
         tm->tm_wday = cast<int(int)>(((days + 4) % 7 + 7) % 7);
       if (!st.have_yday)
-        tm->tm_yday = ydays[tm->tm_mon] + (tm->tm_mon > 1 && sp_leap(year)) + tm->tm_mday - 1;
+        tm->tm_yday = ydays[tm->tm_mon] + (tm->tm_mon > 1 &&
+                                           sp_leap(year)) + tm->tm_mday - 1;
     }
   }
   return end;

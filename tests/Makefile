@@ -18,14 +18,11 @@ MODULE_SRCS := $(shell $(MAKE) -C .. -s --no-print-directory module-sources 2>/d
 
 # Tests of functions a yasc source defines, themselves regular C: the host's
 # libc_sut.a has none of them (gcc leaves the .yc sources out), so they run
-# on QEMU only.  strto_tests: strto*/atoi/atol are atoi.yc's; math_runtime_tests:
-# fmaxl and ilogb* are math_runtime.yc's; reallocarray_tests: reallocarray is
-# reallocarray.yc's; sscanf_tests: the scanf family and the stream's read side
+# on QEMU only.  strto_tests: strto*/atoi/atol are atoi.yc's;
+# reallocarray_tests: reallocarray is reallocarray.yc's; sscanf_tests: the scanf family and the stream's read side
 # (fgetc/fgets/fread/feof/getline) are the scanf module's; env_tests: getenv/setenv/unsetenv/putenv
-# and environ are stdlib.yc's; regex_tests: regcomp/regexec/regerror/regfree are
-# regex.yc's (its expectations were checked against glibc: see the file);
-# bitops_tests: ffs/ffsl/ffsll are strings.yc's.
-HOST_SKIP = strto_tests math_runtime_tests reallocarray_tests sscanf_tests env_tests regex_tests bitops_tests
+# and environ are stdlib.yc's; bitops_tests: ffs/ffsl/ffsll are strings.yc's.
+HOST_SKIP = strto_tests reallocarray_tests sscanf_tests env_tests bitops_tests
 
 SRCS = $(filter-out $(addsuffix .c,$(STANDALONE) $(HOST_SKIP)) qemu_shim.c qemu_suite.sh, $(wildcard *.c))
 OBJS = $(patsubst %.c, build/%.o, $(SRCS))

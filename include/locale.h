@@ -47,13 +47,13 @@
 #define LC_MONETARY 4
 #define LC_MESSAGES 5
 #define LC_ALL 6
-#define LC_NUMERIC_MASK 1 << LC_NUMERIC
-#define LC_CTYPE_MASK 1 << LC_CTYPE
-#define LC_TIME_MASK 1 << LC_TIME
-#define LC_COLLATE_MASK 1 << LC_COLLATE
-#define LC_MONETARY_MASK 1 << LC_MONETARY
-#define LC_MESSAGES_MASK 1 << LC_MESSAGES
-#define LC_ALL_MASK (1 << LC_ALL) - 1
+#define LC_NUMERIC_MASK (1 << LC_NUMERIC)
+#define LC_CTYPE_MASK (1 << LC_CTYPE)
+#define LC_TIME_MASK (1 << LC_TIME)
+#define LC_COLLATE_MASK (1 << LC_COLLATE)
+#define LC_MONETARY_MASK (1 << LC_MONETARY)
+#define LC_MESSAGES_MASK (1 << LC_MESSAGES)
+#define LC_ALL_MASK ((1 << LC_ALL) - 1)
 #define LC_GLOBAL_LOCALE 255
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr LC_NUMERIC
@@ -77,6 +77,8 @@
 #pragma yasc import locale
 #else
 typedef unsigned char locale_t;
+#ifndef __yasc_def_locale_lconv
+#define __yasc_def_locale_lconv
 struct lconv {
   char * currency_symbol;
   char * decimal_point;
@@ -103,6 +105,7 @@ struct lconv {
   char p_sign_posn;
   char * thousands_sep;
 };
+#endif
 char * setlocale(int category, char const * locale);
 struct lconv * localeconv(void);
 __yasc_unimplemented("only the C locale: no locale objects") locale_t newlocale(int category_mask, char const * locale, locale_t base) __attribute__((__nonnull__(2)));

@@ -1,0 +1,87 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module stdio.print;
+
+/* The write side of <stdio.h> (POSIX.1-2024): characters, strings, blocks and
+ * the printf family.  A part of the `stdio` umbrella (stdio.yc), whose C
+ * header holds it.  Written in C (stdio/stream.c), so most functions are C
+ * declarations here; what is not written yet is a stub marked
+ * @unimplemented. */
+
+/* a macro header: the C declarations below are written with its __yl_* words */
+#include <sys/_attrs.h>
+
+export public {
+  import stdarg: va_list;
+  import stddef: size_t;
+  import stdio.file: FILE;
+
+  /* the most characters printf writes for a NaN, padding aside: "+nan" */
+  constexpr int _PRINTF_NAN_LEN_MAX = 4;
+
+#pragma tcc c_begin
+  /* --- characters, strings and blocks --- */
+  int fputc(int c, FILE *fp) __yl_nonnull(2) __yl_discard;
+  int putchar(int c) __yl_discard;
+  int fputs(const char *s, FILE *fp) __yl_nonnull(1, 2) __yl_discard;
+  int puts(const char *s) __yl_nonnull(1) __yl_discard;
+  size_t fwrite(const void *s, size_t sz, size_t n, FILE *fp) __yl_nonnull(4);
+  void perror(const char *s);
+
+  /* --- formatted output --- */
+  int printf(const char *fmt, ...) __yl_nonnull(1) __yl_discard;
+  int vprintf(const char *fmt, va_list ap) __yl_nonnull(1) __yl_discard;
+  int fprintf(FILE *fp, const char *fmt, ...) __yl_nonnull(1, 2) __yl_discard;
+  int vfprintf(FILE *fp, const char *fmt, va_list ap) __yl_nonnull(1,
+                                                                   2) __yl_discard;
+  int sprintf(char *dst, const char *fmt, ...) __yl_nonnull(1,
+                                                            2) __yl_unsafe(
+                                                                "nothing bounds the output");
+  int vsprintf(char *dst, const char *fmt, va_list ap) __yl_nonnull(1,
+                                                                    2) __yl_unsafe("nothing bounds the output");
+#pragma tcc c_end
+
+  /* C allows putc to be a macro (it was one here): fputc by another name */
+  alias int putc(int c, inout FILE *fp) = fputc;
+  /* at most SZ bytes of DST, the NUL included; DST may be null with SZ 0 */
+  int snprintf(out char dst[?sz], size_t sz, char *fmt, ...);
+  int vsnprintf(out char dst[?sz], size_t sz, char *fmt, va_list ap);
+  int dprintf(int view fildes, char *format, ...) __yl_discard;
+  int vdprintf(int view fildes, char *format, va_list ap);
+  @unimplemented("use snprintf() into your own buffer")
+  int asprintf(?out char *?*strp, char *fmt, ...);
+  @unimplemented("use vsnprintf() into your own buffer")
+  int vasprintf(?out char *?*strp, char *fmt, va_list ap);
+}
+
+import errno *;
+
+int asprintf(?out char *?*strp, char *fmt, ...) {
+  unused(strp, fmt);
+  errno = ENOSYS;
+  return -1;
+}
+
+int vasprintf(?out char *?*strp, char *fmt, va_list ap) {
+  unused(strp, fmt, ap);
+  errno = ENOSYS;
+  return -1;
+}

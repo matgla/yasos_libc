@@ -43,7 +43,8 @@ lc.locale_t sut_newlocale(int category_mask, char *locale, lc.locale_t base);
 lc.locale_t sut_duplocale(lc.locale_t locale);
 void sut_freelocale(lc.locale_t locale);
 lc.locale_t sut_uselocale(lc.locale_t locale);
-const char *?borrows(static) sut_getlocalename_l(int category, lc.locale_t locale);
+const char *?borrows(static) sut_getlocalename_l(int category,
+                                                 lc.locale_t locale);
 
 /* utest cannot print a plain char */
 static int number(char c) {
@@ -59,13 +60,14 @@ UTEST(locale, setlocale_queries_and_sets_the_c_locale) {
     ASSERT_TRUE(is_c(sut_setlocale(category, nullptr)));
     ASSERT_TRUE(is_c(sut_setlocale(category, "C")));
     ASSERT_TRUE(is_c(sut_setlocale(category, "POSIX")));
-    ASSERT_TRUE(is_c(sut_setlocale(category, "C.UTF-8")));
     ASSERT_TRUE(is_c(sut_setlocale(category, "")));
   }
 }
 
 UTEST(locale, setlocale_refuses_what_it_does_not_have) {
   ASSERT_TRUE(sut_setlocale(lc.LC_ALL, "en_US.UTF-8") == nullptr);
+  /* the C locale is single-byte */
+  ASSERT_TRUE(sut_setlocale(lc.LC_CTYPE, "C.UTF-8") == nullptr);
   ASSERT_TRUE(sut_setlocale(lc.LC_CTYPE, "c") == nullptr);
   ASSERT_TRUE(sut_setlocale(lc.LC_CTYPE, "C ") == nullptr);
   ASSERT_TRUE(sut_setlocale(-1, "C") == nullptr);

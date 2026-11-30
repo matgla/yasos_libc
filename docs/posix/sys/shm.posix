@@ -1,0 +1,16 @@
+# <sys/shm.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/sys_shm.h.html
+SHM_RDONLY
+SHM_RND
+SHMLBA
+intptr_t
+shmatt_t
+struct shmid_ds
+pid_t
+size_t
+time_t
+shmat
+shmctl
+shmdt
+shmget
+SHM_FAILED

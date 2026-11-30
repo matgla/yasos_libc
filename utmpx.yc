@@ -24,8 +24,8 @@ module utmpx;
  * yet: the system keeps no such database. */
 
 export public {
-#include <sys/types.h>
-#include <sys/_time.h>
+  import sys.types: pid_t;
+  import sys._time: timeval;
 
   struct utmpx {
     char ut_user[32];
@@ -46,7 +46,7 @@ export public {
   constexpr short USER_PROCESS = 7;
   constexpr short DEAD_PROCESS = 8;
 
-  /* the entries live in one static buffer, overwritten by the next call */
+  /* --- the database --- */
   @unimplemented("there is no user accounting database")
   void setutxent(void);
   @unimplemented("there is no user accounting database")
@@ -68,16 +68,19 @@ void setutxent(void) {}
 void endutxent(void) {}
 
 struct utmpx *?borrows(static) getutxent(void) {
+  errno = ENOSYS;
   return nullptr;
 }
 
 struct utmpx *?borrows(static) getutxid(struct utmpx *id) {
   unused(id);
+  errno = ENOSYS;
   return nullptr;
 }
 
 struct utmpx *?borrows(static) getutxline(struct utmpx *line) {
   unused(line);
+  errno = ENOSYS;
   return nullptr;
 }
 

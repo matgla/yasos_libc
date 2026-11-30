@@ -18,12 +18,20 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+/* sys.types: */
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
 /* C header of yasc module utmpx (utmpx.yc), written by tcc -fmodule-header.
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_UTMPX_H
 #define YASC_MODULE_UTMPX_H
+#include <stdint.h>
+#include <stddef.h>
+#include <endian.h>
 #include <sys/types.h>
-#include <sys/_time.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -40,6 +48,7 @@
 #endif
 #endif
 #endif
+
 
 #define EMPTY 0
 #define BOOT_TIME 2
@@ -63,6 +72,16 @@
 #ifdef __YASC__
 #pragma yasc import utmpx
 #else
+typedef int32_t pid_t;
+#ifndef __yasc_def_sys__time_timeval
+#define __yasc_def_sys__time_timeval
+typedef struct timeval {
+  time_t tv_sec;
+  suseconds_t tv_usec;
+} timeval;
+#endif
+#ifndef __yasc_def_utmpx_utmpx
+#define __yasc_def_utmpx_utmpx
 struct utmpx {
   char ut_user[32];
   char ut_id[4];
@@ -71,6 +90,7 @@ struct utmpx {
   short ut_type;
   struct timeval ut_tv;
 };
+#endif
 __yasc_unimplemented("there is no user accounting database") void setutxent(void);
 __yasc_unimplemented("there is no user accounting database") void endutxent(void);
 __yasc_unimplemented("there is no user accounting database") struct utmpx * getutxent(void);

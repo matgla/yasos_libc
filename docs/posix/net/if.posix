@@ -1,0 +1,9 @@
+# <net/if.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/net_if.h.html
+struct if_nameindex
+IF_NAMESIZE
+if_freenameindex
+if_indextoname
+if_nameindex
+if_nametoindex
+# check: NULL

@@ -20,223 +20,37 @@
 
 module threads;
 
-/* <threads.h> (C17 7.26, POSIX.1-2024): C threads, over the <pthread.h>
- * types.  Not written yet: the kernel runs one thread per process, so
- * thrd_create fails and the locks fail with thrd_error; call_once runs its
- * function once and thrd_exit ends the process. */
+/* <threads.h> (C17 7.26, POSIX.1-2024), an umbrella module: it re-exports, by
+ * name, what the standards put in <threads.h> from the parts that define it
+ * (threads/), and its C header declares those, after <time.h>.  C threads,
+ * over the <pthread.h> types of <sys/types.h>.
+ *
+ * The kernel runs one thread per process.  thrd_current, thrd_equal,
+ * thrd_yield, thrd_exit and call_once work; everything else is a stub marked
+ * @unimplemented (each call warns, -Wunimplemented-call) that fails with
+ * thrd_error (thrd_sleep: -2), returns null, or does nothing.
+ *
+ * A module below <threads.h> imports the part it needs instead of the
+ * umbrella. */
 
 export public {
-#include <sys/types.h>
-#include <sys/_time.h>
+  import time;
+  import sys.types: pthread_t;
+  import threads.thread: thrd_t, thrd_start_t, thrd_success, thrd_busy,
+                         thrd_error, thrd_nomem, thrd_timedout, thrd_create,
+                         thrd_current, thrd_detach, thrd_equal, thrd_exit,
+                         thrd_join, thrd_sleep, thrd_yield;
+  import threads.once: once_flag, ONCE_FLAG_INIT, call_once;
+  import threads.mutex: mtx_t, mtx_plain, mtx_recursive, mtx_timed, mtx_init,
+                        mtx_destroy, mtx_lock, mtx_timedlock, mtx_trylock,
+                        mtx_unlock;
+  import threads.cond: cnd_t, cnd_init, cnd_destroy, cnd_signal, cnd_broadcast,
+                       cnd_wait, cnd_timedwait;
+  import threads.tss: tss_t, tss_dtor_t, TSS_DTOR_ITERATIONS, tss_create,
+                      tss_delete, tss_get, tss_set;
 
-  typedef pthread_t thrd_t;
-  typedef pthread_once_t once_flag;
-  typedef pthread_mutex_t mtx_t;
-  typedef pthread_cond_t cnd_t;
-  typedef pthread_key_t tss_t;
-  typedef int (*thrd_start_t)(inout void *?arg);
-  typedef void (*tss_dtor_t)(inout void *?val);
-
-  /* mtx_init() types */
-  constexpr int mtx_plain = 0;
-  constexpr int mtx_recursive = 1;
-  constexpr int mtx_timed = 2;
-
-  /* results */
-  constexpr int thrd_success = 0;
-  constexpr int thrd_busy = 1;
-  constexpr int thrd_error = 2;
-  constexpr int thrd_nomem = 3;
-  constexpr int thrd_timedout = 4;
-
-  /* tss_delete runs a destructor at most this often per thread */
-  constexpr int TSS_DTOR_ITERATIONS = 4;
-
-  /* --- threads --- */
-  @unimplemented("threads are not written yet")
-  int thrd_create(?out thrd_t *thr, thrd_start_t func, inout void *?arg);
-  @unimplemented("threads are not written yet")
-  thrd_t thrd_current(void);
-  @unimplemented("threads are not written yet")
-  int thrd_detach(thrd_t thr);
-  @unimplemented("threads are not written yet")
-  int thrd_equal(thrd_t thr0, thrd_t thr1);
-  @unimplemented("threads are not written yet")
-  @noreturn void thrd_exit(int res);
-  @unimplemented("threads are not written yet")
-  int thrd_join(thrd_t thr, ?out int *?res);
-  @unimplemented("threads are not written yet")
-  int thrd_sleep(struct timespec *duration, ?out struct timespec *?remaining);
-  @unimplemented("threads are not written yet")
-  void thrd_yield(void);
-
-  /* --- once --- */
-  @unimplemented("threads are not written yet")
-  void call_once(inout once_flag *flag, void (*func)(void));
-
-  /* --- mutexes --- */
-  @unimplemented("threads are not written yet")
-  int mtx_init(?out mtx_t *mtx, int type);
-  @unimplemented("threads are not written yet")
-  void mtx_destroy(inout mtx_t *mtx);
-  @unimplemented("threads are not written yet")
-  int mtx_lock(inout mtx_t *mtx);
-  @unimplemented("threads are not written yet")
-  int mtx_timedlock(inout mtx_t *mtx, struct timespec *ts);
-  @unimplemented("threads are not written yet")
-  int mtx_trylock(inout mtx_t *mtx);
-  @unimplemented("threads are not written yet")
-  int mtx_unlock(inout mtx_t *mtx);
-
-  /* --- condition variables --- */
-  @unimplemented("threads are not written yet")
-  int cnd_init(?out cnd_t *cond);
-  @unimplemented("threads are not written yet")
-  void cnd_destroy(inout cnd_t *cond);
-  @unimplemented("threads are not written yet")
-  int cnd_signal(inout cnd_t *cond);
-  @unimplemented("threads are not written yet")
-  int cnd_broadcast(inout cnd_t *cond);
-  @unimplemented("threads are not written yet")
-  int cnd_wait(inout cnd_t *cond, inout mtx_t *mtx);
-  @unimplemented("threads are not written yet")
-  int cnd_timedwait(inout cnd_t *cond, inout mtx_t *mtx, struct timespec *ts);
-
-  /* --- thread-specific storage --- */
-  @unimplemented("threads are not written yet")
-  int tss_create(?out tss_t *key, tss_dtor_t dtor);
-  @unimplemented("threads are not written yet")
-  void tss_delete(tss_t key);
-  @unimplemented("threads are not written yet")
-  void *?borrows(static) tss_get(tss_t key);
-  @unimplemented("threads are not written yet")
-  int tss_set(tss_t key, inout void *?val);
-
-  constexpr once_flag ONCE_FLAG_INIT = {0};
+  /* a macro until C23 made it a keyword */
   constexpr if (!__cplusplus && __STDC_VERSION__ < 202311L) {
     alias thread_local = _Thread_local;
   }
-}
-
-import stdlib.process: exit;
-
-int thrd_create(?out thrd_t *thr, thrd_start_t func, inout void *?arg) {
-  unused(thr, func, arg);
-  return thrd_error;
-}
-
-thrd_t thrd_current(void) {
-  return 0;
-}
-
-int thrd_detach(thrd_t thr) {
-  unused(thr);
-  return thrd_error;
-}
-
-int thrd_equal(thrd_t thr0, thrd_t thr1) {
-  return thr0 == thr1;
-}
-
-@noreturn void thrd_exit(int res) {
-  unused(res);
-  exit(0); /* the only thread: the process ends */
-}
-
-int thrd_join(thrd_t thr, ?out int *?res) {
-  unused(thr, res);
-  return thrd_error;
-}
-
-int thrd_sleep(struct timespec *duration, ?out struct timespec *?remaining) {
-  unused(duration, remaining);
-  return -2;
-}
-
-void thrd_yield(void) {
-}
-
-void call_once(inout once_flag *flag, void (*func)(void)) {
-  /* one thread: the first call runs func */
-  if (!flag->__done) {
-    flag->__done = 1;
-    func();
-  }
-}
-
-int mtx_init(?out mtx_t *mtx, int type) {
-  unused(mtx, type);
-  return thrd_error;
-}
-
-void mtx_destroy(inout mtx_t *mtx) {
-  unused(mtx);
-}
-
-int mtx_lock(inout mtx_t *mtx) {
-  unused(mtx);
-  return thrd_error;
-}
-
-int mtx_timedlock(inout mtx_t *mtx, struct timespec *ts) {
-  unused(mtx, ts);
-  return thrd_error;
-}
-
-int mtx_trylock(inout mtx_t *mtx) {
-  unused(mtx);
-  return thrd_error;
-}
-
-int mtx_unlock(inout mtx_t *mtx) {
-  unused(mtx);
-  return thrd_error;
-}
-
-int cnd_init(?out cnd_t *cond) {
-  unused(cond);
-  return thrd_error;
-}
-
-void cnd_destroy(inout cnd_t *cond) {
-  unused(cond);
-}
-
-int cnd_signal(inout cnd_t *cond) {
-  unused(cond);
-  return thrd_error;
-}
-
-int cnd_broadcast(inout cnd_t *cond) {
-  unused(cond);
-  return thrd_error;
-}
-
-int cnd_wait(inout cnd_t *cond, inout mtx_t *mtx) {
-  unused(cond, mtx);
-  return thrd_error;
-}
-
-int cnd_timedwait(inout cnd_t *cond, inout mtx_t *mtx, struct timespec *ts) {
-  unused(cond, mtx, ts);
-  return thrd_error;
-}
-
-int tss_create(?out tss_t *key, tss_dtor_t dtor) {
-  unused(key, dtor);
-  return thrd_error;
-}
-
-void tss_delete(tss_t key) {
-  unused(key);
-}
-
-void *?borrows(static) tss_get(tss_t key) {
-  unused(key);
-  return nullptr;
-}
-
-int tss_set(tss_t key, inout void *?val) {
-  unused(key, val);
-  return thrd_error;
 }

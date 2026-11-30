@@ -21,7 +21,7 @@
  */
 
 #include "sys/klog.h"
-#include "sys/syscall.h"
+#include <private/internal/__syscall.h>
 
 int klog_ctl(int enable) {
   const klog_ctl_context context = {

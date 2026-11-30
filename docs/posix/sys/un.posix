@@ -1,0 +1,4 @@
+# <sys/un.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/sys_un.h.html
+struct sockaddr_un
+sa_family_t

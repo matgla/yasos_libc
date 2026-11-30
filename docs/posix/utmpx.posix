@@ -1,0 +1,19 @@
+# <utmpx.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/utmpx.h.html
+struct utmpx
+pid_t
+struct timeval
+EMPTY
+BOOT_TIME
+OLD_TIME
+NEW_TIME
+USER_PROCESS
+INIT_PROCESS
+LOGIN_PROCESS
+DEAD_PROCESS
+endutxent
+getutxent
+getutxid
+getutxline
+pututxline
+setutxent

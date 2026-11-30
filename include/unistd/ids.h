@@ -7,7 +7,9 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_UNISTD_IDS_H
 #define YASC_MODULE_UNISTD_IDS_H
-#include <sys/types.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <endian.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -25,9 +27,13 @@
 #endif
 #endif
 
+
 #ifdef __YASC__
 #pragma yasc import unistd.ids
 #else
+typedef __SIZE_TYPE__ size_t;
+typedef uint16_t gid_t;
+typedef uint16_t uid_t;
 uid_t getuid(void);
 uid_t geteuid(void);
 gid_t getgid(void);

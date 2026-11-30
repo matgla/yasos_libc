@@ -7,22 +7,35 @@ module time;
 
 /* <time.h>, an umbrella module (docs/porting_headers_to_modules.md): it
  * re-exports, by name, what C and POSIX.1-2024 put in <time.h> from the
- * parts that define it -- time.clock (clock, clock_gettime), time.zone (struct
- * tm, the zone, broken-down time), time.format (strftime, strptime) -- and
- * from syscalls (time, nanosleep: one syscall each, which libc's lower layers
- * need without the rest).  Its C header, include/time.h, written by `make
- * headers`, declares exactly those.
+ * parts that define it -- time.clock (clocks, sleeping), time.timer
+ * (per-process timers), time.zone (struct tm, the zone, broken-down time),
+ * time.format (strftime, strptime).  Its C header, include/time.h, written by
+ * `make headers`, declares those.  What is not written yet is a stub marked
+ * @unimplemented.
  *
- * A module below <time.h> -- syscalls, unistd.proc -- imports what it needs
- * from syscalls instead of the umbrella. */
+ * Beyond POSIX.1-2024, kept because programs use them: asctime_r and ctime_r
+ * (POSIX until 2017), timegm, and <sys/time.h>, which <time.h> has always
+ * brought.
+ *
+ * A module below <time.h> -- unistd.proc -- imports the part it needs
+ * (time.clock: nanosleep) instead of the umbrella. */
 
 export public {
   /* gettimeofday and its kin, which <time.h> has always brought */
-#include <sys/time.h>
-  import syscalls: time, nanosleep;
-  import time.clock: clock_t, clock, clock_gettime;
+  import sys.time;
+  import stddef; /* NULL: <time.h> shall define it, per <stddef.h> */
+  import stddef: size_t;
+  import sys.types: pid_t, time_t, timer_t;
+  import sys._time: clockid_t, timespec;
+  import locale: locale_t;
+  import signal: sigval, sigevent;
+  import time.clock: CLOCKS_PER_SEC, TIME_UTC, clock_t, clock, clock_gettime,
+                     clock_getres, clock_settime, clock_getcpuclockid, time,
+                     timespec_get, difftime, nanosleep, clock_nanosleep;
+  import time.timer: itimerspec, TIMER_ABSTIME, timer_create, timer_delete,
+                     timer_getoverrun, timer_gettime, timer_settime;
   import time.zone: tm, timezone, daylight, tzname, tzset, localtime,
                     localtime_r, gmtime, gmtime_r, mktime, timegm, asctime,
                     asctime_r, ctime, ctime_r;
-  import time.format: strftime, strptime;
+  import time.format: getdate_err, strftime, strftime_l, strptime, getdate;
 }

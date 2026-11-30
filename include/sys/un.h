@@ -22,10 +22,20 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_SYS_UN_H
 #define YASC_MODULE_SYS_UN_H
+#include <stdint.h>
+
 
 #ifdef __YASC__
 #pragma yasc import sys.un
 #else
+typedef uint16_t sa_family_t;
+#ifndef __yasc_def_sys_un_sockaddr_un
+#define __yasc_def_sys_un_sockaddr_un
+struct sockaddr_un {
+  sa_family_t sun_family;
+  char sun_path[108];
+};
+#endif
 #endif
 
 #endif

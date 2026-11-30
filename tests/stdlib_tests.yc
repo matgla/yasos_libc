@@ -1,0 +1,455 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* <stdlib.h> (POSIX.1-2024, C23 7.24) as the parts under ../stdlib define it:
+ * what the atoi, rand, qsort, malloc and mkstemp suites do not cover -- the
+ * integer arithmetic, the float conversions, the aligned allocators, mbtowc,
+ * the exit family, system(NULL), realpath against a faked kernel, and every
+ * @unimplemented stub (its failure answer and errno, no syscall, its out
+ * parameters untouched).  The pty stubs are pty_tests.yc's. */
+
+#include <setjmp.h>
+#include <stdint.h>
+#include <stdlib.h> /* div_t and friends: the layout is C's */
+#include <string.h>
+
+#include "serve_memory.h"
+#include "utest.h"
+
+/* libc's numbers (newlib's differ for some) */
+#define LIBC_ENOENT 2
+#define LIBC_ENOMEM 12
+#define LIBC_EINVAL 22
+#define LIBC_ENAMETOOLONG 36
+#define LIBC_ENOSYS 38
+#define LIBC_PATH_MAX 128
+
+extern int sut_errno;
+
+int sut_abs(int n);
+long sut_labs(long n);
+long long sut_llabs(long long n);
+div_t sut_div(int number, int denom);
+ldiv_t sut_ldiv(long number, long denom);
+lldiv_t sut_lldiv(long long number, long long denom);
+
+long long sut_atoll(char *s);
+double sut_atof(char *s);
+double sut_strtod(char *s, out const? char *borrows(s) *?endptr);
+float sut_strtof(char *s, out const? char *borrows(s) *?endptr);
+long double sut_strtold(char *s, out const? char *borrows(s) *?endptr);
+long sut_a64l(char *s);
+char *borrows(static) sut_l64a(long value);
+
+void sut_free(drop void *?owned ptr);
+void *?owned(sut_free) sut_calloc(size_t n, size_t sz);
+int sut_posix_memalign(out void *?owned(sut_free) *?memptr, size_t alignment,
+                       size_t size);
+void *?owned(sut_free) sut_aligned_alloc(size_t alignment, size_t size);
+
+int sut_mbtowc(?out wchar_t *?pwc, char *?s, size_t n);
+int sut_mblen(char *?s, size_t n);
+int sut_wctomb(?out char *?s, wchar_t wc);
+size_t sut_mbstowcs(?out wchar_t *?pwcs, char *s, size_t n);
+size_t sut_wcstombs(?out char *?s, wchar_t *pwcs, size_t n);
+
+char *?borrows(static) sut_secure_getenv(char *name);
+int sut_setenv(char *name, char *?value, int overwrite);
+int sut_unsetenv(char *name);
+int sut_getsubopt(inout char **optionp, char *?@(c_api(char *const))
+                  tokens[], out char *?*valuep);
+
+void sut_srandom(unsigned int seed);
+long sut_random(void);
+char *?borrows(static) sut_initstate(unsigned int seed, inout char *state,
+                                     size_t size);
+char *?borrows(static) sut_setstate(inout char *state);
+double sut_drand48(void);
+double sut_erand48(inout unsigned short xsubi[3]);
+long sut_lrand48(void);
+long sut_nrand48(inout unsigned short xsubi[3]);
+long sut_mrand48(void);
+long sut_jrand48(inout unsigned short xsubi[3]);
+void sut_srand48(long seedval);
+unsigned short *borrows(static) sut_seed48(unsigned short seed16v[3]);
+void sut_lcong48(unsigned short param[7]);
+
+void sut_qsort_r(inout void *?base, size_t nel, size_t width,
+                 int (*compar)(void *, void *, void *), void *?arg);
+int sut_mkostemp(inout char *t, int flags);
+void sut_setkey(char *key);
+
+int sut_atexit(void (*func)(void));
+int sut_at_quick_exit(void (*func)(void));
+@noreturn void sut_exit(int status);
+@noreturn void sut__Exit(int status);
+@noreturn void sut_quick_exit(int status);
+int sut_system(char *?cmd);
+
+char *?@(resolved_path ? borrows(resolved_path) : owned(sut_free))
+sut_realpath(char *?path, ?out char *?resolved_path);
+
+static int calls; /* syscalls but the memory ones */
+static int exit_status;
+static jmp_buf exited;
+static const char *?fake_cwd;
+static int stat_result;
+
+static void fake_syscall(int number, void *args, inout syscall_result *result) {
+  if (serve_memory(number, args, result))
+    return;
+  calls++;
+  result->result = 0;
+  result->err = 0;
+  if (number == sys_exit) {
+    exit_status = *cast<ptr(const int *)>(args);
+    longjmp(exited, 1);
+  }
+  if (number == sys_getcwd) {
+    const auto ctx = cast<ptr(const getcwd_context *)>(args);
+    unsafe {
+      @discard(strcpy(ctx->buf, fake_cwd));
+      *ctx->result = ctx->buf;
+    }
+    return;
+  }
+  if (number == sys_stat && stat_result != 0) {
+    result->result = -1;
+    result->err = stat_result;
+  }
+}
+
+static void reset(void) {
+  RESET_FAKE(trigger_supervisor_call);
+  trigger_supervisor_call_fake.custom_fake = fake_syscall;
+  calls = 0;
+  exit_status = -1;
+  fake_cwd = "/home";
+  stat_result = 0;
+  sut_errno = 0;
+}
+
+UTEST(stdlib, absolute_values) {
+  ASSERT_EQ(7, sut_abs(-7));
+  ASSERT_EQ(7, sut_abs(7));
+  ASSERT_EQ(0, sut_abs(0));
+  ASSERT_EQ(100000L, sut_labs(-100000L));
+  ASSERT_EQ(5000000000LL, sut_llabs(-5000000000LL));
+}
+
+UTEST(stdlib, division_truncates) {
+  div_t a = sut_div(-7, 2);
+  ASSERT_EQ(-3, a.quot);
+  ASSERT_EQ(-1, a.rem);
+  ldiv_t b = sut_ldiv(7L, -2L);
+  ASSERT_EQ(-3L, b.quot);
+  ASSERT_EQ(1L, b.rem);
+  lldiv_t c = sut_lldiv(5000000001LL, 5LL);
+  ASSERT_EQ(1000000000LL, c.quot);
+  ASSERT_EQ(1LL, c.rem);
+  a = sut_div(1, 0);
+  ASSERT_EQ(0, a.quot);
+  ASSERT_EQ(0, a.rem);
+}
+
+UTEST(stdlib, float_conversions) {
+  char *s = "2.5x";
+  const char *?end = nullptr;
+  ASSERT_TRUE(sut_atof(s) == 2.5);
+  ASSERT_TRUE(sut_strtod(s, &end) == 2.5);
+  ASSERT_TRUE(end == s + 3);
+  ASSERT_TRUE(sut_strtof("-0.25", nullptr) == -0.25f);
+  ASSERT_TRUE(sut_strtold("8", nullptr) == 8.0L);
+  ASSERT_EQ(-5000000000LL, sut_atoll(" -5000000000"));
+}
+
+/* Each block is freed before anything is asserted: a failing ASSERT returns,
+ * and would leak it. */
+UTEST(stdlib, calloc_zeroes_and_refuses_overflow) {
+  reset();
+  int sum = -1;
+  unsigned char *?owned(sut_free) p = sut_calloc(4, 4);
+  if (p) {
+    sum = 0;
+    unsafe {
+      for (int i = 0; i < 16; i++)
+        sum += p[i];
+    }
+  }
+  sut_free(move(p));
+  ASSERT_EQ(0, sum);
+  void *?owned(sut_free) q = sut_calloc(SIZE_MAX / 2, 4);
+  const int refused = q == nullptr;
+  sut_free(move(q));
+  ASSERT_TRUE(refused);
+  ASSERT_EQ(LIBC_ENOMEM, sut_errno);
+}
+
+UTEST(stdlib, posix_memalign_aligns) {
+  reset();
+  void *?owned(sut_free) p = nullptr;
+  const int result = sut_posix_memalign(&p, 64, 10);
+  const uintptr_t at = cast<addr(uintptr_t)>(p);
+  sut_free(move(p));
+  ASSERT_EQ(0, result);
+  ASSERT_TRUE(at != 0u);
+  ASSERT_EQ(0u, at % 64u);
+}
+
+UTEST(stdlib, posix_memalign_refuses_a_bad_alignment) {
+  reset();
+  void *?owned(sut_free) p = nullptr;
+  const int result = sut_posix_memalign(&p, 3, 10);
+  const int untouched = p == nullptr;
+  sut_free(move(p));
+  ASSERT_EQ(LIBC_EINVAL, result);
+  ASSERT_TRUE(untouched);
+}
+
+UTEST(stdlib, aligned_alloc_aligns) {
+  reset();
+  void *?owned(sut_free) p = sut_aligned_alloc(32, 64);
+  const uintptr_t at = cast<addr(uintptr_t)>(p);
+  sut_free(move(p));
+  ASSERT_TRUE(at != 0u);
+  ASSERT_EQ(0u, at % 32u);
+}
+
+UTEST(stdlib, mbtowc_is_one_byte) {
+  wchar_t w = 99;
+  ASSERT_EQ(0, sut_mbtowc(nullptr, nullptr, 1));
+  ASSERT_EQ(-1, sut_mbtowc(&w, "a", 0));
+  ASSERT_EQ(1, sut_mbtowc(&w, "\xff", 1));
+  ASSERT_EQ(255, w);
+  ASSERT_EQ(0, sut_mbtowc(&w, "", 1));
+  ASSERT_EQ(0, w);
+}
+
+UTEST(stdlib, multibyte_stubs) {
+  reset();
+  char c = 'x';
+  wchar_t w[2] = {7, 7};
+  wchar_t from[1] = {0};
+  ASSERT_EQ(-1, sut_mblen("a", 1));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_wctomb(&c, 'a'));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_mbstowcs(w, "a", 2) == SIZE_MAX);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_wcstombs(&c, from, 1) == SIZE_MAX);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_TRUE(c == 'x');
+  ASSERT_EQ(7, w[0]);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(stdlib, secure_getenv_reads_the_environment) {
+  reset();
+  ASSERT_EQ(0, sut_setenv("STDLIB_T", "v", 1));
+  const char *?v = sut_secure_getenv("STDLIB_T");
+  ASSERT_TRUE(v != nullptr);
+  if (v)
+    ASSERT_EQ(0, strcmp("v", v));
+  ASSERT_EQ(0, sut_unsetenv("STDLIB_T"));
+  ASSERT_TRUE(sut_secure_getenv("STDLIB_T") == nullptr);
+}
+
+UTEST(stdlib, random_repeats_and_is_in_range) {
+  sut_srandom(5);
+  long a = sut_random();
+  long b = sut_random();
+  ASSERT_TRUE(a >= 0 && b >= 0);
+  sut_srandom(5);
+  ASSERT_EQ(a, sut_random());
+  ASSERT_EQ(b, sut_random());
+}
+
+static int compare_never(void *x, void *y, void *arg) {
+  unused(x, y, arg);
+  return 0;
+}
+
+UTEST(stdlib, generator_stubs) {
+  reset();
+  char state[8] = "abc";
+  unsigned short x[3] = {1, 2, 3};
+  unsigned short p[7] = {};
+  ASSERT_TRUE(sut_initstate(1, state, sizeof(state)) == nullptr);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_setstate(state) == nullptr);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(0, strcmp("abc", state));
+  sut_errno = 0;
+  ASSERT_TRUE(sut_drand48() == 0.0);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_TRUE(sut_erand48(x) == 0.0);
+  ASSERT_EQ(0L, sut_lrand48());
+  ASSERT_EQ(0L, sut_nrand48(x));
+  ASSERT_EQ(0L, sut_mrand48());
+  ASSERT_EQ(0L, sut_jrand48(x));
+  sut_errno = 0;
+  sut_srand48(1);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  @discard(sut_seed48(x));
+  sut_errno = 0;
+  sut_lcong48(p);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(1, x[0]);
+  ASSERT_EQ(3, x[2]);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(stdlib, other_stubs) {
+  reset();
+  char text[8] = "ab";
+  char key[64] = {};
+  int data[2] = {2, 1};
+  ASSERT_EQ(-1L, sut_a64l("ab"));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  const char *none = sut_l64a(5);
+  ASSERT_EQ(0u, strlen(none));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  sut_qsort_r(data, 2, sizeof(int), compare_never, nullptr);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(2, data[0]);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_mkostemp(text, 0));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(0, strcmp("ab", text));
+  sut_errno = 0;
+  sut_setkey(key);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  char *option = text;
+  char *?tokens[1] = {nullptr};
+  char *?value = nullptr;
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_getsubopt(&option, tokens, &value));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_TRUE(option == text);
+  ASSERT_EQ(0, calls);
+}
+
+/* system() reaches arm/vfork.yc, which the suite does not link (its own svc):
+ * this stands in for it, and fails. */
+static int vforks;
+int vfork(void);
+int vfork(void) {
+  vforks++;
+  return -1;
+}
+
+static int order;
+
+static void first_handler(void) {
+  order = order * 10 + 1;
+}
+
+static void second_handler(void) {
+  order = order * 10 + 2;
+}
+
+UTEST(stdlib, exit_runs_atexit_handlers_last_first) {
+  reset();
+  order = 0;
+  ASSERT_EQ(0, sut_atexit(first_handler));
+  ASSERT_EQ(0, sut_atexit(second_handler));
+  if (setjmp(exited) == 0)
+    sut_exit(3);
+  ASSERT_EQ(3, exit_status);
+  ASSERT_EQ(21, order);
+}
+
+UTEST(stdlib, quick_exit_runs_only_its_handlers) {
+  reset();
+  order = 0;
+  ASSERT_EQ(0, sut_at_quick_exit(first_handler));
+  ASSERT_EQ(0, sut_at_quick_exit(second_handler));
+  if (setjmp(exited) == 0)
+    sut_quick_exit(4);
+  ASSERT_EQ(4, exit_status);
+  ASSERT_EQ(21, order);
+}
+
+UTEST(stdlib, at_quick_exit_has_32_slots) {
+  reset();
+  order = 0;
+  for (int i = 0; i < 32; i++)
+    ASSERT_EQ(0, sut_at_quick_exit(first_handler));
+  ASSERT_NE(0, sut_at_quick_exit(first_handler));
+  order = 0;
+  if (setjmp(exited) == 0)
+    sut_quick_exit(0);
+}
+
+UTEST(stdlib, _Exit_runs_nothing) {
+  reset();
+  order = 0;
+  if (setjmp(exited) == 0)
+    sut__Exit(5);
+  ASSERT_EQ(5, exit_status);
+  ASSERT_EQ(0, order);
+}
+
+UTEST(stdlib, system_null_says_there_is_a_shell) {
+  reset();
+  vforks = 0;
+  ASSERT_NE(0, sut_system(nullptr));
+  ASSERT_EQ(0, vforks);
+  ASSERT_EQ(0, calls);
+  ASSERT_EQ(-1, sut_system("true"));
+  ASSERT_EQ(1, vforks);
+}
+
+UTEST(stdlib, realpath_canonicalises) {
+  reset();
+  char out[LIBC_PATH_MAX] = {};
+  ASSERT_TRUE(sut_realpath("a/./b//../c/", out) == out);
+  ASSERT_EQ(0, strcmp("/home/a/c", out));
+}
+
+UTEST(stdlib, realpath_errors) {
+  reset();
+  char out[LIBC_PATH_MAX] = {};
+  ASSERT_TRUE(sut_realpath(nullptr, out) == nullptr);
+  ASSERT_EQ(LIBC_EINVAL, sut_errno);
+  ASSERT_TRUE(sut_realpath("", out) == nullptr);
+  ASSERT_EQ(LIBC_ENOENT, sut_errno);
+  stat_result = LIBC_ENOENT;
+  ASSERT_TRUE(sut_realpath("/none", out) == nullptr);
+  ASSERT_EQ(LIBC_ENOENT, sut_errno);
+}
+
+UTEST(stdlib, realpath_name_too_long) {
+  reset();
+  char path[600] = {};
+  char out[LIBC_PATH_MAX + 1] = {};
+  @discard(memset(path, 'a', sizeof(path) - 1));
+  path[0] = '/';
+  out[LIBC_PATH_MAX] = 'z';
+  ASSERT_TRUE(sut_realpath(path, out) == nullptr);
+  ASSERT_EQ(LIBC_ENAMETOOLONG, sut_errno);
+  ASSERT_TRUE(out[LIBC_PATH_MAX] == 'z');
+}

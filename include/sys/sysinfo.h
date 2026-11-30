@@ -26,6 +26,8 @@
 #ifdef __YASC__
 #pragma yasc import sys.sysinfo
 #else
+#ifndef __yasc_def_sys_sysinfo_sysinfo
+#define __yasc_def_sys_sysinfo_sysinfo
 struct sysinfo {
   long uptime;
   unsigned long loads[3];
@@ -38,6 +40,7 @@ struct sysinfo {
   unsigned short procs;
   char _f[22];
 };
+#endif
 int sysinfo(struct sysinfo * info) __attribute__((__nonnull__(1)));
 #endif
 

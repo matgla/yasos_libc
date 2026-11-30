@@ -1,4 +1,4 @@
-// Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -20,13 +20,13 @@
 
 module mntent;
 
-#include <stdlib.h>
-#include <string.h>
+/* <mntent.h> (glibc; POSIX has no such header): the reader and writer of
+ * fstab(5) tables and /proc/mounts.  getmntent answers from one static entry,
+ * which the next call overwrites.  What is not written yet is a stub marked
+ * @unimplemented. */
 
-/* fstab(5) / /proc/mounts reader. One static entry, like glibc's getmntent:
- * each call overwrites the previous result. */
-
-import stdio *;
+import stdio: FILE, SEEK_END, fclose, ferror, fgets, fopen, fprintf, fputc,
+              fputs, fseek;
 
 export public {
   struct mntent {
@@ -46,30 +46,37 @@ export public {
 
   /* mnt_type and mnt_opts words */
   constexpr char MNTTYPE_IGNORE[] = "ignore";
+  constexpr char MNTTYPE_NFS[] = "nfs";
+  constexpr char MNTTYPE_SWAP[] = "swap";
   constexpr char MNTOPT_DEFAULTS[] = "defaults";
   constexpr char MNTOPT_RO[] = "ro";
   constexpr char MNTOPT_RW[] = "rw";
+  constexpr char MNTOPT_SUID[] = "suid";
+  constexpr char MNTOPT_NOSUID[] = "nosuid";
+  constexpr char MNTOPT_NOAUTO[] = "noauto";
 
   /* endmntent first: setmntent names it as its deallocator */
   int endmntent(drop FILE *?owned streamp);
   FILE *?owned(endmntent) setmntent(char *filename, char *type);
   struct mntent *?borrows(static) getmntent(inout FILE *stream);
+  @unimplemented("no reentrant reader: use getmntent")
+  struct mntent *?borrows(result) getmntent_r(inout FILE *stream,
+                                              ?out struct mntent *result,
+                                              ?out char buffer[?bufsize],
+                                              int bufsize);
   int addmntent(out FILE *stream, struct mntent *mnt);
   char *?borrows(mnt) hasmntopt(struct mntent *mnt, char *opt);
 }
 
-import errno *;
+import errno: errno, ENOSYS;
+import stdlib.malloc: free, malloc;
+import string.str: strchr, strlen, strncmp;
 
 #define MNTENT_LINE_SIZE 256
 char *?owned(free) mntent_line;
 struct mntent mntent_entry;
 
 FILE *?owned(endmntent) setmntent(char *filename, char *type) {
-  /* A caller asking to read a table ("r") still expects addmntent to be able
-   * to write to the stream it was given, so the plain read mode is opened
-   * read-and-write, as musl does. Any other mode is passed through. */
-  if (type != nullptr && type[0] == 'r' && type[1] == '\0')
-    return fopen(filename, "r+");
   return fopen(filename, type);
 }
 
@@ -80,7 +87,8 @@ void unescape_field(out char *field) {
   for (char *in = field; *in; ++in) {
     if (in[0] == '\\' && in[1] >= '0' && in[1] <= '7' && in[2] >= '0' &&
         in[2] <= '7' && in[3] >= '0' && in[3] <= '7') {
-      *out++ = cast<int(char)>(((in[1] - '0') << 6) | ((in[2] - '0') << 3) | (in[3] - '0'));
+      *out++ = cast<int(char)>(
+          ((in[1] - '0') << 6) | ((in[2] - '0') << 3) | (in[3] - '0'));
       in += 3;
     } else {
       *out++ = *in;
@@ -117,11 +125,13 @@ int parse_number(char *?text) {
 }
 
 struct mntent *?borrows(static) getmntent(inout FILE *stream) {
-  if (mntent_line == nullptr && (mntent_line = malloc(MNTENT_LINE_SIZE)) == nullptr)
+  if (mntent_line == nullptr &&
+      (mntent_line = malloc(MNTENT_LINE_SIZE)) == nullptr)
     return nullptr;
   while (fgets(mntent_line, MNTENT_LINE_SIZE, stream)) {
     size_t len = strlen(borrow(mntent_line));
-    while (len && (mntent_line[len - 1] == '\n' || mntent_line[len - 1] == '\r'))
+    while (len &&
+           (mntent_line[len - 1] == '\n' || mntent_line[len - 1] == '\r'))
       mntent_line[--len] = '\0';
     char *cursor = mntent_line;
     while (*cursor == ' ' || *cursor == '\t')
@@ -146,6 +156,15 @@ struct mntent *?borrows(static) getmntent(inout FILE *stream) {
     mntent_entry.mnt_passno = parse_number(passno);
     return &mntent_entry;
   }
+  return nullptr;
+}
+
+struct mntent *?borrows(result) getmntent_r(inout FILE *stream,
+                                            ?out struct mntent *result,
+                                            ?out char buffer[?bufsize],
+                                            int bufsize) {
+  unused(stream, result, buffer, bufsize);
+  errno = ENOSYS;
   return nullptr;
 }
 
@@ -195,7 +214,8 @@ char *?borrows(mnt) hasmntopt(struct mntent *mnt, char *opt) {
   size_t len = strlen(opt);
   char *?p = mnt->mnt_opts;
   while (p && *p) {
-    if (strncmp(p, opt, len) == 0 && (p[len] == '\0' || p[len] == ',' || p[len] == '='))
+    if (strncmp(p, opt, len) == 0 &&
+        (p[len] == '\0' || p[len] == ',' || p[len] == '='))
       return p;
     p = cast<ptr(char *)>(strchr(p, ','));
     if (p)

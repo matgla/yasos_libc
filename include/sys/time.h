@@ -29,11 +29,9 @@
 #ifndef YASC_MODULE_SYS_TIME_H
 #define YASC_MODULE_SYS_TIME_H
 #include <sys/_time.h>
+#include <sys/_time.h>
+#include <sys/types.h>
 
-#define CLOCKS_PER_SEC 1000000L
-#ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
-#pragma tcc yasc_constexpr CLOCKS_PER_SEC
-#endif
 
 #ifdef __YASC__
 #pragma yasc import sys.time

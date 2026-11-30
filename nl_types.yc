@@ -1,4 +1,4 @@
-// Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -20,7 +20,49 @@
 
 module nl_types;
 
+/* <nl_types.h> (POSIX.1-2024): message catalogs.  Not written yet: catopen,
+ * catgets and catclose are stubs marked @unimplemented. */
+
 export public {
-  /* POSIX: an int. The item constants are in <langinfo.h>. */
+  /* an item of nl_langinfo(); the item constants are in <langinfo.h> */
   typedef int nl_item;
+  /* a message catalog descriptor; (nl_catd)-1 is none */
+  typedef __PTRDIFF_TYPE__ nl_catd; /* intptr_t */
+
+  /* gencat's default set */
+  constexpr int NL_SETD = 1;
+  /* catopen(): the catalog of the LC_MESSAGES locale, not of LANG */
+  constexpr int NL_CAT_LOCALE = 1;
+
+  /* catclose first: catopen names it as its deallocator */
+  @unimplemented("message catalogs are not written yet")
+  int catclose(nl_catd drop ?owned(catclose) catd);
+  @unimplemented("message catalogs are not written yet")
+  nl_catd ?owned(catclose) catopen(char *name, int oflag);
+  /* the catalog's text, live until catclose; S when there is no such
+     message */
+  @unimplemented("no message catalogs: the answer is the default string")
+  const char *@(borrows(catd, s), c_api(char *))
+  catgets(nl_catd ?view catd, int set_id, int msg_id, char *s);
+}
+
+import errno: errno, ENOSYS;
+
+int catclose(nl_catd drop ?owned(catclose) catd) {
+  unsafe_suppress(leak, catd); /* catopen opens nothing yet */
+  errno = ENOSYS;
+  return -1;
+}
+
+nl_catd ?owned(catclose) catopen(char *name, int oflag) {
+  unused(name, oflag);
+  errno = ENOSYS;
+  return -1;
+}
+
+const char *@(borrows(catd, s), c_api(char *))
+catgets(nl_catd ?view catd, int set_id, int msg_id, char *s) {
+  unused(catd, set_id, msg_id);
+  errno = ENOSYS;
+  return s;
 }

@@ -7,12 +7,16 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_TIME_ZONE_H
 #define YASC_MODULE_TIME_ZONE_H
-#include <sys/time.h>
-#include <sys/types.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <endian.h>
 
 #ifdef __YASC__
 #pragma yasc import time.zone
 #else
+typedef long time_t;
+#ifndef __yasc_def_time_zone_tm
+#define __yasc_def_time_zone_tm
 struct tm {
   int tm_sec;
   int tm_min;
@@ -26,6 +30,7 @@ struct tm {
   long tm_gmtoff;
   const char * tm_zone;
 };
+#endif
 extern long timezone;
 extern int daylight;
 extern char * tzname[2];

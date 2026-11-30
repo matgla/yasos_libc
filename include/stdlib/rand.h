@@ -7,7 +7,6 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_STDLIB_RAND_H
 #define YASC_MODULE_STDLIB_RAND_H
-#include <stddef.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -25,6 +24,7 @@
 #endif
 #endif
 
+
 #define RAND_MAX 0x7fffffff
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr RAND_MAX
@@ -33,6 +33,7 @@
 #ifdef __YASC__
 #pragma yasc import stdlib.rand
 #else
+typedef __SIZE_TYPE__ size_t;
 void srand(unsigned int seed);
 int rand(void);
 void srandom(unsigned int seed);

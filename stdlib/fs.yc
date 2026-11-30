@@ -9,31 +9,32 @@ module stdlib.fs;
  * directories, realpath.  A part of the `stdlib` umbrella (stdlib.yc), whose C
  * header holds it. */
 
-#include <stddef.h>
-
 export public {
+  import stddef: size_t;
   /* T ends in "XXXXXX", replaced by the name made: an open descriptor of the
      new file, or -1 (EINVAL when T does not end in six X's) */
   int ?owned(close) mkstemp(out char *t);
   /* the same for a directory: T itself, or null */
   char *?borrows(t) mkdtemp(out char *t);
   /* POSIX 2024: mkstemp with open(2) FLAGS (O_APPEND, O_CLOEXEC, O_SYNC) */
-  @unimplemented("mkostemp is not written yet") int ?owned(close) mkostemp(inout char *t, int flags);
+  @unimplemented("mkostemp is not written yet") int ?owned(close) mkostemp(
+      inout char *t, int flags);
   /* PATH made absolute, without ".", ".." or repeated slashes, in
      RESOLVED_PATH (PATH_MAX bytes) or, when that is null, in a block malloc'd
      here; null when PATH does not exist (symbolic links are not followed) */
-  char *?@(resolved_path ? borrows(resolved_path) : owned(free)) realpath(char *?path, ?out char *?resolved_path);
+  char *?@(resolved_path ? borrows(resolved_path) : owned(free)) realpath(
+      char *?path, ?out char *?resolved_path);
 }
 
-#include <errno.h>
-#include <fcntl.h>
-#include <limits.h>
-#include <string.h>
-#include <sys/stat.h>
+import errno *;
+import limits: PATH_MAX;
+import string.mem: memcpy;
+import string.str: strcmp, strlen;
+import sys.stat *;
 
+import fcntl: open, O_RDWR, O_EXCL, O_CREAT;
 import stdlib.malloc *;
 import unistd *;
-import syscalls: getcwd;
 
 unsigned tmpid;
 const char digs[] = "0123456789abcdefghijklmnopqrstuvwxyz";
@@ -100,20 +101,26 @@ char *?borrows(t) mkdtemp(out char *t) {
 /* realpath(3): the answer is either the caller's resolved_path or a block
  * malloc'd here.  The canonicalisation below works in its own buffer and
  * copies the answer out once it knows the path exists. */
-char *?@(resolved_path ? borrows(resolved_path) : owned(free)) realpath(char *?path, ?out char *?resolved_path) {
+char *?@(resolved_path ? borrows(resolved_path) : owned(free)) realpath(
+    char *?path, ?out char *?resolved_path) {
   char buf[PATH_MAX] = undefined;
   const char *p;
   char *q;
   struct stat st = undefined;
 
-  if (!path || !*path) {
+  if (!path) {
     errno = EINVAL;
+    return nullptr;
+  }
+  if (!*path) {
+    errno = ENOENT;
     return nullptr;
   }
 
   /* Build absolute path */
   if (path[0] != '/') {
-    if (!getcwd(buf, sizeof(buf)))
+    /* one byte kept for the separator added below */
+    if (!getcwd(buf, sizeof(buf) - 1))
       return nullptr;
     q = buf + strlen(buf);
     if (q > buf && q[-1] != '/')
@@ -151,11 +158,13 @@ char *?@(resolved_path ? borrows(resolved_path) : owned(free)) realpath(char *?p
       continue;
     }
     /* copy path component */
-    while (*p && *p != '/')
+    while (*p && *p != '/') {
+      /* room for this byte, a separator and the null */
+      if (cast<int(size_t)>(q - buf) >= sizeof(buf) - 2) {
+        errno = ENAMETOOLONG;
+        return nullptr;
+      }
       *q++ = *p++;
-    if (cast<int(size_t)>(q - buf) >= sizeof(buf) - 1) {
-      errno = ENAMETOOLONG;
-      return nullptr;
     }
   }
 

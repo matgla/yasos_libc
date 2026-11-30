@@ -20,77 +20,40 @@
 
 module wchar;
 
-/* <wchar.h>: wide characters.  The only locale is the single-byte C locale
- * (stdlib.mb): a wide character is one byte's value.  wint_t, wchar_t and
- * size_t are tinycc's <stddef.h>. */
+/* <wchar.h>, an umbrella module: it re-exports, by name, what POSIX.1-2024
+ * puts in <wchar.h> from the parts that define it -- wchar.types (mbstate_t,
+ * WEOF), wchar.conv (multibyte conversion), wchar.mem (wide arrays),
+ * wchar.str (wide strings, wcsftime), wchar.num (numbers), wchar.io (wide
+ * streams).  Its C header, include/wchar.h, written by `make headers`,
+ * declares exactly those.  What is not written yet is a stub marked
+ * @unimplemented.  The only locale is the single-byte C locale (stdlib.mb): a
+ * wide character is one byte's value.
+ *
+ * A module below <wchar.h> imports the part it needs instead of the
+ * umbrella. */
 
 export public {
-#include <stddef.h>
-
-  typedef struct mbstate_t {
-    int __count;
-    unsigned char __value[4];
-  } mbstate_t;
-
-  /* the wint_t no character has */
-  constexpr wint_t WEOF = 0xffffffffU;
-  constexpr int WINT_WIDTH = 32;
-  constexpr unsigned WINT_MAX = 0xffffffffU;
-  constexpr unsigned WINT_MIN = 0U;
-
-  /* --- conversion --- */
-  /* the bytes of WC at S (1), or -1 (EILSEQ) when it is no byte; S null: 1 */
-  size_t wcrtomb(?out char *?s, wchar_t wc, inout mbstate_t *?ps);
-  /* the columns WC takes: 1 printable, 0 not */
-  int wcwidth(wchar_t wc);
-
-  /* --- arrays --- */
-  wchar_t *borrows(dst) wmemcpy(out wchar_t dst[n], wchar_t src[n], size_t n);
-  wchar_t *borrows(dst) wmemmove(out wchar_t dst[n], wchar_t src[n], size_t n);
-  wchar_t *borrows(dst) wmemset(out wchar_t dst[n], wchar_t c, size_t n);
-  int wmemcmp(wchar_t a[n], wchar_t b[n], size_t n);
-}
-
-import errno *;
-#include <stdint.h>
-#include <string.h>
-#include <ctype.h>
-
-size_t wcrtomb(?out char *?s, wchar_t wc, inout mbstate_t *?ps) {
-  unused(ps); /* no shift states */
-  if (!s)
-    return 1;
-  if (wc < 0 || wc > 0xff) {
-    errno = EILSEQ;
-    return SIZE_MAX; /* (size_t)-1 */
-  }
-  *s = cast<trunc(char)>(wc);
-  return 1;
-}
-
-int wcwidth(wchar_t wc) {
-  return wc >= 0 && wc < 0x80 && isprint(wc) ? 1 : 0;
-}
-
-wchar_t *borrows(dst) wmemcpy(out wchar_t dst[n], wchar_t src[n], size_t n) {
-  @discard(memcpy(dst, src, n * sizeof(wchar_t)));
-  return dst;
-}
-
-wchar_t *borrows(dst) wmemmove(out wchar_t dst[n], wchar_t src[n], size_t n) {
-  @discard(memmove(dst, src, n * sizeof(wchar_t)));
-  return dst;
-}
-
-wchar_t *borrows(dst) wmemset(out wchar_t dst[n], wchar_t c, size_t n) {
-  for (size_t i = 0; i < n; i++)
-    dst[i] = c;
-  return dst;
-}
-
-int wmemcmp(wchar_t a[n], wchar_t b[n], size_t n) {
-  for (size_t i = 0; i < n; i++)
-    if (a[i] != b[i])
-      return a[i] < b[i] ? -1 : 1;
-  return 0;
+  /* NULL, size_t, wchar_t and wint_t */
+  import stddef;
+  import stdarg: va_list;
+  import stdint: WCHAR_MAX, WCHAR_MIN;
+  import locale: locale_t;
+  import stdio.file: FILE;
+  import time.zone: tm;
+  import wchar.types: mbstate_t, WEOF;
+  import wchar.conv: btowc, wctob, mbsinit, mbrlen, mbrtowc, wcrtomb,
+                     mbsrtowcs, mbsnrtowcs, wcsrtombs, wcsnrtombs;
+  import wchar.mem: wmemcpy, wmemmove, wmemset, wmemcmp, wmemchr;
+  import wchar.str: wcslen, wcsnlen, wcscpy, wcpcpy, wcsncpy, wcpncpy, wcscat,
+                    wcsncat, wcslcpy, wcslcat, wcsdup, wcscmp, wcsncmp,
+                    wcscasecmp, wcscasecmp_l, wcsncasecmp, wcsncasecmp_l,
+                    wcscoll, wcscoll_l, wcsxfrm, wcsxfrm_l, wcschr, wcsrchr,
+                    wcspbrk, wcsstr, wcsspn, wcscspn, wcstok, wcwidth,
+                    wcswidth, wcsftime;
+  import wchar.num: wcstol, wcstoll, wcstoul, wcstoull, wcstod, wcstof,
+                    wcstold;
+  import wchar.io: fgetwc, getwc, getwchar, fgetws, ungetwc, fputwc, putwc,
+                   putwchar, fputws, fwide, open_wmemstream, wprintf, fwprintf,
+                   swprintf, vwprintf, vfwprintf, vswprintf, wscanf, fwscanf,
+                   swscanf, vwscanf, vfwscanf, vswscanf;
 }

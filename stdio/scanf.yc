@@ -13,43 +13,46 @@ module stdio.scanf;
  * null; the one buffer this file takes from malloc is handed over in an
  * unsafe() because its owner is that bookkeeping, not a yasc value. */
 
-/* the headers the exports need (va_list, size_t, ssize_t) come first: the
-   interface names the #include that first declared each of them */
-#include <stdarg.h>
-#include <sys/types.h>
-#include <sys/_attrs.h>
-
-/* the bodies' */
-#include <ctype.h>
-#include <string.h>
-#include <stdlib.h>
-
-/* One character of `fp`, EOF at its end. */
-import stdio.file *;
-
 export public {
-  void setbuf(unused FILE *fp, unused char *?buf);
+  import stdarg: va_list;
+  import stddef: size_t;
+  import sys.types: ssize_t;
+  import stdio.file: FILE;
+
+  /* --- characters --- */
   int fgetc(inout FILE *fp);
   alias int getc(inout FILE *fp) = fgetc;
   int getchar(void);
   int ungetc(int c, inout FILE *fp);
+
+  /* --- formatted input --- */
   int vfscanf(inout FILE *fp, char *fmt, va_list ap);
   int fscanf(inout FILE *fp, char *fmt, ...);
   int scanf(char *fmt, ...);
   int vscanf(char *fmt, va_list ap);
   int vsscanf(char *s, char *fmt, va_list ap);
   int sscanf(char *s, char *fmt, ...);
+
+  /* --- lines and blocks --- */
   char *?borrows(s) fgets(out char s[sz], int sz, inout FILE *fp);
-  long fread(inout void *v, long sz, long n, inout FILE *fp);
-  int feof(FILE *fp);
+  size_t fread(inout void *v, size_t sz, size_t n, inout FILE *fp);
+  int feof(FILE *c_api(FILE *) fp);
   /* The line buffer is the caller's before and after (the callee may replace
    * it), and must be freed even after -1.  Defined in stdio/stream.c. */
-  ssize_t getdelim(inout char *?owned(free) *?lineptr, inout size_t *?n, int delimiter,
-                          inout FILE *stream);
-  ssize_t getline(inout char *?owned(free) *?lineptr, inout size_t *?n, inout FILE *fp);
+  ssize_t getdelim(inout char *?owned(free) *?lineptr, inout size_t *?n,
+                   int delimiter,
+                   inout FILE *stream);
+  ssize_t getline(inout char *?owned(free) *?lineptr, inout size_t *?n,
+                  inout FILE *fp);
 }
 
-import unistd *;
+import sys._stdio *;
+import stdio.file: stdin;
+import ctype *;
+import string.mem: memchr, memcpy;
+import string.str: strlen;
+import stdlib.malloc *;
+import unistd.io: read;
 
 int ic(inout FILE *fp) {
   if (fp->back != EOF) {
@@ -58,11 +61,14 @@ int ic(inout FILE *fp) {
     return i;
   }
 
-  /* A stream whose input and output share one buffer (fmemopen in memory):
-     what has been written is what can be read back. */
+  /* A stream whose input and output share one buffer (fmemopen's): one
+     position, icur and olen, and the data ends at ilen. */
   if (fp->ibuf == fp->obuf && fp->fd == -1) {
-    if (fp->ibuf && fp->icur < fp->olen)
-      return cast<int(unsigned char)>(fp->ibuf[fp->icur++]);
+    if (fp->ibuf && fp->icur < fp->ilen) {
+      int byte = cast<int(unsigned char)>(fp->ibuf[fp->icur++]);
+      fp->olen = fp->icur;
+      return byte;
+    }
     fp->istat |= _FILE_EOF;
     return EOF;
   }
@@ -96,11 +102,6 @@ int ic(inout FILE *fp) {
   return EOF;
 }
 
-void setbuf(unused FILE *fp, unused char *?buf) {
-  /* the streams keep their own buffers (stdio/stream.c); a caller's buffer
-     (null: unbuffered) is ignored, as it has been on this target */
-}
-
 int fgetc(inout FILE *fp) {
   return ic(fp);
 }
@@ -126,7 +127,8 @@ int uch(int c) {
 
 int idig(int c, int base) {
   static char digs[] = "0123456789abcdef";
-  char *?r = memchr(digs, (base == 16) ? tolower(c) : c, base);
+  char *?r = memchr(digs, (base == 16) ? tolower(c) : c,
+                    cast<int(size_t)>(base));
   return r == nullptr ? -1 : r - digs;
 }
 
@@ -179,7 +181,8 @@ void store_int(out void *dst, int size, unsigned long long v) {
 
 /* An integer in `base` (0: C prefixes decide, 16: an optional 0x prefix), at
    most `wid` characters. 0 when no digits could be read. */
-int scan_int(inout struct scan *s, int base, int wid, ?out unsigned long long *value) {
+int scan_int(inout struct scan *s, int base, int wid,
+             ?out unsigned long long *value) {
   unsigned long long n = 0;
   int neg = 0, digits = 0;
   int c = sget(s);
@@ -264,7 +267,8 @@ int vfscanf(inout FILE *fp, char *fmt, va_list ap) {
       size = fmt[1] == 'h' ? 1 : 2;
       fmt += fmt[1] == 'h' ? 2 : 1;
     } else if (*fmt == 'l') {
-      size = fmt[1] == 'l' ? cast<int(int)>(sizeof(long long)) : cast<int(int)>(sizeof(long));
+      size = fmt[1] == 'l' ? cast<int(int)>(
+          sizeof(long long)) : cast<int(int)>(sizeof(long));
       fmt += fmt[1] == 'l' ? 2 : 1;
     } else if (*fmt == 'j' || *fmt == 'q' || *fmt == 'L') {
       size = sizeof(long long);
@@ -279,7 +283,8 @@ int vfscanf(inout FILE *fp, char *fmt, va_list ap) {
 
     if (conv == 'n') {
       if (!skip)
-        store_int(unsafe(va_arg(ap, void *)), size, cast<int(unsigned long long)>(s->count));
+        store_int(unsafe(va_arg(ap, void *)), size,
+                  cast<int(unsigned long long)>(s->count));
       continue;
     }
 
@@ -367,7 +372,8 @@ int vfscanf(inout FILE *fp, char *fmt, va_list ap) {
     case 'X':
     case 'o':
     case 'p': {
-      int base = conv == 'i' ? 0 : (conv == 'x' || conv == 'X' || conv == 'p') ? 16 : conv == 'o' ? 8 : 10;
+      int base = conv == 'i' ? 0 : (conv == 'x' || conv == 'X' ||
+                                    conv == 'p') ? 16 : conv == 'o' ? 8 : 10;
       unsigned long long v = 0;
       if (conv == 'p')
         size = sizeof(void *view);
@@ -441,9 +447,9 @@ char *?borrows(s) fgets(out char s[sz], int sz, inout FILE *fp) {
    straight into the caller's buffer when the remainder is at least one
    buffer's worth. String sources (sscanf's ibuf==obuf FILEs) and anything
    else unusual keep the ic() path. */
-long fread(inout void *v, long sz, long n, inout FILE *fp) {
+size_t fread(inout void *v, size_t sz, size_t n, inout FILE *fp) {
   char *s = cast<ptr(char *)>(v);
-  long total = n * sz;
+  long total = cast<int(long)>(n * sz);
   long got = 0;
   if (total <= 0)
     return 0;
@@ -478,7 +484,7 @@ long fread(inout void *v, long sz, long n, inout FILE *fp) {
       s[got++] = cast<trunc(char)>(c);
     }
   }
-  return got / sz;
+  return cast<int(size_t)>(got) / sz;
 }
 
 /* Whether a read has already found the end, as C says: not a peek. The old
@@ -486,7 +492,7 @@ long fread(inout void *v, long sz, long n, inout FILE *fp) {
    -- feof() was never true and pushed back a 0xFF for fread() to return, and
    make's "while (!feof(stdin)) fread()" copied `make -f -` input forever (a
    pipe peek would block, too). */
-int feof(FILE *fp) {
+int feof(FILE *c_api(FILE *) fp) {
   return (fp->istat & _FILE_EOF) != 0;
 }
 
@@ -494,6 +500,7 @@ int feof(FILE *fp) {
  * only because it always has. The implementation that used to be here had its
  * own buffer growth, its own idea of what `*n` meant, and a heap overflow to
  * go with it; see the note on getdelim in stdio/stream.c. */
-ssize_t getline(inout char *?owned(free) *?lineptr, inout size_t *?n, inout FILE *fp) {
+ssize_t getline(inout char *?owned(free) *?lineptr, inout size_t *?n,
+                inout FILE *fp) {
   return getdelim(lineptr, n, '\n', fp);
 }

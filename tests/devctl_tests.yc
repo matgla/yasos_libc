@@ -1,0 +1,55 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* posix_devctl (devctl.yc, a yasc module: `make qemu` runs this on QEMU).  The
+ * function is not written yet -- devctl.yc's @unimplemented stub answers ENOSYS
+ * for every argument shape and touches nothing else: no supervisor call, no
+ * errno, no write through either pointer.  That is all there is to pin down
+ * until posix_devctl is written; ioctl (termios.yc) is the working path. */
+
+#include "utest.h"
+
+extern int sut_errno;
+
+/* devctl.yc's declaration with the symbol the suite links against (every libc
+ * symbol is renamed sut_*). */
+int sut_posix_devctl(int fildes, int dcmd, inout void *?dev_data_ptr,
+                     size_t nbyte, ?out int *?dev_info_ptr);
+
+UTEST(devctl, the_stub_answers_enosys) {
+  sut_errno = 0;
+  ASSERT_EQ(38 /* libc's ENOSYS (include/errno.h): newlib numbers it apart */,
+            sut_posix_devctl(0, 0, nullptr, 0u, nullptr));
+}
+
+UTEST(devctl, no_argument_shape_changes_the_answer) {
+  /* a dcmd of the SOCKCLOSE shape and a real buffer are refused the same way */
+  char data[4] = {'a', 'b', 'c', '\0'};
+  int info = 0x5A;
+  ASSERT_EQ(38, sut_posix_devctl(1, 2, data, 4u, &info));
+  ASSERT_EQ('a', (int)data[0]); /* nothing was written through dev_data_ptr */
+  ASSERT_EQ(0x5A, info);   /* nor through dev_info_ptr */
+}
+
+UTEST(devctl, errno_is_left_alone) {
+  sut_errno = 7;
+  ASSERT_EQ(38, sut_posix_devctl(3, 4, nullptr, 0u, nullptr));
+  ASSERT_EQ(7, sut_errno); /* the stub only returns the number: it does not set errno */
+}

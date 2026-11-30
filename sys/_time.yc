@@ -32,4 +32,7 @@ export public {
 
   constexpr int CLOCK_REALTIME = 1;
   constexpr int CLOCK_MONOTONIC = 2;
+  /* named by <time.h>; the kernel has no such clocks (clock_gettime: EINVAL) */
+  constexpr int CLOCK_PROCESS_CPUTIME_ID = 3;
+  constexpr int CLOCK_THREAD_CPUTIME_ID = 4;
 }

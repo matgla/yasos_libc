@@ -20,16 +20,19 @@
 
 #include "fff.h"
 
-#include "../include/sys/syscall.h"
+#include "../include/private/internal/__syscall.h"
 
-/* sys_open's arguments as the kernel reads them.  fcntl.yc keeps its copy
- * private; the fakes stand in for the kernel, so they spell it out. */
+/* sys_open's arguments as the kernel reads them.  fcntl.yc exports its copy
+ * now; a host build (no libc <fcntl.h> module) spells it out.  Include
+ * <fcntl.h> before this header. */
+#ifndef YASC_MODULE_FCNTL_H
 typedef struct open_context {
   const char *path __yl_view_maybe;
   int flags;
   int mode;
   int fd;
 } open_context;
+#endif
 
 /* sys_mmap's arguments: libc's <sys/mman.h> (sys/mman.yc) exports them; a
  * host build reads the host's <sys/mman.h>, which has none.  Include

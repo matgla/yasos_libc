@@ -5,22 +5,13 @@
 
 module stdio.file;
 
-/* The stream object of <stdio.h>: FILE, the three standard streams and the
- * macros that go with them.  A part of the `stdio` umbrella (stdio.yc), whose
- * C header holds it: the read side (stdio.scanf) imports it for FILE, EOF and
- * BUFSIZ, which it could not get from the umbrella (a part cannot import its
- * umbrella).  The streams themselves are defined in stdio/stream.c. */
+/* The stream object of <stdio.h> (POSIX.1-2024): FILE, fpos_t, the three
+ * standard streams and the constants that go with them.  A part of the
+ * `stdio` umbrella (stdio.yc), whose C header holds it: the other parts import
+ * it for FILE, which they could not get from the umbrella (a part cannot import
+ * its umbrella).  The streams themselves are defined in stdio/stream.c. */
 
 export public {
-  /* EOF, _FILE_EOF, _FILE_ERR and BUFSIZ are needed by both worlds: a legacy
-   * header reaches the generated C header (which names it) and the parts that
-   * import this module, whose own #defines would not. */
-#include <sys/_stdio.h>
-
-  /* C asks <stdio.h> for NULL and size_t, POSIX for off_t and ssize_t too */
-#include <stddef.h>
-#include <sys/types.h>
-
   /* The buffers belong to the stream: stdio/stream.c frees them when
    * `iown`/`oown` say so, so here they are views that may be null (no buffer
    * yet, or setbuf's caller's). */
@@ -34,8 +25,12 @@ export public {
     int icur;            /* current position in ibuf */
     int ostat;
     int istat; /* _FILE_EOF / _FILE_ERR: what feof()/ferror() report */
+    int full;  /* setvbuf(_IOFBF): a newline does not flush */
   } FILE;
   typedef long fpos_t;
+
+  /* C23 */
+  constexpr long __STDC_VERSION_STDIO_H__ = 202311L;
 
   /* C requires these in <stdio.h> as well as POSIX's <unistd.h>. */
   constexpr int SEEK_SET = 0;
@@ -47,15 +42,17 @@ export public {
   constexpr int _IOLBF = 2;
   constexpr int _IOFBF = 0;
 
-  /* standard file descriptors */
-  constexpr int STDIN_FILENO = 0;
-  constexpr int STDOUT_FILENO = 1;
-  constexpr int STDERR_FILENO = 2;
-
-  constexpr int STDIO_OBUF_LAZY = (-1); /* oown: allocate at the first write */
+  /* the longest file name, its NUL included (PATH_MAX) */
+  constexpr int FILENAME_MAX = 128;
+  /* streams a program may count on having open at once */
+  constexpr int FOPEN_MAX = 16;
 
   /* the three standard streams: static objects in stdio/stream.c, always there */
   extern FILE *stdin;
   extern FILE *stdout;
   extern FILE *stderr;
+}
+
+export private {
+  constexpr int STDIO_OBUF_LAZY = (-1); /* oown: allocate at the first write */
 }

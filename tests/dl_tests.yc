@@ -39,6 +39,16 @@ void *?borrows(static) sut_dlsym(inout void *?handle, char *name);
 char *?borrows(static) sut_dlerror(void);
 char *borrows(static) sut_strerror(int errnum);
 
+/* libc's Dl_info_t (dlfcn.h): newlib's header is not used here */
+typedef struct {
+  const char *dli_fname;
+  void *dli_fbase;
+  const char *dli_sname;
+  void *dli_saddr;
+} Dl_info_t;
+
+int sut_dladdr(void *?addr, ?out Dl_info_t *?info);
+
 /* The library under test carries its own errno (the QEMU suite renames every
  * libc symbol). */
 extern int sut_errno;
@@ -171,4 +181,16 @@ UTEST(dl, a_long_path_is_cut_not_overrun) {
   const bool fits = strlen(msg) < 192;
   ASSERT_TRUE(fits);
   ASSERT_EQ(0, strncmp(msg, "dlopen: aaaa", 12));
+}
+
+/* dladdr is not written (@unimplemented): ENOSYS, 0, info left as it was,
+   and no system call */
+UTEST(dl, dladdr_is_a_stub_that_fails_with_enosys) {
+  reset();
+  int local = 0;
+  Dl_info_t info = {.dli_fbase = &local};
+  ASSERT_EQ(0, sut_dladdr(&local, &info));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_TRUE(info.dli_fbase == &local);
+  ASSERT_EQ(0, calls);
 }

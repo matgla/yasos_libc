@@ -18,11 +18,19 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+/* sys.types: */
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
 /* C header of yasc module sys.ipc (ipc.yc), written by tcc -fmodule-header.
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_SYS_IPC_H
 #define YASC_MODULE_SYS_IPC_H
-#include <sys/types.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <endian.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -60,6 +68,12 @@
 #ifdef __YASC__
 #pragma yasc import sys.ipc
 #else
+typedef uint16_t gid_t;
+typedef uint16_t mode_t;
+typedef uint16_t uid_t;
+typedef int32_t key_t;
+#ifndef __yasc_def_sys_ipc_ipc_perm
+#define __yasc_def_sys_ipc_ipc_perm
 struct ipc_perm {
   uid_t uid;
   gid_t gid;
@@ -67,6 +81,7 @@ struct ipc_perm {
   gid_t cgid;
   mode_t mode;
 };
+#endif
 __yasc_unimplemented("the kernel has no System V IPC") key_t ftok(char const * path, int id) __attribute__((__nonnull__(1)));
 #endif
 

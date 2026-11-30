@@ -24,16 +24,34 @@
 #define YASC_MODULE_SYS_STATFS_H
 #include <sys/types.h>
 
+/* attributes C compilers other than tcc may not know */
+#ifndef __yasc_unimplemented
+#if defined(__TINYC__) && defined(__has_attribute)
+#if __has_attribute(__yasc_unimplemented__)
+#define __yasc_unimplemented(why) __attribute__((__yasc_unimplemented__(why)))
+#endif
+#endif
+#ifndef __yasc_unimplemented
+#if defined(__GNUC__) || defined(__clang__) || defined(__TINYC__)
+#define __yasc_unimplemented(why) __attribute__((__deprecated__("unimplemented: " why)))
+#else
+#define __yasc_unimplemented(why)
+#endif
+#endif
+#endif
+
 #ifdef __YASC__
 #pragma yasc import sys.statfs
 #else
 struct statfs;
-int statfs(char const * path, struct statfs * buf) __attribute__((__nonnull__(1, 2)));
-int fstatfs(int fd, struct statfs * buf) __attribute__((__nonnull__(2)));
+__yasc_unimplemented("statfs is not written yet: use statvfs") int statfs(char const * path, struct statfs * buf) __attribute__((__nonnull__(1, 2)));
+__yasc_unimplemented("fstatfs is not written yet: use fstatvfs") int fstatfs(int fd, struct statfs * buf) __attribute__((__nonnull__(2)));
 typedef long __fsword_t;
 typedef unsigned long fsblkcnt_t;
 typedef unsigned long fsfilcnt_t;
 typedef long fsid_t;
+#ifndef __yasc_def_sys_statfs_statfs
+#define __yasc_def_sys_statfs_statfs
 struct statfs {
   __fsword_t f_type;
   __fsword_t f_bsize;
@@ -47,6 +65,7 @@ struct statfs {
   __fsword_t f_frsize;
   __fsword_t f_flags;
 } __attribute__((__nonnull__(1, 2)));
+#endif
 #endif
 
 #endif

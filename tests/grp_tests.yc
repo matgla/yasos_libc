@@ -44,14 +44,17 @@ struct group {
 
 struct group *?borrows(static) sut_getgrnam(char *name);
 struct group *?borrows(static) sut_getgrgid(gid_t gid);
-int sut_getgrnam_r(char *name, out struct group *grp, inout char *buf, size_t size,
+int sut_getgrnam_r(char *name, out struct group *grp, ?out char buf[size],
+                   size_t size,
                    out struct group *?borrows(grp) *result);
-int sut_getgrgid_r(gid_t gid, out struct group *grp, inout char *buf, size_t size,
+int sut_getgrgid_r(gid_t gid, out struct group *grp, ?out char buf[size],
+                   size_t size,
                    out struct group *?borrows(grp) *result);
 struct group *?borrows(static) sut_getgrent(void);
 void sut_setgrent(void);
 void sut_endgrent(void);
-int sut_getgrouplist(char *user, gid_t group, inout gid_t *?groups, inout int *ngroups);
+int sut_getgrouplist(char *user, gid_t group, inout gid_t *?groups,
+                     inout int *ngroups);
 int sut_setgroups(size_t size, gid_t list[?size]);
 int sut_initgroups(char *user, gid_t group);
 gid_t sut_getgid(void);
@@ -144,7 +147,8 @@ static void fake_syscall(int number, void *args, inout syscall_result *result) {
     *ctx->result = cast<int(ssize_t)>(n);
   } else if (number == sys_close) {
     ++k.closes;
-  } else if (number == sys_getgid || number == sys_getegid || number == sys_setgid || number == sys_setegid ||
+  } else if (number == sys_getgid || number == sys_getegid ||
+             number == sys_setgid || number == sys_setegid ||
              number == sys_getgroups || number == sys_setgroups) {
     ++k.group_calls;
     if (number == sys_setgroups) {
@@ -459,7 +463,8 @@ UTEST(grp, a_read_error_is_an_error) {
 UTEST(grp, getgrent_gives_every_entry_in_order) {
   reset();
   k.content = DB;
-  const char *want[] = {"root", "wheel", "users", "empty", "wheel2", "alicegrp", "last"};
+  const char *want[] =
+      {"root", "wheel", "users", "empty", "wheel2", "alicegrp", "last"};
   for (size_t i = 0; i < sizeof want / sizeof want[0]; ++i) {
     const struct group *?g = sut_getgrent();
     ASSERT_TRUE(g != nullptr);

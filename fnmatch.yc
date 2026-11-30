@@ -18,35 +18,40 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/*
- * fnmatch(3) -- shell wildcards against a string.
- *
- * Iterative: a mismatch backtracks to the last `*` instead of recursing, so
- * stack use is constant and the worst case is O(n*m).
- */
-
 module fnmatch;
 
-export public {
-  /* Flag values are glibc's, deliberately: toybox's lib/portability.h defines
-   * FNM_LEADING_DIR and FNM_CASEFOLD itself when a libc does not, and it uses
-   * 8 and 16 -- so anything else here would disagree with a header that has
-   * already made its mind up. */
-  constexpr int FNM_PATHNAME = (1 << 0);    /* a slash is matched only by a slash */
-  constexpr int FNM_NOESCAPE = (1 << 1);    /* backslash is an ordinary character */
-  constexpr int FNM_PERIOD = (1 << 2);      /* a leading dot must be matched literally */
-  constexpr int FNM_LEADING_DIR = (1 << 3); /* the pattern may end at a slash */
-  constexpr int FNM_CASEFOLD = (1 << 4);    /* compare without regard to case */
+/*
+ * <fnmatch.h> (POSIX.1-2024): shell wildcards against a string.
+ *
+ * Iterative: a mismatch backtracks to the last `*` instead of recursing, so
+ * stack use is constant and the worst case is O(n*m). Collating symbols
+ * (`[.x.]`) and equivalence classes (`[=x=]`) are not understood.
+ *
+ * Beyond POSIX, kept because programs here use them: FNM_LEADING_DIR (toybox
+ * tar) and FNM_FILE_NAME (apps/make).
+ */
 
+export public {
+  /* fnmatch()'s flags. The values are glibc's: toybox's lib/portability.h
+   * defines FNM_LEADING_DIR as 8 and FNM_CASEFOLD as 16 where a libc has
+   * none. */
+  constexpr int FNM_PATHNAME = (1 << 0);    /* only a slash matches a slash */
+  constexpr int FNM_NOESCAPE = (1 << 1);    /* backslash is an ordinary character */
+  constexpr int FNM_PERIOD = (1 << 2);      /* a leading dot is matched literally */
+  constexpr int FNM_LEADING_DIR = (1 << 3); /* the pattern may end at a slash */
+  constexpr int FNM_CASEFOLD = (1 << 4);    /* ignore case */
+  constexpr int FNM_IGNORECASE = FNM_CASEFOLD;
+  constexpr int FNM_FILE_NAME = FNM_PATHNAME;
+
+  /* fnmatch()'s result for no match */
   constexpr int FNM_NOMATCH = 1;
 
   int fnmatch(char *pattern, char *string, int flags);
-  constexpr int FNM_FILE_NAME = FNM_PATHNAME;
 }
 
-#include <ctype.h>
-#include <stddef.h>
-#include <string.h>
+import ctype: isalnum, isalpha, isblank, iscntrl, isdigit, isgraph, islower,
+              isprint, ispunct, isspace, isupper, isxdigit, tolower;
+import string.mem: memcmp;
 
 int same(char a, char b, int flags) {
   if (flags & FNM_CASEFOLD) {
@@ -89,8 +94,9 @@ int class_hit(char *name, int len, unsigned char c) {
 
 /*
  * Match one bracket expression against `c`: `*hit` says whether it matched.
- * Returns the pattern just past the `]`, or null when the `[` is
- * unterminated (it is then an ordinary character).
+ * Returns the pattern just past the `]`, or null when the `[` is an ordinary
+ * character: unterminated, or under FNM_PATHNAME a `/` comes before the `]`
+ * (XCU 2.14.3).
  */
 const char *?borrows(pattern) bracket(char *pattern, char c, int flags,
                                       out int *hit) {
@@ -111,13 +117,21 @@ const char *?borrows(pattern) bracket(char *pattern, char c, int flags,
 
   for (; *p && *p != ']'; p++) {
     char lo = *p;
+    int escaped = 0;
 
     if (lo == '\\' && !(flags & FNM_NOESCAPE) && p[1]) {
       lo = *++p;
+      escaped = 1;
     }
-    if (lo == '[' && p[1] == ':') {
+    if ((flags & FNM_PATHNAME) && lo == '/') {
+      *hit = 0;
+      return nullptr;
+    }
+    if (!escaped && lo == '[' && p[1] == ':') {
       const char *?close = nullptr;
       for (const char *q = p + 2; *q; q++) {
+        if ((flags & FNM_PATHNAME) && *q == '/')
+          break;
         if (q[0] == ':' && q[1] == ']') {
           close = q;
           break;
@@ -136,6 +150,10 @@ const char *?borrows(pattern) bracket(char *pattern, char c, int flags,
       p += 2;
       if (hi == '\\' && !(flags & FNM_NOESCAPE) && p[1]) {
         hi = *++p;
+      }
+      if ((flags & FNM_PATHNAME) && hi == '/') {
+        *hit = 0;
+        return nullptr;
       }
       if (flags & FNM_CASEFOLD) {
         int want = tolower(cast<as(unsigned char)>(c));
@@ -174,9 +192,12 @@ int fnmatch(char *pattern, char *string, int flags) {
       return 0;
     }
 
-    /* FNM_PERIOD: a leading dot only matches a literal dot. */
-    if ((flags & FNM_PERIOD) && leading && *s == '.' && *p != '.') {
-      return FNM_NOMATCH;
+    /* FNM_PERIOD: a leading dot only matches a literal dot, escaped or not. */
+    if ((flags & FNM_PERIOD) && leading && *s == '.') {
+      int escaped = *p == '\\' && !(flags & FNM_NOESCAPE);
+      if ((escaped ? p[1] : *p) != '.') {
+        return FNM_NOMATCH;
+      }
     }
 
     if (*p == '*') {

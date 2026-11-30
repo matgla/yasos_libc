@@ -22,7 +22,6 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_SEARCH_H
 #define YASC_MODULE_SEARCH_H
-#include <stddef.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -40,19 +39,30 @@
 #endif
 #endif
 
+
 #ifdef __YASC__
 #pragma yasc import search
 #else
+typedef __SIZE_TYPE__ size_t;
+#ifndef __yasc_def_search_entry
+#define __yasc_def_search_entry
 typedef struct entry {
   char * key;
   void * data;
 } ENTRY;
+#endif
+#ifndef __yasc_def_search_FIND
+#define __yasc_def_search_FIND
 typedef enum {
   FIND, ENTER
 } ACTION;
+#endif
+#ifndef __yasc_def_search_preorder
+#define __yasc_def_search_preorder
 typedef enum {
   preorder, postorder, endorder, leaf
 } VISIT;
+#endif
 typedef void posix_tnode;
 __yasc_unimplemented("the hash table is not written yet") int hcreate(size_t nel);
 __yasc_unimplemented("the hash table is not written yet") void hdestroy(void);
@@ -60,8 +70,8 @@ __yasc_unimplemented("the hash table is not written yet") ENTRY * hsearch(ENTRY 
 __yasc_unimplemented("linear search is not written yet") void * lfind(void const * key, void const * base, size_t const * nelp, size_t width, int(* compar) (void const * a, void const * b)) __attribute__((__nonnull__(1, 2, 3, 5)));
 __yasc_unimplemented("linear search is not written yet") void * lsearch(void const * key, void * base, size_t * nelp, size_t width, int(* compar) (void const * a, void const * b)) __attribute__((__nonnull__(1, 2, 3, 5)));
 __yasc_unimplemented("binary trees are not written yet") posix_tnode * tsearch(void const * key, posix_tnode * * rootp, int(* compar) (void const * a, void const * b)) __attribute__((__nonnull__(1, 2, 3)));
-__yasc_unimplemented("binary trees are not written yet") posix_tnode * tfind(void const * key, posix_tnode * const * rootp, int(* compar) (void const * a, void const * b)) __attribute__((__nonnull__(1, 3)));
-__yasc_unimplemented("binary trees are not written yet") void * tdelete(void const * key, posix_tnode * * rootp, int(* compar) (void const * a, void const * b)) __attribute__((__nonnull__(1, 3)));
+__yasc_unimplemented("binary trees are not written yet") posix_tnode * tfind(void const * key, posix_tnode * const * rootp, int(* compar) (void const * a, void const * b)) __attribute__((__nonnull__(1, 2, 3)));
+__yasc_unimplemented("binary trees are not written yet") void * tdelete(void const * key, posix_tnode * * rootp, int(* compar) (void const * a, void const * b)) __attribute__((__nonnull__(1, 2, 3)));
 __yasc_unimplemented("binary trees are not written yet") void twalk(posix_tnode const * root, void(* action) (posix_tnode const * node, VISIT which, int depth)) __attribute__((__nonnull__(2)));
 __yasc_unimplemented("queues are not written yet") void insque(void * element, void * pred) __attribute__((__nonnull__(1)));
 __yasc_unimplemented("queues are not written yet") void remque(void * element) __attribute__((__nonnull__(1)));

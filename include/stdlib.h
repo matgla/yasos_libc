@@ -39,12 +39,32 @@
 // Modified by:
 // Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
 
+/* fcntl: */
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
 /* C header of yasc module stdlib (stdlib.yc), written by tcc -fmodule-header.
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_STDLIB_H
 #define YASC_MODULE_STDLIB_H
 #include <stddef.h>
+#include <stddef.h>
 #include <sys/wait.h>
+#include <sys/types.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -68,11 +88,28 @@
 #define EXIT_FAILURE 1
 
 #define RAND_MAX 0x7fffffff
+
+#define O_RDWR 00002
+#define O_NOCTTY 00400
+#define O_APPEND 02000
+#define O_SYNC 0010000
+#define O_DSYNC 0010000
+#define O_RSYNC 0010000
+#define O_CLOFORK 040000000
+#define O_CLOEXEC 02000000
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr MB_CUR_MAX
 #pragma tcc yasc_constexpr EXIT_SUCCESS
 #pragma tcc yasc_constexpr EXIT_FAILURE
 #pragma tcc yasc_constexpr RAND_MAX
+#pragma tcc yasc_constexpr O_RDWR
+#pragma tcc yasc_constexpr O_NOCTTY
+#pragma tcc yasc_constexpr O_APPEND
+#pragma tcc yasc_constexpr O_SYNC
+#pragma tcc yasc_constexpr O_DSYNC
+#pragma tcc yasc_constexpr O_RSYNC
+#pragma tcc yasc_constexpr O_CLOFORK
+#pragma tcc yasc_constexpr O_CLOEXEC
 #endif
 
 #ifdef __YASC__
@@ -92,53 +129,62 @@ long long atoll(char const * s) __attribute__((__nonnull__(1)));
 double atof(char const * s) __attribute__((__nonnull__(1)));
 long strtol(char const * s, char * * endptr, int base) __attribute__((__nonnull__(1)));
 #if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
-long __yasc_cg_strtol(const char *, const char **, int) __asm__("strtol");
-#define strtol(s, endptr, base) _Generic((endptr), const char **: __yasc_cg_strtol, default: strtol)(s, endptr, base)
+long __yasc_cg_strtol(char const * s, const char * * endptr, int base) __asm__("strtol");
+#define strtol(s, endptr, base) _Generic((endptr), const char * *: __yasc_cg_strtol, default: strtol)(s, endptr, base)
 #endif
 long long strtoll(char const * s, char * * endptr, int base) __attribute__((__nonnull__(1)));
 #if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
-long long __yasc_cg_strtoll(const char *, const char **, int) __asm__("strtoll");
-#define strtoll(s, endptr, base) _Generic((endptr), const char **: __yasc_cg_strtoll, default: strtoll)(s, endptr, base)
+long long __yasc_cg_strtoll(char const * s, const char * * endptr, int base) __asm__("strtoll");
+#define strtoll(s, endptr, base) _Generic((endptr), const char * *: __yasc_cg_strtoll, default: strtoll)(s, endptr, base)
 #endif
 unsigned long strtoul(char const * s, char * * endptr, int base) __attribute__((__nonnull__(1)));
 #if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
-unsigned long __yasc_cg_strtoul(const char *, const char **, int) __asm__("strtoul");
-#define strtoul(s, endptr, base) _Generic((endptr), const char **: __yasc_cg_strtoul, default: strtoul)(s, endptr, base)
+unsigned long __yasc_cg_strtoul(char const * s, const char * * endptr, int base) __asm__("strtoul");
+#define strtoul(s, endptr, base) _Generic((endptr), const char * *: __yasc_cg_strtoul, default: strtoul)(s, endptr, base)
 #endif
 unsigned long long strtoull(char const * s, char * * endptr, int base) __attribute__((__nonnull__(1)));
 #if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
-unsigned long long __yasc_cg_strtoull(const char *, const char **, int) __asm__("strtoull");
-#define strtoull(s, endptr, base) _Generic((endptr), const char **: __yasc_cg_strtoull, default: strtoull)(s, endptr, base)
+unsigned long long __yasc_cg_strtoull(char const * s, const char * * endptr, int base) __asm__("strtoull");
+#define strtoull(s, endptr, base) _Generic((endptr), const char * *: __yasc_cg_strtoull, default: strtoull)(s, endptr, base)
 #endif
 double strtod(char const * s, char * * endptr) __attribute__((__nonnull__(1)));
 #if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
-double __yasc_cg_strtod(const char *, const char **) __asm__("strtod");
-#define strtod(s, endptr) _Generic((endptr), const char **: __yasc_cg_strtod, default: strtod)(s, endptr)
+double __yasc_cg_strtod(char const * s, const char * * endptr) __asm__("strtod");
+#define strtod(s, endptr) _Generic((endptr), const char * *: __yasc_cg_strtod, default: strtod)(s, endptr)
 #endif
 float strtof(char const * s, char * * endptr) __attribute__((__nonnull__(1)));
 #if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
-float __yasc_cg_strtof(const char *, const char **) __asm__("strtof");
-#define strtof(s, endptr) _Generic((endptr), const char **: __yasc_cg_strtof, default: strtof)(s, endptr)
+float __yasc_cg_strtof(char const * s, const char * * endptr) __asm__("strtof");
+#define strtof(s, endptr) _Generic((endptr), const char * *: __yasc_cg_strtof, default: strtof)(s, endptr)
 #endif
 long double strtold(char const * s, char * * endptr) __attribute__((__nonnull__(1)));
 #if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
-long double __yasc_cg_strtold(const char *, const char **) __asm__("strtold");
-#define strtold(s, endptr) _Generic((endptr), const char **: __yasc_cg_strtold, default: strtold)(s, endptr)
+long double __yasc_cg_strtold(char const * s, const char * * endptr) __asm__("strtold");
+#define strtold(s, endptr) _Generic((endptr), const char * *: __yasc_cg_strtold, default: strtold)(s, endptr)
 #endif
 __yasc_unimplemented("radix-64 conversions are not written yet") long a64l(char const * s) __attribute__((__nonnull__(1)));
 __yasc_unimplemented("radix-64 conversions are not written yet") char * l64a(long value);
+#ifndef __yasc_def_stdlib_arith_div_t
+#define __yasc_def_stdlib_arith_div_t
 typedef struct {
   int quot;
   int rem;
 } div_t;
+#endif
+#ifndef __yasc_def_stdlib_arith_ldiv_t
+#define __yasc_def_stdlib_arith_ldiv_t
 typedef struct {
   long int quot;
   long int rem;
 } ldiv_t;
+#endif
+#ifndef __yasc_def_stdlib_arith_lldiv_t
+#define __yasc_def_stdlib_arith_lldiv_t
 typedef struct {
   long long int quot;
   long long int rem;
 } lldiv_t;
+#endif
 int abs(int n);
 long int labs(long int n);
 long long int llabs(long long int n);

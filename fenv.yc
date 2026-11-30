@@ -20,9 +20,12 @@
 
 module fenv;
 
-/* <fenv.h> (C17 7.6, POSIX.1-2024): the floating-point environment.  Not
- * written yet: userspace floats are soft-float (round to nearest, no
- * exception flags), and the FPU's FPSCR is not reached from here. */
+/* <fenv.h> (C17 7.6, POSIX.1-2024): the floating-point environment.  A small
+ * single-topic header: one module, no parts.  What is not written yet is a
+ * stub marked @unimplemented (each call warns, -Wunimplemented-call): userspace
+ * floats are soft-float (round to nearest, no exception flags) and the FPU's
+ * FPSCR is not reached from here, so none of it can be written yet.  What the
+ * stubs report as failure is each function's own convention, below. */
 
 export public {
   typedef struct fenv {

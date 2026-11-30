@@ -1,0 +1,90 @@
+# <wchar.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/wchar.h.html
+FILE
+locale_t
+mbstate_t
+size_t
+va_list
+wchar_t
+wint_t
+struct tm
+WCHAR_MAX
+WCHAR_MIN
+WEOF
+NULL
+btowc
+fgetwc
+fgetws
+fputwc
+fputws
+fwide
+fwprintf
+fwscanf
+getwc
+getwchar
+mbrlen
+mbrtowc
+mbsinit
+mbsnrtowcs                      # [CX]
+mbsrtowcs
+open_wmemstream                 # [CX]
+putwc
+putwchar
+swprintf
+swscanf
+ungetwc
+vfwprintf
+vfwscanf
+vswprintf
+vswscanf
+vwprintf
+vwscanf
+wcpcpy                          # [CX]
+wcpncpy                         # [CX]
+wcrtomb
+wcscasecmp                      # [CX]
+wcscasecmp_l                    # [CX]
+wcscat
+wcschr
+wcscmp
+wcscoll
+wcscoll_l                       # [CX]
+wcscpy
+wcscspn
+wcsdup                          # [CX]
+wcsftime
+wcslcat                         # [CX]
+wcslcpy                         # [CX]
+wcslen
+wcsncasecmp                     # [CX]
+wcsncasecmp_l                   # [CX]
+wcsncat
+wcsncmp
+wcsncpy
+wcsnlen                         # [CX]
+wcsnrtombs                      # [CX]
+wcspbrk
+wcsrchr
+wcsrtombs
+wcsspn
+wcsstr
+wcstod
+wcstof
+wcstok
+wcstol
+wcstold
+wcstoll
+wcstoul
+wcstoull
+wcswidth                        # [XSI]
+wcsxfrm
+wcsxfrm_l                       # [CX]
+wctob
+wcwidth                         # [XSI]
+wmemchr
+wmemcmp
+wmemcpy
+wmemmove
+wmemset
+wprintf
+wscanf

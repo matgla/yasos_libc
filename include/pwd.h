@@ -27,6 +27,8 @@
 #ifdef __YASC__
 #pragma yasc import pwd
 #else
+#ifndef __yasc_def_pwd_passwd
+#define __yasc_def_pwd_passwd
 struct passwd {
   char * pw_name;
   char * pw_passwd;
@@ -36,6 +38,7 @@ struct passwd {
   char * pw_dir;
   char * pw_shell;
 };
+#endif
 struct passwd * getpwnam(char const * name) __attribute__((__nonnull__(1)));
 struct passwd * getpwuid(uid_t uid);
 int getpwnam_r(char const * name, struct passwd * pwd, char * buf, size_t size, struct passwd * * result) __attribute__((__nonnull__(1, 2, 3, 5)));

@@ -21,13 +21,14 @@
 module locale;
 
 /* <locale.h> (POSIX.1-2024).  There is one locale, the C locale, under the
- * names "C", "POSIX", "C.UTF-8" and "" (the native environment: LANG and LC_*
- * are not read, so they cannot name a locale this libc does not have).  Locale
+ * names "C", "POSIX" and "" (the native environment: LANG and LC_* are not
+ * read, so they cannot name a locale this libc does not have).  It is
+ * single-byte, so no UTF-8 name ("C.UTF-8") is one of them.  Locale
  * objects are stubs marked @unimplemented (each call warns,
  * -Wunimplemented-call), so LC_GLOBAL_LOCALE is the only locale_t. */
 
 export public {
-#include <stddef.h>
+  import stddef; /* NULL: <locale.h> shall define it, per <stddef.h> */
 
   typedef unsigned char locale_t;
 
@@ -97,17 +98,15 @@ export public {
 }
 
 import errno: errno, ENOSYS;
-
-#include <limits.h>
-#include <string.h>
+import limits: CHAR_MAX;
+import string.str: strcmp;
 
 int known_category(int category) {
   return category >= LC_NUMERIC && category <= LC_ALL;
 }
 
 int known_name(char *name) {
-  return !strcmp(name, "") || !strcmp(name, "C") || !strcmp(name, "POSIX") ||
-      !strcmp(name, "C.UTF-8");
+  return !strcmp(name, "") || !strcmp(name, "C") || !strcmp(name, "POSIX");
 }
 
 char *?borrows(static) setlocale(int category, char *?locale) {
@@ -167,7 +166,8 @@ locale_t uselocale(unused locale_t locale) {
   return 0;
 }
 
-const char *?borrows(static) getlocalename_l(int category, unused locale_t locale) {
+const char *?borrows(static) getlocalename_l(int category,
+                                             unused locale_t locale) {
   if (!known_category(category))
     return nullptr;
   return "C";
