@@ -1,0 +1,70 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module stdlib.pty;
+
+/* Pseudo-terminals of <stdlib.h> (POSIX XSI): the kernel has none yet, so
+ * every call fails (ENOSYS).  A part of the `stdlib` umbrella (stdlib.yc),
+ * whose C header holds it. */
+
+export public {
+  import stddef: size_t;
+  /* a descriptor of a new master side, or -1 */
+  @unimplemented("the kernel has no pseudo-terminals") int posix_openpt(
+      int oflag);
+  @unimplemented("the kernel has no pseudo-terminals") int grantpt(int fildes);
+  @unimplemented("the kernel has no pseudo-terminals") int unlockpt(int fildes);
+  /* the slave side's name, or null */
+  @unimplemented("the kernel has no pseudo-terminals") char *?borrows(static) ptsname(int fildes);
+  /* POSIX 2024: the name into BUF; 0 or an error number */
+  @unimplemented("the kernel has no pseudo-terminals") int ptsname_r(int fildes,
+                                                                     ?out char buf[buflen], size_t buflen);
+}
+
+import errno *;
+
+int posix_openpt(int oflag) {
+  unused(oflag);
+  errno = ENOSYS;
+  return -1;
+}
+
+int grantpt(int fildes) {
+  unused(fildes);
+  errno = ENOSYS;
+  return -1;
+}
+
+int unlockpt(int fildes) {
+  unused(fildes);
+  errno = ENOSYS;
+  return -1;
+}
+
+char *?borrows(static) ptsname(int fildes) {
+  unused(fildes);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+int ptsname_r(int fildes, ?out char buf[buflen], size_t buflen) {
+  unused(fildes, buf, buflen);
+  return ENOSYS;
+}

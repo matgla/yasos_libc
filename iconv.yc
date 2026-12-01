@@ -1,0 +1,63 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module iconv;
+
+/* <iconv.h> (POSIX.1-2024): codeset conversion.  Not written yet. */
+
+export public {
+  import stddef: size_t;
+
+  /* a conversion descriptor; (iconv_t)-1 is none */
+  typedef __PTRDIFF_TYPE__ iconv_t; /* intptr_t */
+
+  /* iconv_open first names it as its deallocator */
+  @unimplemented("codeset conversion is not written yet")
+  int iconv_close(iconv_t drop ?owned(iconv_close) cd);
+  @unimplemented("codeset conversion is not written yet")
+  iconv_t ?owned(iconv_close) iconv_open(char *tocode, char *fromcode);
+  /* inbuf null (or *inbuf null): the shift state is reset, and its
+     sequence written when outbuf is given */
+  @unimplemented("codeset conversion is not written yet")
+  size_t iconv(iconv_t cd, inout char *?*?inbuf, inout size_t *?inbytesleft,
+               inout char *?*?outbuf, inout size_t *?outbytesleft);
+}
+
+import errno *;
+import stdint: SIZE_MAX;
+
+int iconv_close(iconv_t drop ?owned(iconv_close) cd) {
+  unsafe_suppress(leak, cd); /* iconv_open opens nothing yet */
+  errno = ENOSYS;
+  return -1;
+}
+
+iconv_t ?owned(iconv_close) iconv_open(char *tocode, char *fromcode) {
+  unused(tocode, fromcode);
+  errno = ENOSYS;
+  return -1;
+}
+
+size_t iconv(iconv_t cd, inout char *?*?inbuf, inout size_t *?inbytesleft,
+             inout char *?*?outbuf, inout size_t *?outbytesleft) {
+  unused(cd, inbuf, inbytesleft, outbuf, outbytesleft);
+  errno = ENOSYS;
+  return SIZE_MAX; /* (size_t)-1 */
+}

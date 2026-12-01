@@ -1,0 +1,61 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module sys.ipc;
+
+/* <sys/ipc.h> (POSIX.1-2024, XSI): the permissions and flags shared by
+ * message queues, semaphores and shared memory.  The kernel has no System V
+ * IPC, so ftok, which only names an object for them, is a stub too. */
+
+export public {
+  import sys.types: uid_t, gid_t, mode_t, key_t;
+
+  struct ipc_perm {
+    uid_t uid;
+    gid_t gid;
+    uid_t cuid;
+    gid_t cgid;
+    mode_t mode;
+  };
+
+  /* the get functions' flags */
+  constexpr int IPC_CREAT = 01000;
+  constexpr int IPC_EXCL = 02000;
+  constexpr int IPC_NOWAIT = 04000;
+
+  /* the key of a new private object */
+  constexpr key_t IPC_PRIVATE = 0;
+
+  /* the ctl functions' commands */
+  constexpr int IPC_RMID = 0;
+  constexpr int IPC_SET = 1;
+  constexpr int IPC_STAT = 2;
+
+  @unimplemented("the kernel has no System V IPC")
+  key_t ftok(char *path, int id);
+}
+
+import errno *;
+
+key_t ftok(char *path, int id) {
+  unused(path, id);
+  errno = ENOSYS;
+  return -1;
+}

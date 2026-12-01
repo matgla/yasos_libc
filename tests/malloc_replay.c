@@ -1,5 +1,25 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
 /*
- * Replay a process's allocation trace through malloc.c against a port of the
+ * Replay a process's allocation trace through stdlib/malloc.yc against a port of the
  * device's page allocator, and report what the device would have mapped.
  *
  * The trace is what tcc's TCC_ALLOCTRACE=FILE writes (a -DTCC_ALLOC_PROFILE
@@ -8,7 +28,7 @@
  * realloc of `in`; `out` is what the device's malloc returned, used here only
  * to name the block.  The page allocator is the one malloc_overlap_devbackend.c
  * models (lowest free run, in-place mremap growth and shrink), so a change to
- * malloc.c's placement policy shows up here as it would on the device, in
+ * stdlib/malloc.yc's placement policy shows up here as it would on the device, in
  * seconds instead of an image rebuild.
  *
  *   gcc -m32 -O2 -o /tmp/malloc_replay malloc_replay.c && /tmp/malloc_replay alloc.trace
@@ -103,8 +123,9 @@ static void *dev_mremap(void *addr, long old_len, long new_len, int flags) {
 #define calloc sut_calloc
 #define realloc sut_realloc
 #ifndef MALLOC_C
-#define MALLOC_C "../malloc.c"
+#define MALLOC_C "../stdlib/malloc.yc"
 #endif
+#define MALLOC_INCLUDED_AS_SOURCE 1 /* the allocator, not the module */
 #include MALLOC_C
 #undef fprintf
 #undef malloc

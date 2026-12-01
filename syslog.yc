@@ -1,0 +1,103 @@
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module syslog;
+
+/* <syslog.h> (POSIX.1-2024, XSI): openlog() associates later syslog() calls
+ * with a facility and an ident, closelog() closes the connection, setlogmask()
+ * chooses which priorities are written at all.  There is no system log to write
+ * to yet: openlog, syslog and closelog are stubs marked @unimplemented (each
+ * call warns, -Wunimplemented-call) and do nothing; setlogmask keeps its own
+ * mask so programs can set it through LOG_MASK and LOG_UPTO.  The constant
+ * values are musl's and glibc's: POSIX fixes the names, not the numbers. */
+
+export public {
+  /* openlog() option bits */
+  constexpr int LOG_PID = 0x01;
+  constexpr int LOG_CONS = 0x02;
+  constexpr int LOG_ODELAY = 0x04;
+  constexpr int LOG_NDELAY = 0x08;
+  constexpr int LOG_NOWAIT = 0x10;
+
+  /* facilities */
+  constexpr int LOG_KERN = (0 << 3);
+  constexpr int LOG_USER = (1 << 3);
+  constexpr int LOG_MAIL = (2 << 3);
+  constexpr int LOG_DAEMON = (3 << 3);
+  constexpr int LOG_AUTH = (4 << 3);
+  constexpr int LOG_LPR = (6 << 3);
+  constexpr int LOG_NEWS = (7 << 3);
+  constexpr int LOG_UUCP = (8 << 3);
+  constexpr int LOG_CRON = (9 << 3);
+  constexpr int LOG_LOCAL0 = (16 << 3);
+  constexpr int LOG_LOCAL1 = (17 << 3);
+  constexpr int LOG_LOCAL2 = (18 << 3);
+  constexpr int LOG_LOCAL3 = (19 << 3);
+  constexpr int LOG_LOCAL4 = (20 << 3);
+  constexpr int LOG_LOCAL5 = (21 << 3);
+  constexpr int LOG_LOCAL6 = (22 << 3);
+  constexpr int LOG_LOCAL7 = (23 << 3);
+
+  /* priorities, lowest number most urgent */
+  constexpr int LOG_EMERG = 0;
+  constexpr int LOG_ALERT = 1;
+  constexpr int LOG_CRIT = 2;
+  constexpr int LOG_ERR = 3;
+  constexpr int LOG_WARNING = 4;
+  constexpr int LOG_NOTICE = 5;
+  constexpr int LOG_INFO = 6;
+  constexpr int LOG_DEBUG = 7;
+
+  /* setlogmask() masks: POSIX's LOG_MASK(pri) and LOG_UPTO(pri) macros */
+  constexpr int LOG_MASK(int pri) {
+    return 1 << pri;
+  }
+  constexpr int LOG_UPTO(int pri) {
+    return (1 << (pri + 1)) - 1;
+  }
+
+  @unimplemented("there is no system log to open")
+  void openlog(char *?ident, int option, int facility);
+  @unimplemented("there is no system log to write to: write to a file")
+  void syslog(int priority, char *format, ...);
+  @unimplemented("there is no system log connection to close")
+  void closelog(void);
+  int setlogmask(int mask);
+}
+
+/* every priority, until setlogmask narrows it */
+int log_mask = 0xff;
+
+void openlog(char *?ident, int option, int facility) {
+  unused(ident, option, facility);
+}
+
+void syslog(int priority, char *format, ...) {
+  unused(priority, format);
+}
+
+void closelog(void) {}
+
+int setlogmask(int mask) {
+  const int old = log_mask;
+  if (mask != 0)
+    log_mask = mask;
+  return old;
+}

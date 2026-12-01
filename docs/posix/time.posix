@@ -1,0 +1,52 @@
+# <time.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/time.h.html
+clock_t
+size_t
+time_t
+clockid_t                       # [CX]
+timer_t                         # [CX]
+locale_t                        # [CX]
+pid_t                           # [CPT]
+struct sigevent                 # [CX]
+struct tm
+struct timespec
+struct itimerspec               # [CX]
+NULL
+CLOCKS_PER_SEC
+TIME_UTC
+CLOCK_MONOTONIC
+CLOCK_PROCESS_CPUTIME_ID
+CLOCK_REALTIME
+CLOCK_THREAD_CPUTIME_ID
+TIMER_ABSTIME                   # [CX]
+asctime                         # [OB]
+clock
+clock_getcpuclockid             # [CPT]
+clock_getres                    # [CX]
+clock_gettime                   # [CX]
+clock_nanosleep                 # [CX]
+clock_settime                   # [CX]
+ctime                           # [OB]
+difftime
+getdate                         # [XSI]
+gmtime
+gmtime_r                        # [CX]
+localtime
+localtime_r                     # [CX]
+mktime
+nanosleep                       # [CX]
+strftime
+strftime_l                      # [CX]
+strptime                        # [XSI]
+time
+timer_create                    # [CX]
+timer_delete                    # [CX]
+timer_getoverrun                # [CX]
+timer_gettime                   # [CX]
+timer_settime                   # [CX]
+timespec_get
+tzset                           # [CX]
+daylight                        # [XSI]
+timezone                        # [XSI]
+tzname                          # [CX]
+getdate_err

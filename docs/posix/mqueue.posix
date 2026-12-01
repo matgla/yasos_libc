@@ -1,0 +1,24 @@
+# <mqueue.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/mqueue.h.html
+mqd_t
+size_t
+ssize_t
+struct timespec
+struct sigevent
+struct mq_attr
+mq_close
+mq_getattr
+mq_notify
+mq_open
+mq_receive
+mq_send
+mq_setattr
+mq_timedreceive
+mq_timedsend
+mq_unlink
+O_RDONLY
+O_WRONLY
+O_RDWR
+O_CREAT
+O_EXCL
+O_NONBLOCK

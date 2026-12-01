@@ -1,0 +1,41 @@
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* Calls a function pointer with another R9 (GOT base register), then restores
+ * the caller's.  r0 = FUNC, r1 = GOT_BASE, the R9 to use during the call.
+ * Regular C: a naked function's body is the assembly. */
+
+#pragma tcc c_begin
+void __call_with_got(void (*func)(void), void *got_base);
+
+__attribute__((naked)) void __call_with_got(void (*func)(void),
+                                            void *got_base) {
+  (void)func;
+  (void)got_base;
+  __asm__ volatile(
+    "push {r4, lr}\n"
+    "mov r4, r9\n" /* save current R9 (libc's GOT base) */
+    "mov r9, r1\n" /* set R9 to caller's GOT base */
+    "blx r0\n"     /* call the function */
+    "mov r9, r4\n" /* restore libc's GOT base */
+    "pop {r4, pc}\n"
+  );
+}
+#pragma tcc c_end

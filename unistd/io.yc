@@ -1,0 +1,229 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module unistd.io;
+
+/* Descriptor I/O of <unistd.h> (POSIX.1-2024): read and its positioned forms,
+ * pipes, dup, posix_close, ftruncate and lockf, with the lseek and descriptor
+ * constants.  A part of the `unistd` umbrella (unistd.yc), whose C header
+ * holds it.  A module below <unistd.h> imports what it needs from here
+ * (`import unistd.io: write;`) instead of the umbrella. */
+
+export public {
+  import stddef: size_t;
+  import sys.types: off64_t, off_t, ssize_t;
+
+  /* lseek()'s data/hole whistles: no filesystem here answers them (EINVAL);
+     SEEK_SET/CUR/END are <fcntl.h>'s (fcntl.yc) */
+  constexpr int SEEK_DATA = 3;
+  constexpr int SEEK_HOLE = 4;
+
+  /* the descriptors a process starts with */
+  constexpr int STDIN_FILENO = 0;
+  constexpr int STDOUT_FILENO = 1;
+  constexpr int STDERR_FILENO = 2;
+
+  /* lockf() */
+  constexpr int F_ULOCK = 0;
+  constexpr int F_LOCK = 1;
+  constexpr int F_TLOCK = 2;
+  constexpr int F_TEST = 3;
+
+  /* posix_close() */
+  constexpr int POSIX_CLOSE_RESTART = 0;
+
+  int close(int drop ?owned(close) fd);
+  ssize_t read(int view fd, out void buf[?n], size_t n);
+  ssize_t write(int view fd, void buf[?n], size_t n);
+  off_t lseek(int view fd, off_t offset, int whence);
+  /* beyond POSIX, as glibc has it: the 64-bit offset on this 32-bit off_t */
+  off64_t lseek64(int view fd, off64_t offset, int whence);
+  /* at OFFSET, the file offset left where it was: lseek around read/write,
+     so not atomic against another user of the same open file */
+  ssize_t pread(int view fd, ?out void buf[?n], size_t n, off_t offset);
+  ssize_t pwrite(int view fd, void buf[?n], size_t n, off_t offset);
+  int pipe(out int fds[2]);
+  int pipe2(out int fds[2], int flags);
+  int dup(int fd);
+  int dup2(int fd, int fd2);
+  /* dup2 that may set FD_CLOEXEC (O_CLOEXEC in FLAGS; O_CLOFORK is accepted
+     and does nothing); FD == FD2 is EINVAL */
+  int dup3(int fd, int fd2, int flags);
+  /* close(); FLAG 0 or POSIX_CLOSE_RESTART, which mean the same here */
+  int posix_close(int drop ?owned(close) fd, int flag);
+  int ftruncate(int fd, off_t length);
+  @unimplemented("no record locks") int lockf(int fd, int cmd, off_t len);
+}
+
+import internal.syscall *;
+
+import errno *;
+import fcntl: fcntl, F_SETFD, FD_CLOEXEC, O_CLOEXEC, O_CLOFORK, SEEK_CUR,
+              SEEK_SET;
+
+ssize_t read(int view fd, out void buf[?n], size_t n) {
+  ssize_t result = -1;
+  /* The context first: an `out` buffer is only "written" once its address has
+   * reached the kernel, and the two guards below answer without asking. */
+  const read_context context = {
+      .fd = cast<as(int)>(fd),
+      .buf = buf,
+      .count = n,
+      .result = &result,
+  };
+  if (n == 0) {
+    return 0;
+  }
+
+  if (buf == nullptr) {
+    errno = EFAULT;
+    return -1;
+  }
+
+  /* the kernel writes `result` only on success */
+  if (trigger_syscall(sys_read, &context) < 0)
+    return -1;
+  return result;
+}
+
+ssize_t pread(int view fd, ?out void buf[?n], size_t n, off_t offset) {
+  const off_t was = lseek(fd, 0, SEEK_CUR);
+  if (was < 0 || lseek(fd, offset, SEEK_SET) < 0)
+    return -1;
+  const ssize_t got = read(fd, buf, n);
+  const int saved = errno;
+  @discard(lseek(fd, was, SEEK_SET));
+  errno = saved;
+  return got;
+}
+
+ssize_t pwrite(int view fd, void buf[?n], size_t n, off_t offset) {
+  const off_t was = lseek(fd, 0, SEEK_CUR);
+  if (was < 0 || lseek(fd, offset, SEEK_SET) < 0)
+    return -1;
+  const ssize_t put = write(fd, buf, n);
+  const int saved = errno;
+  @discard(lseek(fd, was, SEEK_SET));
+  errno = saved;
+  return put;
+}
+
+int pipe(out int fds[2]) {
+  const pipe_context context = {
+      .fds = fds,
+      .flags = 0,
+  };
+  return trigger_syscall(sys_pipe, &context);
+}
+
+int pipe2(out int fds[2], int flags) {
+  const pipe_context context = {
+      .fds = fds,
+      .flags = flags,
+  };
+  return trigger_syscall(sys_pipe, &context);
+}
+
+int dup(int fd) {
+  dup_context ctx = {.fd = fd, .newfd = -1};
+  return trigger_syscall(sys_dup, &ctx);
+}
+
+int dup2(int fd, int fd2) {
+  /* a negative newfd asks the kernel for dup() */
+  if (fd2 < 0) {
+    errno = EBADF;
+    return -1;
+  }
+  dup_context ctx = {.fd = fd, .newfd = fd2};
+  return trigger_syscall(sys_dup, &ctx);
+}
+
+int dup3(int fd, int fd2, int flags) {
+  /* O_CLOFORK has nothing to do here: no fork */
+  if (fd == fd2 || (flags & ~(O_CLOEXEC | O_CLOFORK))) {
+    errno = EINVAL;
+    return -1;
+  }
+  const int got = dup2(fd, fd2);
+  if (got >= 0 && (flags & O_CLOEXEC))
+    @discard(fcntl(got, F_SETFD, FD_CLOEXEC));
+  return got;
+}
+
+int posix_close(int drop ?owned(close) fd, int flag) {
+  unused(flag);
+  return close(fd);
+}
+
+int ftruncate(int fd, off_t length) {
+  ftruncate_context context = {
+      .fd = fd,
+      .length = length,
+  };
+  return trigger_syscall(sys_ftruncate, &context);
+}
+
+int lockf(int fd, int cmd, off_t len) {
+  unused(fd, cmd, len);
+  errno = ENOSYS;
+  return -1;
+}
+
+int close(int drop ?owned(close) fd) {
+  /* close is the handles' deallocator: the kernel closes the descriptor, there
+   * is no free here for the leak check to point at. */
+  unsafe_suppress(leak, fd);
+  int number = cast<as(int)>(fd);
+  return trigger_syscall(sys_close, &number);
+}
+
+ssize_t write(int view fd, void buf[?n], size_t n) {
+  ssize_t result = -1;
+  const write_context context = {
+      .fd = cast<as(int)>(fd),
+      .buf = buf,
+      .count = n,
+      .result = &result,
+  };
+  if (n == 0) {
+    return 0;
+  }
+
+  if (buf == nullptr) {
+    errno = EFAULT;
+    return -1;
+  }
+  if (trigger_syscall(sys_write, &context) < 0)
+    return -1;
+  return result;
+}
+
+off_t lseek(int view fd, off_t offset, int whence) {
+  off_t result = -1;
+  const lseek_context context = {
+      .fd = cast<as(int)>(fd),
+      .offset = offset,
+      .whence = whence,
+      .result = &result,
+  };
+  /* the kernel writes `result` only on success; a pipe cannot seek (ESPIPE) */
+  if (trigger_syscall(sys_lseek, &context) < 0)
+    return -1;
+  return result;
+}
+
+off64_t lseek64(int view fd, off64_t offset, int whence) {
+  off64_t result = -1;
+  const lseek64_context context = {
+      .fd = cast<as(int)>(fd),
+      .offset = offset,
+      .whence = whence,
+      .result = &result,
+  };
+  if (trigger_syscall(sys_lseek64, &context) < 0)
+    return -1;
+  return result;
+}

@@ -1,0 +1,9 @@
+# <nl_types.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/nl_types.h.html
+nl_catd
+nl_item
+NL_SETD
+NL_CAT_LOCALE
+catclose
+catgets
+catopen

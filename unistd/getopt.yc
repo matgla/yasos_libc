@@ -1,0 +1,132 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+module unistd.getopt;
+
+/* getopt(3) of <unistd.h> (POSIX.1-2024): a part of the `unistd` umbrella
+ * (unistd.yc), whose C header holds it.  POSIX's rules, plus what programs
+ * count on beyond them: optind = 0 starts over (GNU), so does optind = 1
+ * after a scan has ended. */
+
+export public {
+  import stddef: size_t;
+
+  /* the option's argument: a pointer into the argv getopt was given */
+  char *?optarg;
+  /* the next argv element; 1 to start, 0 to start over */
+  int optind = 1;
+  /* non-zero: unknown options and missing arguments are reported on stderr */
+  int opterr = 1;
+  /* the option character the last '?' or ':' was about */
+  int optopt;
+  /* the next option letter of ARGV, '?' (unknown, or missing argument), ':'
+     (missing argument, when OPTSTRING starts with ':'), or -1 at the first
+     operand or "--" */
+  int getopt(int argc, char *?@(c_api(char *const)) argv[], char *optstring);
+}
+
+import unistd.io: write;
+
+/* the character of argv[optind] getopt looks at next; 0: a new element */
+int optpos;
+
+size_t length(char *s) {
+  size_t n = 0;
+  while (s[n])
+    n++;
+  return n;
+}
+
+/* "PROG: WHAT -- C\n" on stderr, as the other libcs write it */
+void complain(char *?prog, char *what, char c) {
+  char tail[4] = {' ', c, '\n', '\0'};
+  if (prog)
+    @discard(write(2, prog, length(prog)));
+  @discard(write(2, ": ", 2));
+  @discard(write(2, what, length(what)));
+  @discard(write(2, " --", 3));
+  @discard(write(2, tail, 3));
+}
+
+int getopt(int argc, char *?@(c_api(char *const)) argv[], char *optstring) {
+  if (optind == 0) {
+    optind = 1;
+    optpos = 0;
+  }
+  if (optind >= argc || !argv[optind]) {
+    optpos = 0;
+    return -1;
+  }
+  char *arg = argv[optind];
+  if (optpos == 0) {
+    if (arg[0] != '-' || arg[1] == '\0')
+      return -1;
+    if (arg[1] == '-' && arg[2] == '\0') {
+      optind++;
+      return -1;
+    }
+    optpos = 1;
+  }
+
+  const char c = arg[optpos++];
+  const int quiet = optstring[0] == ':';
+  char *spec = optstring + quiet;
+  while (*spec && (*spec != c || c == ':'))
+    spec++;
+  const int last = arg[optpos] == '\0';
+
+  if (!*spec) {
+    if (last) {
+      optind++;
+      optpos = 0;
+    }
+    optopt = c;
+    if (!quiet && opterr)
+      complain(argv[0], "illegal option", c);
+    return '?';
+  }
+  if (spec[1] != ':') {
+    if (last) {
+      optind++;
+      optpos = 0;
+    }
+    return c;
+  }
+
+  /* the argument: the rest of this element, or the next one.  optarg points
+     into ARGV, which C programs keep for as long as they look at it: the
+     checker cannot follow a view into a global, and C's optarg is not const */
+  const int at = optind++;
+  if (!last) {
+    unsafe(optarg = unsafe_cast<qual(char *)>(argv[at] + optpos));
+  } else if (optind < argc) {
+    unsafe(optarg = unsafe_cast<qual(char *)>(argv[optind]));
+    optind++;
+  } else {
+    optpos = 0;
+    optopt = c;
+    if (quiet)
+      return ':';
+    if (opterr)
+      complain(argv[0], "option requires an argument", c);
+    return '?';
+  }
+  optpos = 0;
+  return c;
+}

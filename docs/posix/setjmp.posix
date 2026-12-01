@@ -1,0 +1,8 @@
+# <setjmp.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/setjmp.h.html
+longjmp
+siglongjmp                      # [CX]
+setjmp
+sigsetjmp                       # [CX]
+jmp_buf
+sigjmp_buf

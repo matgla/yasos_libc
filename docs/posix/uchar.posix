@@ -1,0 +1,14 @@
+# <uchar.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/uchar.h.html
+mbstate_t
+size_t
+char16_t
+char32_t
+c16rtomb
+c32rtomb
+mbrtoc16
+mbrtoc32
+__STDC_VERSION_UCHAR_H__        # [C23]
+char8_t                         # [C23]
+c8rtomb                         # [C23]
+mbrtoc8                         # [C23]

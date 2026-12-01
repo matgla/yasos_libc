@@ -1,0 +1,96 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module pthread.thread;
+
+/* Threads of <pthread.h> (POSIX.1-2024).  There is one thread, the
+ * process's: pthread_self, pthread_equal and pthread_exit work, the rest are
+ * stubs returning ENOSYS.
+ * A part of the `pthread` umbrella (pthread.yc), whose C header holds it. */
+
+export public {
+  import sys.types: pthread_t, pthread_attr_t;
+  import sys._time: clockid_t;
+
+  /* no thread */
+  constexpr pthread_t PTHREAD_NULL = 0;
+
+  /* --- threads --- */
+  @unimplemented("threads are not written yet")
+  int pthread_create(?out pthread_t *thread, pthread_attr_t *?attr,
+                     const void *?@(view, c_api(void *)) (*start_routine)(
+                         inout void *?arg), inout void *?arg);
+  @unimplemented("threads are not written yet")
+  int pthread_join(pthread_t thread, ?out void *?*?value_ptr);
+  @unimplemented("threads are not written yet")
+  int pthread_detach(pthread_t thread);
+  @noreturn void pthread_exit(inout void *?value_ptr);
+  pthread_t pthread_self(void);
+  int pthread_equal(pthread_t t1, pthread_t t2);
+  @unimplemented("threads are not written yet")
+  int pthread_atfork(void (*?prepare)(void), void (*?parent)(void),
+                     void (*?child)(void));
+  @unimplemented("threads are not written yet")
+  int pthread_getcpuclockid(pthread_t thread, ?out clockid_t *clock_id);
+}
+
+import errno: ENOSYS;
+import stdlib.process: exit;
+
+int pthread_create(?out pthread_t *thread, pthread_attr_t *?attr,
+                   const void *?@(view, c_api(void *)) (*start_routine)(
+                       inout void *?arg), inout void *?arg) {
+  unused(thread, attr, start_routine, arg);
+  return ENOSYS;
+}
+
+int pthread_join(pthread_t thread, ?out void *?*?value_ptr) {
+  unused(thread, value_ptr);
+  return ENOSYS;
+}
+
+int pthread_detach(pthread_t thread) {
+  unused(thread);
+  return ENOSYS;
+}
+
+@noreturn void pthread_exit(inout void *?value_ptr) {
+  unused(value_ptr);
+  exit(0); /* the only thread: the process ends */
+}
+
+pthread_t pthread_self(void) {
+  return 1; /* the one thread there is */
+}
+
+int pthread_equal(pthread_t t1, pthread_t t2) {
+  return t1 == t2;
+}
+
+int pthread_atfork(void (*?prepare)(void), void (*?parent)(void),
+                   void (*?child)(void)) {
+  unused(prepare, parent, child);
+  return ENOSYS;
+}
+
+int pthread_getcpuclockid(pthread_t thread, ?out clockid_t *clock_id) {
+  unused(thread, clock_id);
+  return ENOSYS;
+}

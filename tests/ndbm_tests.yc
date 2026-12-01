@@ -1,0 +1,146 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* dbm_open/dbm_close/dbm_fetch/dbm_store/dbm_delete/dbm_firstkey/
+ * dbm_nextkey/dbm_error/dbm_clearerr (ndbm.yc): none are written yet, and
+ * this suite records that each reports failure by its own POSIX convention
+ * (<XSH> dbm_*: a null dptr datum, a negative result, a null DBM *; dbm_error
+ * non-zero) plus errno = ENOSYS, which is ours: POSIX keeps ndbm errors in the
+ * database and defines no errno for it. A real implementation opens files
+ * through the kernel: none of these stubs may reach it, so every test counts
+ * syscalls. The datum and DBM shapes are libc's (<ndbm.h>): newlib has no
+ * ndbm at all. */
+
+#include "syscalls_stub.h"
+
+#include "utest.h"
+
+/* libc's <ndbm.h> (ndbm.yc): datum, DBM and mode_t are only libc's shapes. */
+#include "../include/ndbm.h"
+
+extern int sut_errno;
+
+static int calls;
+
+static void fake_syscall(int number, void *args, inout syscall_result *result) {
+  unused(number, args);
+  result->result = 0;
+  result->err = 0;
+  calls++;
+}
+
+static void reset(void) {
+  calls = 0;
+  sut_errno = 0;
+  RESET_FAKE(trigger_supervisor_call);
+  trigger_supervisor_call_fake.custom_fake = fake_syscall;
+}
+
+/* The module's contracts, without @unimplemented: a call to the declared
+ * stubs would warn -Wunimplemented-call and -Werror would stop compiling.
+ * The DBM * parameters carry ? where the module asks for a non-null handle:
+ * nothing is written yet, so the only handle there is the null one dbm_open
+ * answers with - that is what these tests pass. */
+void sut_dbm_close(drop DBM *?owned db);
+DBM *?owned(sut_dbm_close) sut_dbm_open(char *file, int open_flags,
+                                        mode_t file_mode);
+datum sut_dbm_fetch(inout DBM *?db, datum key);
+int sut_dbm_store(inout DBM *?db, datum key, datum content, int store_mode);
+int sut_dbm_delete(inout DBM *?db, datum key);
+datum sut_dbm_firstkey(inout DBM *?db);
+datum sut_dbm_nextkey(inout DBM *?db);
+int sut_dbm_error(DBM *?db);
+int sut_dbm_clearerr(inout DBM *?db);
+
+UTEST(ndbm, open_fails) {
+  reset();
+  DBM *?owned(sut_dbm_close) db = sut_dbm_open("db", 0, 0);
+  defer sut_dbm_close(db);    /* the asserts return early: release on every path */
+  ASSERT_TRUE(db == nullptr); /* POSIX: (DBM *)0 */
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(ndbm, close_reaches_no_kernel) {
+  reset();
+  sut_dbm_close(nullptr);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(ndbm, fetch_finds_nothing) {
+  reset();
+  char key_data[] = "k";
+  datum key = {key_data, sizeof key_data - 1};
+  datum got = sut_dbm_fetch(nullptr, key);
+  ASSERT_TRUE(got.dptr == nullptr); /* POSIX: null dptr */
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(ndbm, store_fails) {
+  reset();
+  char key_data[] = "k";
+  char content_data[] = "v";
+  datum key = {key_data, sizeof key_data - 1};
+  datum content = {content_data, sizeof content_data - 1};
+  ASSERT_TRUE(sut_dbm_store(nullptr, key, content, 0) < 0); /* POSIX: negative */
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(ndbm, delete_fails) {
+  reset();
+  char key_data[] = "k";
+  datum key = {key_data, sizeof key_data - 1};
+  ASSERT_TRUE(sut_dbm_delete(nullptr, key) < 0); /* POSIX: negative */
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(ndbm, firstkey_is_the_end) {
+  reset();
+  datum got = sut_dbm_firstkey(nullptr);
+  ASSERT_TRUE(got.dptr == nullptr); /* POSIX: null dptr at the end */
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(ndbm, nextkey_is_the_end) {
+  reset();
+  datum got = sut_dbm_nextkey(nullptr);
+  ASSERT_TRUE(got.dptr == nullptr);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(ndbm, error_is_set) {
+  reset();
+  ASSERT_TRUE(sut_dbm_error(nullptr) != 0); /* POSIX: non-zero when set */
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(ndbm, clearerr_fails) {
+  reset();
+  /* POSIX leaves the result unspecified; ndbm.yc documents -1. */
+  ASSERT_TRUE(sut_dbm_clearerr(nullptr) != 0);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls);
+}

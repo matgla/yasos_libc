@@ -1,0 +1,304 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module netdb;
+
+/* <netdb.h>, POSIX.1-2024: address and name resolution. Nothing is resolved
+ * here: there is no resolver and no name service on the card. The answer is
+ * still the one POSIX asks for - a code from <netdb.h>'s EAI_* set that
+ * gai_strerror can name, never text written into the program's own output -
+ * so a caller that checks the code compiles and runs unchanged against a
+ * libc that does resolve names. The legacy file-based lookups (gethostent
+ * and friends) are @unimplemented stubs: no entry, errno ENOSYS. */
+
+export public {
+  /* POSIX: <netdb.h> gives socklen_t and struct sockaddr, as <sys/socket.h>
+   * does, and uint32_t, as <inttypes.h> does. The include stays because a
+   * named import of struct sockaddr would re-declare it in <netdb.h>, which
+   * POSIX only provides through <sys/socket.h>. */
+#include <sys/socket.h>
+  import stdint: uint32_t;
+
+  /* the file-based database records of the legacy lookup functions */
+  struct hostent {
+    const char *c_api(char *) h_name;
+    const char *?const *?c_api(char **) h_aliases;
+    int h_addrtype;
+    int h_length;
+    /* network byte order, h_length bytes each, null-terminated list */
+    const char *?const *?c_api(char **) h_addr_list;
+  };
+
+  struct netent {
+    const char *c_api(char *) n_name;
+    const char *?const *?c_api(char **) n_aliases;
+    int n_addrtype;
+    uint32_t n_net; /* host byte order */
+  };
+
+  struct protoent {
+    const char *c_api(char *) p_name;
+    const char *?const *?c_api(char **) p_aliases;
+    int p_proto;
+  };
+
+  struct servent {
+    const char *c_api(char *) s_name;
+    const char *?const *?c_api(char **) s_aliases;
+    int s_port; /* converts to uint16_t: network byte order */
+    const char *c_api(char *) s_proto;
+  };
+
+  struct addrinfo {
+    int ai_flags;
+    int ai_family;
+    int ai_socktype;
+    int ai_protocol;
+    socklen_t ai_addrlen;
+    struct sockaddr *ai_addr;
+    char *ai_canonname;
+    struct addrinfo *?ai_next; /* the next result; null ends the list */
+  };
+
+  /* getaddrinfo's hints.ai_flags (POSIX <netdb.h>): bitwise-distinct bits. */
+  constexpr int AI_PASSIVE = 0x01;
+  constexpr int AI_CANONNAME = 0x02;
+  constexpr int AI_NUMERICHOST = 0x04;
+  constexpr int AI_V4MAPPED = 0x08;
+  constexpr int AI_ALL = 0x10;
+  constexpr int AI_ADDRCONFIG = 0x20;
+  constexpr int AI_NUMERICSERV = 0x400;
+
+  /* getnameinfo's flags argument (POSIX <netdb.h>): bitwise-distinct bits. */
+  constexpr int NI_NOFQDN = 0x01;
+  constexpr int NI_NUMERICHOST = 0x02;
+  constexpr int NI_NAMEREQD = 0x04;
+  constexpr int NI_NUMERICSERV = 0x08;
+  constexpr int NI_NUMERICSCOPE = 0x100;
+  constexpr int NI_DGRAM = 0x10;
+
+  /* What getaddrinfo and getnameinfo answer when they do not resolve: a code
+   * from this set, which gai_strerror turns into a message. The numbers are
+   * musl's, so a program written against either libc reads the same names. */
+  constexpr int EAI_BADFLAGS = (-1);
+  constexpr int EAI_NONAME = (-2);
+  constexpr int EAI_AGAIN = (-3);
+  constexpr int EAI_FAIL = (-4);
+  constexpr int EAI_FAMILY = (-6);
+  constexpr int EAI_SOCKTYPE = (-7);
+  constexpr int EAI_SERVICE = (-8);
+  constexpr int EAI_MEMORY = (-10);
+  constexpr int EAI_SYSTEM = (-11);
+  constexpr int EAI_OVERFLOW = (-12);
+
+  /* XSH: the port numbers below this one are reserved */
+  constexpr int IPPORT_RESERVED = 1024;
+
+  int getaddrinfo(char *?node, char *?service,
+                  struct addrinfo *?hints,
+                  out struct addrinfo *?owned(freeaddrinfo) *res);
+  void freeaddrinfo(drop struct addrinfo *?owned res);
+  int getnameinfo(struct sockaddr *?sa, socklen_t salen, char *?node,
+                  socklen_t nodelen, char *?service, socklen_t servicelen,
+                  int flags);
+  const char *borrows(static) gai_strerror(int errcode);
+
+  /* --- the legacy file-based database: no such database here --- */
+  @unimplemented("there is no name service on the card: use getaddrinfo()")
+  struct hostent *?borrows(static) gethostent(void);
+  @unimplemented("there is no name service on the card: use getaddrinfo()")
+  void endhostent(void);
+  @unimplemented("there is no name service on the card: use getaddrinfo()")
+  struct netent *?borrows(static) getnetbyaddr(uint32_t net, int type);
+  @unimplemented("there is no name service on the card: use getaddrinfo()")
+  struct netent *?borrows(static) getnetbyname(char *name);
+  @unimplemented("there is no name service on the card: use getaddrinfo()")
+  struct netent *?borrows(static) getnetent(void);
+  @unimplemented("there is no name service on the card: use getaddrinfo()")
+  void endnetent(void);
+  @unimplemented("there is no name service on the card: use getaddrinfo()")
+  struct protoent *?borrows(static) getprotobyname(char *name);
+  @unimplemented("there is no name service on the card: use getaddrinfo()")
+  struct protoent *?borrows(static) getprotobynumber(int proto);
+  @unimplemented("there is no name service on the card: use getaddrinfo()")
+  struct protoent *?borrows(static) getprotoent(void);
+  @unimplemented("there is no name service on the card: use getaddrinfo()")
+  void endprotoent(void);
+  @unimplemented("there is no name service on the card: use getaddrinfo()")
+  struct servent *?borrows(static) getservbyname(char *name, char *serv);
+  @unimplemented("there is no name service on the card: use getaddrinfo()")
+  struct servent *?borrows(static) getservbyport(int port, char *serv);
+  @unimplemented("there is no name service on the card: use getaddrinfo()")
+  struct servent *?borrows(static) getservent(void);
+  @unimplemented("there is no name service on the card: use getaddrinfo()")
+  void endservent(void);
+  @unimplemented("there is no name service on the card: use getaddrinfo()")
+  void sethostent(int which);
+  @unimplemented("there is no name service on the card: use getaddrinfo()")
+  void setnetent(int which);
+  @unimplemented("there is no name service on the card: use getaddrinfo()")
+  void setprotoent(int which);
+  @unimplemented("there is no name service on the card: use getaddrinfo()")
+  void setservent(int which);
+}
+
+import errno: errno, ENOSYS;
+
+int getaddrinfo(char *?node, char *?service,
+                struct addrinfo *?hints,
+                out struct addrinfo *?owned(freeaddrinfo) *res) {
+  unused(node, service, hints);
+  if (res != nullptr)
+    *res = nullptr;
+  return EAI_NONAME;
+}
+
+void freeaddrinfo(drop struct addrinfo *?owned res) {
+  unsafe_suppress(leak, res); /* getaddrinfo allocates nothing yet */
+}
+
+/* getnameinfo translates nothing either; it writes neither buffer. */
+int getnameinfo(struct sockaddr *?sa, socklen_t salen, char *?node,
+                socklen_t nodelen, char *?service, socklen_t servicelen,
+                int flags) {
+  unused(sa, salen, node, nodelen, service, servicelen, flags);
+  return EAI_NONAME;
+}
+
+/* A message for every code <netdb.h> defines, and one for anything else:
+ * POSIX asks that the answer is never null. */
+const char *borrows(static) gai_strerror(int errcode) {
+  switch (errcode) {
+  case EAI_BADFLAGS:
+    return "The flags had an invalid value";
+  case EAI_AGAIN:
+    return "The name could not be resolved now, it may be later";
+  case EAI_FAIL:
+    return "The name could not be resolved";
+  case EAI_FAMILY:
+    return "The address family was not recognized";
+  case EAI_MEMORY:
+    return "Resolving the name ran out of memory";
+  case EAI_SERVICE:
+    return "The service is not recognized for that socket type";
+  case EAI_SOCKTYPE:
+    return "The socket type was not recognized";
+  case EAI_SYSTEM:
+    return "A system error occurred while resolving the name";
+  case EAI_OVERFLOW:
+    return "A name buffer overflowed";
+  default:
+    /* EAI_NONAME, and anything a caller makes up */
+    return "The name does not resolve";
+  }
+}
+
+/* The legacy file-based lookups, stubs: never an entry, always ENOSYS. */
+struct hostent *?borrows(static) gethostent(void) {
+  errno = ENOSYS;
+  return nullptr;
+}
+
+void endhostent(void) {
+  errno = ENOSYS;
+}
+
+struct netent *?borrows(static) getnetbyaddr(uint32_t net, int type) {
+  unused(net, type);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+struct netent *?borrows(static) getnetbyname(char *name) {
+  unused(name);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+struct netent *?borrows(static) getnetent(void) {
+  errno = ENOSYS;
+  return nullptr;
+}
+
+void endnetent(void) {
+  errno = ENOSYS;
+}
+
+struct protoent *?borrows(static) getprotobyname(char *name) {
+  unused(name);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+struct protoent *?borrows(static) getprotobynumber(int proto) {
+  unused(proto);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+struct protoent *?borrows(static) getprotoent(void) {
+  errno = ENOSYS;
+  return nullptr;
+}
+
+void endprotoent(void) {
+  errno = ENOSYS;
+}
+
+struct servent *?borrows(static) getservbyname(char *name, char *serv) {
+  unused(name, serv);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+struct servent *?borrows(static) getservbyport(int port, char *serv) {
+  unused(port, serv);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+struct servent *?borrows(static) getservent(void) {
+  errno = ENOSYS;
+  return nullptr;
+}
+
+void endservent(void) {
+  errno = ENOSYS;
+}
+
+void sethostent(int which) {
+  unused(which);
+  errno = ENOSYS;
+}
+
+void setnetent(int which) {
+  unused(which);
+  errno = ENOSYS;
+}
+
+void setprotoent(int which) {
+  unused(which);
+  errno = ENOSYS;
+}
+
+void setservent(int which) {
+  unused(which);
+  errno = ENOSYS;
+}

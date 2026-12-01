@@ -1,0 +1,74 @@
+// Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+
+module arpa.inet;
+
+/* <arpa/inet.h> (POSIX.1-2024): Internet address conversions.  The kernel has
+ * no network stack and the functions are not written yet; the types and
+ * constants are complete. */
+
+export public {
+  import stdint: uint16_t, uint32_t;
+  import sys.socket: socklen_t;
+  import netinet.in: in_addr_t, in_port_t, in_addr, INET_ADDRSTRLEN,
+                     INET6_ADDRSTRLEN, htonl, htons, ntohl, ntohs;
+
+  /* --- addresses as text --- */
+  @unimplemented("address conversion is not written yet")
+  in_addr_t inet_addr(char *cp);
+  @unimplemented("address conversion is not written yet")
+  const char *?@(borrows(static), c_api(char *)) inet_ntoa(struct in_addr in);
+  @unimplemented("address conversion is not written yet")
+  const char *?borrows(dst) inet_ntop(int af, void *src,
+                                      ?out char dst[size], socklen_t size);
+  @unimplemented("address conversion is not written yet")
+  int inet_pton(int af, char *src, ?out void *dst);
+}
+
+import errno: errno, ENOSYS;
+
+in_addr_t inet_addr(char *cp) {
+  unused(cp);
+  errno = ENOSYS;
+  return 0xffffffff;
+}
+
+const char *?@(borrows(static), c_api(char *)) inet_ntoa(struct in_addr in) {
+  unused(in);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+const char *?borrows(dst) inet_ntop(int af, void *src, ?out char dst[size],
+                                    socklen_t size) {
+  unused(af, src, dst, size);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+int inet_pton(int af, char *src, ?out void *dst) {
+  unused(af, src, dst);
+  errno = ENOSYS;
+  return -1;
+}

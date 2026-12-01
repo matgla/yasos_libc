@@ -1,0 +1,261 @@
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* <wctype.h> (wctype.yc) against the POSIX.1-2024 pages of the isw*, tow*,
+ * wctype and wctrans functions, for the module's own classes: ASCII as in the
+ * POSIX locale, C1 controls, a blank at U+00A0, letters from U+00A1 up, case
+ * mapping for ASCII and Latin-1. */
+
+#include "utest.h"
+
+import locale as lc;
+
+/* libc's number (errno.yc); newlib's differs */
+#define LIBC_ENOSYS 38
+#define LIBC_WEOF 0xffffffffU
+
+extern int sut_errno;
+
+/* libc's types (<wctype.h>) */
+typedef unsigned long libc_wctype_t;
+typedef unsigned long libc_wctrans_t;
+typedef __WINT_TYPE__ libc_wint_t;
+
+int sut_iswalnum(libc_wint_t wc);
+int sut_iswalnum_l(libc_wint_t wc, lc.locale_t locale);
+int sut_iswalpha(libc_wint_t wc);
+int sut_iswalpha_l(libc_wint_t wc, lc.locale_t locale);
+int sut_iswblank(libc_wint_t wc);
+int sut_iswblank_l(libc_wint_t wc, lc.locale_t locale);
+int sut_iswcntrl(libc_wint_t wc);
+int sut_iswcntrl_l(libc_wint_t wc, lc.locale_t locale);
+int sut_iswdigit(libc_wint_t wc);
+int sut_iswdigit_l(libc_wint_t wc, lc.locale_t locale);
+int sut_iswgraph(libc_wint_t wc);
+int sut_iswgraph_l(libc_wint_t wc, lc.locale_t locale);
+int sut_iswlower(libc_wint_t wc);
+int sut_iswlower_l(libc_wint_t wc, lc.locale_t locale);
+int sut_iswprint(libc_wint_t wc);
+int sut_iswprint_l(libc_wint_t wc, lc.locale_t locale);
+int sut_iswpunct(libc_wint_t wc);
+int sut_iswpunct_l(libc_wint_t wc, lc.locale_t locale);
+int sut_iswspace(libc_wint_t wc);
+int sut_iswspace_l(libc_wint_t wc, lc.locale_t locale);
+int sut_iswupper(libc_wint_t wc);
+int sut_iswupper_l(libc_wint_t wc, lc.locale_t locale);
+int sut_iswxdigit(libc_wint_t wc);
+int sut_iswxdigit_l(libc_wint_t wc, lc.locale_t locale);
+libc_wctype_t sut_wctype(char *name);
+libc_wctype_t sut_wctype_l(char *name, lc.locale_t locale);
+int sut_iswctype(libc_wint_t wc, libc_wctype_t desc);
+int sut_iswctype_l(libc_wint_t wc, libc_wctype_t desc, lc.locale_t locale);
+libc_wint_t sut_towlower(libc_wint_t wc);
+libc_wint_t sut_towlower_l(libc_wint_t wc, lc.locale_t locale);
+libc_wint_t sut_towupper(libc_wint_t wc);
+libc_wint_t sut_towupper_l(libc_wint_t wc, lc.locale_t locale);
+libc_wctrans_t sut_wctrans(char *name);
+libc_wctrans_t sut_wctrans_l(char *name, lc.locale_t locale);
+libc_wint_t sut_towctrans(libc_wint_t wc, libc_wctrans_t desc);
+libc_wint_t sut_towctrans_l(libc_wint_t wc, libc_wctrans_t desc,
+                            lc.locale_t locale);
+
+enum {
+  ALNUM = 1 << 0,
+  ALPHA = 1 << 1,
+  BLANK = 1 << 2,
+  CNTRL = 1 << 3,
+  DIGIT = 1 << 4,
+  GRAPH = 1 << 5,
+  LOWER = 1 << 6,
+  PRINT = 1 << 7,
+  PUNCT = 1 << 8,
+  SPACE = 1 << 9,
+  UPPER = 1 << 10,
+  XDIGIT = 1 << 11
+};
+
+/* the classes WC is in, by the isw* functions */
+static int direct(libc_wint_t wc) {
+  int m = 0;
+  if (sut_iswalnum(wc))
+    m |= ALNUM;
+  if (sut_iswalpha(wc))
+    m |= ALPHA;
+  if (sut_iswblank(wc))
+    m |= BLANK;
+  if (sut_iswcntrl(wc))
+    m |= CNTRL;
+  if (sut_iswdigit(wc))
+    m |= DIGIT;
+  if (sut_iswgraph(wc))
+    m |= GRAPH;
+  if (sut_iswlower(wc))
+    m |= LOWER;
+  if (sut_iswprint(wc))
+    m |= PRINT;
+  if (sut_iswpunct(wc))
+    m |= PUNCT;
+  if (sut_iswspace(wc))
+    m |= SPACE;
+  if (sut_iswupper(wc))
+    m |= UPPER;
+  if (sut_iswxdigit(wc))
+    m |= XDIGIT;
+  return m;
+}
+
+/* the same, by wctype() and iswctype() */
+static int by_name(libc_wint_t wc) {
+  const char *names[] = {"alnum", "alpha", "blank", "cntrl", "digit", "graph",
+                         "lower", "print", "punct", "space", "upper", "xdigit"};
+  int m = 0;
+  for (int i = 0; i < 12; i++)
+    if (sut_iswctype(wc, sut_wctype(names[i])))
+      m |= 1 << i;
+  return m;
+}
+
+#define CHECK(wc, classes)                                                   \
+  do {                                                                       \
+    EXPECT_EQ(classes, direct(wc));                                          \
+    EXPECT_EQ(classes, by_name(wc));                                         \
+  } while (0)
+
+UTEST(wctype, ascii_controls_and_space) {
+  CHECK(0, CNTRL);
+  CHECK('\t', CNTRL | SPACE | BLANK);
+  CHECK('\n', CNTRL | SPACE);
+  CHECK('\r', CNTRL | SPACE);
+  CHECK(' ', SPACE | BLANK | PRINT);
+  CHECK(0x7Fu, CNTRL);
+}
+
+UTEST(wctype, ascii_digits_and_letters) {
+  CHECK('0', ALNUM | GRAPH | PRINT | DIGIT | XDIGIT);
+  CHECK('9', ALNUM | GRAPH | PRINT | DIGIT | XDIGIT);
+  CHECK('A', ALNUM | GRAPH | PRINT | ALPHA | UPPER | XDIGIT);
+  CHECK('F', ALNUM | GRAPH | PRINT | ALPHA | UPPER | XDIGIT);
+  CHECK('G', ALNUM | GRAPH | PRINT | ALPHA | UPPER);
+  CHECK('a', ALNUM | GRAPH | PRINT | ALPHA | LOWER | XDIGIT);
+  CHECK('z', ALNUM | GRAPH | PRINT | ALPHA | LOWER);
+}
+
+UTEST(wctype, ascii_punctuation) {
+  CHECK('!', PUNCT | GRAPH | PRINT);
+  CHECK('/', PUNCT | GRAPH | PRINT);
+  CHECK('@', PUNCT | GRAPH | PRINT);
+  CHECK('`', PUNCT | GRAPH | PRINT);
+  CHECK('~', PUNCT | GRAPH | PRINT);
+}
+
+UTEST(wctype, above_ascii) {
+  CHECK(0x80u, CNTRL);
+  CHECK(0x9Fu, CNTRL);
+  CHECK(0xA0u, BLANK | PRINT);
+  CHECK(0xA1u, ALNUM | GRAPH | PRINT | ALPHA);
+  CHECK(0xC0u, ALNUM | GRAPH | PRINT | ALPHA | UPPER);
+  CHECK(0xD7u, ALNUM | GRAPH | PRINT | ALPHA);
+  CHECK(0xDEu, ALNUM | GRAPH | PRINT | ALPHA | UPPER);
+  CHECK(0xDFu, ALNUM | GRAPH | PRINT | ALPHA | LOWER);
+  CHECK(0xF7u, ALNUM | GRAPH | PRINT | ALPHA);
+  CHECK(0xFFu, ALNUM | GRAPH | PRINT | ALPHA | LOWER);
+  CHECK(0x100u, ALNUM | GRAPH | PRINT | ALPHA);
+  CHECK(0x4E00u, ALNUM | GRAPH | PRINT | ALPHA);
+  CHECK(0x10FFFFu, ALNUM | GRAPH | PRINT | ALPHA);
+}
+
+UTEST(wctype, weof_is_in_no_class) {
+  CHECK(LIBC_WEOF, 0);
+}
+
+UTEST(wctype, unknown_names_and_descriptors) {
+  ASSERT_EQ(0u, sut_wctype(""));
+  ASSERT_EQ(0u, sut_wctype("alph"));
+  ASSERT_EQ(0u, sut_wctype("Alpha"));
+  ASSERT_EQ(0u, sut_wctype("tolower"));
+  ASSERT_EQ(0, sut_iswctype('a', 0));
+  ASSERT_EQ(0, sut_iswctype('a', 13));
+  ASSERT_EQ(0u, sut_wctrans(""));
+  ASSERT_EQ(0u, sut_wctrans("alpha"));
+  ASSERT_EQ(0u, sut_wctrans("tolowe"));
+  ASSERT_EQ((libc_wint_t)'A', sut_towctrans('A', 0));
+  ASSERT_EQ((libc_wint_t)'a', sut_towctrans('a', 3));
+}
+
+/* LOWER and UPPER are a pair, through every way of mapping */
+#define CHECK_PAIR(lower, upper)                                             \
+  do {                                                                       \
+    EXPECT_EQ(upper, sut_towupper(lower));                                   \
+    EXPECT_EQ(upper, sut_towupper(upper));                                   \
+    EXPECT_EQ(lower, sut_towlower(upper));                                   \
+    EXPECT_EQ(lower, sut_towlower(lower));                                   \
+    EXPECT_EQ(upper, sut_towupper_l(lower, lc.LC_GLOBAL_LOCALE));               \
+    EXPECT_EQ(lower, sut_towlower_l(upper, lc.LC_GLOBAL_LOCALE));               \
+    EXPECT_EQ(upper, sut_towctrans(lower, sut_wctrans("toupper")));          \
+    EXPECT_EQ(lower, sut_towctrans(upper, sut_wctrans("tolower")));          \
+  } while (0)
+
+UTEST(wctype, case_pairs) {
+  CHECK_PAIR((libc_wint_t)'a', (libc_wint_t)'A');
+  CHECK_PAIR((libc_wint_t)'z', (libc_wint_t)'Z');
+  CHECK_PAIR((libc_wint_t)0xE0u, (libc_wint_t)0xC0u);
+  CHECK_PAIR((libc_wint_t)0xFEu, (libc_wint_t)0xDEu);
+}
+
+UTEST(wctype, what_has_no_case_pair_stays) {
+  libc_wint_t same[] = {0, '0', '@', '[', '`', '{',
+                        0xBFu, 0xD7u, 0xDFu, 0xF7u, 0xFFu, 0x100u,
+                        0x4E00u, LIBC_WEOF};
+  for (unsigned i = 0; i < sizeof(same) / sizeof(same[0]); i++) {
+    ASSERT_EQ(same[i], sut_towlower(same[i]));
+    ASSERT_EQ(same[i], sut_towupper(same[i]));
+  }
+}
+
+/* a stub's answer: RESULT, with ENOSYS */
+#define ASSERT_STUB(result, call)                                             \
+  do {                                                                        \
+    sut_errno = 0;                                                            \
+    ASSERT_EQ(result, call);                                                  \
+    ASSERT_EQ(LIBC_ENOSYS, sut_errno);                                        \
+  } while (0)
+
+UTEST(wctype, locale_classes_are_not_written) {
+  ASSERT_STUB(0, sut_iswalnum_l('a', lc.LC_GLOBAL_LOCALE));
+  ASSERT_STUB(0, sut_iswalpha_l('a', lc.LC_GLOBAL_LOCALE));
+  ASSERT_STUB(0, sut_iswblank_l(' ', lc.LC_GLOBAL_LOCALE));
+  ASSERT_STUB(0, sut_iswcntrl_l(0, lc.LC_GLOBAL_LOCALE));
+  ASSERT_STUB(0, sut_iswdigit_l('1', lc.LC_GLOBAL_LOCALE));
+  ASSERT_STUB(0, sut_iswgraph_l('a', lc.LC_GLOBAL_LOCALE));
+  ASSERT_STUB(0, sut_iswlower_l('a', lc.LC_GLOBAL_LOCALE));
+  ASSERT_STUB(0, sut_iswprint_l('a', lc.LC_GLOBAL_LOCALE));
+  ASSERT_STUB(0, sut_iswpunct_l('!', lc.LC_GLOBAL_LOCALE));
+  ASSERT_STUB(0, sut_iswspace_l(' ', lc.LC_GLOBAL_LOCALE));
+  ASSERT_STUB(0, sut_iswupper_l('A', lc.LC_GLOBAL_LOCALE));
+  ASSERT_STUB(0, sut_iswxdigit_l('a', lc.LC_GLOBAL_LOCALE));
+  ASSERT_STUB(0u, sut_wctype_l("alpha", lc.LC_GLOBAL_LOCALE));
+  ASSERT_STUB(0, sut_iswctype_l('a', sut_wctype("alpha"), lc.LC_GLOBAL_LOCALE));
+}
+
+UTEST(wctype, locale_mappings_are_not_written) {
+  ASSERT_STUB(0u, sut_wctrans_l("toupper", lc.LC_GLOBAL_LOCALE));
+  ASSERT_STUB((libc_wint_t)'a', sut_towctrans_l('a', sut_wctrans("toupper"),
+                                                lc.LC_GLOBAL_LOCALE));
+}

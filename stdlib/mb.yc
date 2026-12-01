@@ -1,0 +1,81 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module stdlib.mb;
+
+/* Multibyte characters of <stdlib.h> (C 7.24.7, 7.24.8).  The only locale is
+ * the single-byte C locale: every byte is one character whose wide value is
+ * the byte (MB_CUR_MAX 1).  A part of the `stdlib` umbrella (stdlib.yc),
+ * whose C header holds it. */
+
+export public {
+  import stddef: size_t, wchar_t;
+  /* the bytes in a multibyte character: always 1 here */
+  constexpr int MB_CUR_MAX = 1;
+
+  /* S null: 0 (no shift states); else the bytes of the character at S (0 for
+     the null character), its wide value in *PWC, or -1 */
+  int mbtowc(?out wchar_t *?pwc, char *?s, size_t n);
+  @unimplemented("only mbtowc of the multibyte functions is written")
+  int mblen(char *?s, size_t n);
+  @unimplemented("only mbtowc of the multibyte functions is written")
+  int wctomb(?out char *?s, wchar_t wc);
+  @unimplemented("only mbtowc of the multibyte functions is written")
+  size_t mbstowcs(?out wchar_t *?pwcs, char *s, size_t n);
+  @unimplemented("only mbtowc of the multibyte functions is written")
+  size_t wcstombs(?out char *?s, wchar_t *pwcs, size_t n);
+}
+
+import stdint: SIZE_MAX;
+import errno: errno, ENOSYS;
+
+int mbtowc(?out wchar_t *?pwc, char *?s, size_t n) {
+  if (!s)
+    return 0; /* no shift states */
+  if (n == 0)
+    return -1;
+  if (pwc)
+    *pwc = cast<int(unsigned char)>(*s);
+  return *s != '\0';
+}
+
+int mblen(char *?s, size_t n) {
+  unused(s, n);
+  errno = ENOSYS;
+  return -1;
+}
+
+int wctomb(?out char *?s, wchar_t wc) {
+  unused(s, wc);
+  errno = ENOSYS;
+  return -1;
+}
+
+size_t mbstowcs(?out wchar_t *?pwcs, char *s, size_t n) {
+  unused(pwcs, s, n);
+  errno = ENOSYS;
+  return SIZE_MAX;
+}
+
+size_t wcstombs(?out char *?s, wchar_t *pwcs, size_t n) {
+  unused(s, pwcs, n);
+  errno = ENOSYS;
+  return SIZE_MAX;
+}

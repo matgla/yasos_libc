@@ -1,0 +1,44 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// strdup: Copyright (C) 2019 Thorsten Glaser (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module string.dup;
+
+/* strdup and strndup of <string.h> (POSIX.1-2024, C23): the string functions
+ * that allocate.  A part of the `string` umbrella (string.yc), whose C header
+ * holds it. */
+
+export public {
+  import stddef: size_t;
+  import sys._attrs; /* __yl_malloc */
+
+  /* a copy on the heap, null when it cannot be allocated */
+  char *?owned(free) strdup(char *s) __yl_malloc;
+  /* at most n bytes of s, always terminated */
+  char *?owned(free) strndup(char *s, size_t n) __yl_malloc;
+}
+
+import stdlib.malloc *;
+import string.mem: memcpy;
+import string.str: strlen, strnlen;
+
+char *?owned(free) strdup(char *s) {
+  size_t n = strlen(s) + 1;
+  char *?owned(free) res = malloc(n);
+  if (res == nullptr)
+    return nullptr;
+  @discard(memcpy(res, s, n));
+  return res;
+}
+
+char *?owned(free) strndup(char *s, size_t n) {
+  size_t len = strnlen(s, n);
+  char *?owned(free) dup = malloc(len + 1);
+  if (dup == nullptr)
+    return nullptr;
+  @discard(memcpy(dup, s, len));
+  dup[len] = '\0';
+  return dup;
+}

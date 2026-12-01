@@ -1,0 +1,9 @@
+# <sys/statvfs.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/sys_statvfs.h.html
+struct statvfs
+fsblkcnt_t
+fsfilcnt_t
+ST_RDONLY
+ST_NOSUID
+fstatvfs
+statvfs

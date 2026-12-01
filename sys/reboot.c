@@ -24,7 +24,7 @@
 #include <sys/reboot.h>
 #include <unistd.h>
 
-#include "sys/syscall.h"
+#include <private/internal/__syscall.h>
 
 int reboot(int cmd) {
   const reboot_context context = {

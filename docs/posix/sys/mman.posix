@@ -1,0 +1,51 @@
+# <sys/mman.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/sys_mman.h.html
+PROT_EXEC
+PROT_NONE
+PROT_READ
+PROT_WRITE
+MAP_ANON
+MAP_ANONYMOUS
+MAP_FIXED
+MAP_PRIVATE
+MAP_SHARED
+MS_ASYNC                        # [XSI]
+MS_INVALIDATE                   # [XSI]
+MS_SYNC                         # [XSI]
+MCL_CURRENT                     # [ML]
+MCL_FUTURE                      # [ML]
+POSIX_MADV_DONTNEED             # [ADV]
+POSIX_MADV_NORMAL               # [ADV]
+POSIX_MADV_RANDOM               # [ADV]
+POSIX_MADV_SEQUENTIAL           # [ADV]
+POSIX_MADV_WILLNEED             # [ADV]
+POSIX_TYPED_MEM_ALLOCATE        # [TYM]
+POSIX_TYPED_MEM_ALLOCATE_CONTIG # [TYM]
+POSIX_TYPED_MEM_MAP_ALLOCATABLE # [TYM]
+mode_t
+off_t
+size_t
+struct posix_typed_mem_info     # [TYM]
+O_RDONLY                        # [SHM]
+O_RDWR                          # [SHM]
+O_WRONLY                        # [SHM]
+O_CLOEXEC                       # [SHM]
+O_CLOFORK                       # [SHM]
+O_CREAT                         # [SHM]
+O_EXCL                          # [SHM]
+O_TRUNC                         # [SHM]
+mlock                           # [MLR]
+mlockall                        # [ML]
+mmap
+mprotect
+msync                           # [XSI]
+munlock                         # [MLR]
+munlockall                      # [ML]
+munmap
+posix_madvise                   # [ADV]
+posix_mem_offset                # [TYM]
+posix_typed_mem_get_info        # [TYM]
+posix_typed_mem_open            # [TYM]
+shm_open                        # [SHM]
+shm_unlink                      # [SHM]
+MAP_FAILED

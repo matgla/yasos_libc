@@ -1,0 +1,79 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* What a failed assert() calls (assert.h). It writes with write(2) rather
+   than stdio, so it still reports when the failure is a broken stream or a
+   corrupted heap, and abort()s: the shell reports the signal, a debugger
+   stops there. */
+
+module assert;
+
+export public {
+  import stdbool;
+
+  /* C11 spells it _Static_assert and leaves the short name to this header; C23
+     and C++ make static_assert a keyword of their own. */
+  constexpr if (!__cplusplus && !defined(static_assert) &&
+                __STDC_VERSION__ < 202311L) {
+    alias static_assert = _Static_assert;
+  }
+
+  /* Prints "FILE:LINE: FUNC: Assertion `EXPR' failed." to the standard error
+     and abort()s. */
+  @noreturn void __assert_fail(char *expr, char *file, unsigned int line,
+                               char *?func);
+
+  /* assert(EXPR): yasc's @assert -- EXPR's text as written, the NDEBUG in
+     force where the call is written (C 7.2).  The C header gets C's macro
+     instead, after its include guard, so every #include defines it again. */
+  alias void assert(bool e) = @assert;
+}
+
+import stdlib.process: abort;
+import string.str: strlen;
+import unistd: write;
+
+void put(char *s) {
+  if (s)
+    @discard(write(2, s, strlen(s)));
+}
+
+@noreturn void __assert_fail(char *expr, char *file, unsigned int line,
+                             char *?func) {
+  char num[12] = undefined;
+  char *p = num + sizeof(num);
+  *--p = '\0';
+  do {
+    *--p = cast<int(char)>('0' + line % 10);
+    line /= 10;
+  } while (line);
+  put(file);
+  put(":");
+  put(p);
+  put(": ");
+  if (func && *func) {
+    put(func);
+    put(": ");
+  }
+  put("Assertion `");
+  put(expr);
+  put("' failed.\n");
+  abort();
+}

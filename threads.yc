@@ -1,0 +1,56 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module threads;
+
+/* <threads.h> (C17 7.26, POSIX.1-2024), an umbrella module: it re-exports, by
+ * name, what the standards put in <threads.h> from the parts that define it
+ * (threads/), and its C header declares those, after <time.h>.  C threads,
+ * over the <pthread.h> types of <sys/types.h>.
+ *
+ * The kernel runs one thread per process.  thrd_current, thrd_equal,
+ * thrd_yield, thrd_exit and call_once work; everything else is a stub marked
+ * @unimplemented (each call warns, -Wunimplemented-call) that fails with
+ * thrd_error (thrd_sleep: -2), returns null, or does nothing.
+ *
+ * A module below <threads.h> imports the part it needs instead of the
+ * umbrella. */
+
+export public {
+  import time;
+  import sys.types: pthread_t;
+  import threads.thread: thrd_t, thrd_start_t, thrd_success, thrd_busy,
+                         thrd_error, thrd_nomem, thrd_timedout, thrd_create,
+                         thrd_current, thrd_detach, thrd_equal, thrd_exit,
+                         thrd_join, thrd_sleep, thrd_yield;
+  import threads.once: once_flag, ONCE_FLAG_INIT, call_once;
+  import threads.mutex: mtx_t, mtx_plain, mtx_recursive, mtx_timed, mtx_init,
+                        mtx_destroy, mtx_lock, mtx_timedlock, mtx_trylock,
+                        mtx_unlock;
+  import threads.cond: cnd_t, cnd_init, cnd_destroy, cnd_signal, cnd_broadcast,
+                       cnd_wait, cnd_timedwait;
+  import threads.tss: tss_t, tss_dtor_t, TSS_DTOR_ITERATIONS, tss_create,
+                      tss_delete, tss_get, tss_set;
+
+  /* a macro until C23 made it a keyword */
+  constexpr if (!__cplusplus && __STDC_VERSION__ < 202311L) {
+    alias thread_local = _Thread_local;
+  }
+}

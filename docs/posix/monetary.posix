@@ -1,0 +1,7 @@
+# <monetary.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/monetary.h.html
+locale_t
+size_t
+ssize_t
+strfmon
+strfmon_l

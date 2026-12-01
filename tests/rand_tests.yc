@@ -1,0 +1,88 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* rand and srand (rand.yc, a yasc module: `make qemu` runs this on QEMU).
+ * The contract asserted here is the one the implementation states: srand seeds
+ * an unsigned LCG (r = r * 1103515245 + 12345 mod 2^32) and rand returns its
+ * low 31 bits, so every value is in [0, 0x7fffffff] and a seed gives the same
+ * sequence every time.  C only requires the sequence to be reproducible per
+ * seed and the range to fit RAND_MAX, which <stdlib.h> here says is
+ * 0x7fffffff; the quality of the low bits is not part of the contract. */
+
+#include "utest.h"
+
+void sut_srand(unsigned int seed);
+int sut_rand(void);
+
+/* eight draws of a seed: what a caller that cannot see the state can check. */
+static int first_draws[8];
+
+UTEST(rand, a_seed_repeats) {
+  sut_srand(1u);
+  for (int i = 0; i < 8; i++)
+    first_draws[i] = sut_rand();
+  sut_srand(1u);
+  for (int i = 0; i < 8; i++)
+    ASSERT_EQ(sut_rand(), first_draws[i]);
+}
+
+UTEST(rand, another_seed_differs) {
+  sut_srand(1u);
+  int a = sut_rand();
+  sut_srand(2u);
+  int b = sut_rand();
+  ASSERT_NE(a, b);
+}
+
+UTEST(rand, zero_seed_draws_the_increment) {
+  sut_srand(0u);
+  /* 0 * 1103515245 + 12345 is below the mask, so the draw is 12345 exactly. */
+  ASSERT_EQ(sut_rand(), 12345);
+}
+
+UTEST(rand, every_draw_fits_rand_max) {
+  sut_srand(0xdeadbeefu);
+  for (int i = 0; i < 64; i++) {
+    int v = sut_rand();
+    ASSERT_GE(v, 0);
+    ASSERT_LE(v, 0x7fffffff);
+  }
+}
+
+UTEST(rand, state_continues_between_seeds) {
+  sut_srand(7u);
+  int first = sut_rand();
+  int second = sut_rand();
+  sut_srand(7u);
+  ASSERT_EQ(sut_rand(), first);
+  ASSERT_EQ(sut_rand(), second);
+}
+
+UTEST(rand, the_low_bit_alternates_every_draw) {
+  /* the low bit of an LCG mod 2^32 has period 2: this is a note about the
+   * generator, not a contract C asks for.  The sequence must still be
+   * reproducible, which it is here. */
+  sut_srand(4u);
+  int seen[4] = {0, 0, 0, 0};
+  for (int i = 0; i < 4; i++)
+    seen[i] = sut_rand() & 1;
+  ASSERT_EQ(seen[0], seen[2]);
+  ASSERT_NE(seen[0], seen[1]);
+}

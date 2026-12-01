@@ -1,0 +1,121 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module ndbm;
+
+/* <ndbm.h> (POSIX.1-2024, XSI): ndbm database functions.  Nothing is written
+ * yet: every function is a stub marked @unimplemented and reports failure the
+ * way POSIX's own convention does for it - a null dptr datum, a negative
+ * result, a null DBM * - and sets errno to ENOSYS so callers can tell.  POSIX
+ * keeps ndbm errors in the database (dbm_error reads them), not in errno. */
+
+export public {
+  import stddef: size_t;
+  import sys.types: mode_t;
+
+  typedef struct {
+    void *?dptr;
+    size_t dsize;
+  } datum;
+  typedef struct dbm DBM;
+
+  /* dbm_store() modes */
+  constexpr int DBM_INSERT = 0;
+  constexpr int DBM_REPLACE = 1;
+
+  /* --- opening --- */
+  /* dbm_close first: dbm_open names it as its deallocator */
+  @unimplemented("ndbm is not written yet")
+  void dbm_close(drop DBM *?owned db);
+  @unimplemented("ndbm is not written yet")
+  DBM *?owned(dbm_close) dbm_open(char *file, int open_flags, mode_t file_mode);
+
+  /* --- records --- */
+  @unimplemented("ndbm is not written yet")
+  datum dbm_fetch(inout DBM *db, datum key);
+  @unimplemented("ndbm is not written yet")
+  int dbm_store(inout DBM *db, datum key, datum content, int store_mode);
+  @unimplemented("ndbm is not written yet")
+  int dbm_delete(inout DBM *db, datum key);
+  @unimplemented("ndbm is not written yet")
+  datum dbm_firstkey(inout DBM *db);
+  @unimplemented("ndbm is not written yet")
+  datum dbm_nextkey(inout DBM *db);
+
+  /* --- errors --- */
+  @unimplemented("ndbm is not written yet")
+  int dbm_error(DBM *db);
+  @unimplemented("ndbm is not written yet")
+  int dbm_clearerr(inout DBM *db);
+}
+
+import errno *;
+
+void dbm_close(drop DBM *?owned db) {
+  unsafe_suppress(leak, db); /* dbm_open opens nothing yet */
+}
+
+DBM *?owned(dbm_close) dbm_open(char *file, int open_flags, mode_t file_mode) {
+  unused(file, open_flags, file_mode);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+datum dbm_fetch(inout DBM *db, datum key) {
+  unused(db, key);
+  errno = ENOSYS;
+  return (datum){nullptr, 0};
+}
+
+int dbm_store(inout DBM *db, datum key, datum content, int store_mode) {
+  unused(db, key, content, store_mode);
+  errno = ENOSYS;
+  return -1;
+}
+
+int dbm_delete(inout DBM *db, datum key) {
+  unused(db, key);
+  errno = ENOSYS;
+  return -1;
+}
+
+datum dbm_firstkey(inout DBM *db) {
+  unused(db);
+  errno = ENOSYS;
+  return (datum){nullptr, 0};
+}
+
+datum dbm_nextkey(inout DBM *db) {
+  unused(db);
+  errno = ENOSYS;
+  return (datum){nullptr, 0};
+}
+
+int dbm_error(DBM *db) {
+  unused(db);
+  errno = ENOSYS;
+  return -1; /* non-zero: the error condition is set */
+}
+
+int dbm_clearerr(inout DBM *db) {
+  unused(db);
+  errno = ENOSYS;
+  return -1; /* POSIX leaves the result unspecified; non-zero says it failed */
+}

@@ -1,0 +1,12 @@
+# <dlfcn.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/dlfcn.h.html
+Dl_info_t
+RTLD_LAZY
+RTLD_NOW
+RTLD_GLOBAL
+RTLD_LOCAL
+dladdr
+dlclose
+dlerror
+dlopen
+dlsym

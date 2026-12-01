@@ -1,0 +1,341 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module string.mem;
+
+/* The memory functions of <string.h> (POSIX.1-2024, C23's memset_explicit) and
+ * the BSD/GNU mempcpy, memrchr and explicit_bzero.  A part of the `string`
+ * umbrella (string.yc), whose C header holds it. */
+
+export public {
+  import stddef: size_t;
+
+  /* --- copying --- */
+  /* `[n]`: n bytes of the buffer, checked at every call (-ffortify) */
+  void *borrows(dst) memcpy(out void dst[n], void src[n], size_t n);
+  /* the byte after the last one written */
+  void *borrows(dst) mempcpy(out void dst[n], void src[n], size_t n);
+  void *borrows(dst) memmove(out void dst[n], void src[n], size_t n);
+  /* memccpy stops at C: n may be more than either buffer holds, so no [n] */
+  void *?borrows(dst) memccpy(inout void *dst, void *src, int c, size_t n);
+
+  /* --- filling --- */
+  void *borrows(s) memset(out void s[n], int v, size_t n);
+  /* memset that the optimiser keeps (C23), for secrets */
+  void *?borrows(s) memset_explicit(out void s[?n], int c, size_t n);
+  void explicit_bzero(out void s[?n], size_t n);
+
+  /* --- searching and comparing --- */
+  int memcmp(void s1[n], void s2[n], size_t n);
+  /* length-bounded: s may be null with n == 0 */
+  void *?borrows(s) memchr(void *?s, int c, size_t n);
+  void *?borrows(s) memrchr(void *?s, int c, size_t n);
+  @unimplemented("substring search in memory is not written")
+  void *?borrows(haystack) memmem(void *haystack, size_t haystacklen,
+                                  void *needle, size_t needlelen);
+}
+
+import stdint: uint8_t, uint32_t, uintptr_t;
+import errno: errno, ENOSYS;
+
+#define LONG01 (0x01010101ul | (0x01010101ul << (sizeof(long) * 8 - 32)))
+#define LONG80 (0x80808080ul | (0x80808080ul << (sizeof(long) * 8 - 32)))
+#define HASZERO(x) (((x) - LONG01) & ~(x) & LONG80)
+/* the byte offset of a pointer inside a word: what still has to be done
+   one byte at a time before a word load is aligned */
+#define LONGOFF(p) (cast<addr(unsigned long)>(p) & (sizeof(long) - 1))
+
+/* A word read out of a byte buffer whose address is not word-aligned: the
+   type says "this uint32_t needs only byte alignment", which is what lets
+   yasc emit the one unaligned LDR that ARMv8-M takes. Used only where the
+   code deliberately reads unaligned (memcpy's mismatched-alignment path);
+   paths that align first keep uint32_t * and an `align` cast. */
+struct uread32 {
+  uint32_t v;
+} __attribute__((packed));
+
+void *?borrows(s) memchr(void *?s, int c, size_t n) {
+  if (!s || n == 0)
+    return nullptr;
+  unsigned char *p = s;
+  const unsigned char want = cast<trunc(unsigned char)>(c);
+  unsigned long k = LONG01 * want;
+  while (LONGOFF(p) && n && *p != want) {
+    p++;
+    n--;
+  }
+  if (n && *p != want) {
+    /* the byte loop above left p word-aligned: the cast re-reads the rest
+       of the search four bytes at a time */
+    unsigned long *w = cast<ptr(unsigned long *), align>(p);
+    while (n >= sizeof(long) && !HASZERO(*w ^ k)) {
+      w++;
+      n -= sizeof(long);
+    }
+    p = cast<ptr(const unsigned char *)>(w);
+  }
+  while (n && *p != want) {
+    p++;
+    n--;
+  }
+  if (!n)
+    return nullptr;
+  return cast<ptr(void *)>(p);
+}
+
+/* memset/memcpy/memmove run word-wise: every userspace byte moved goes
+   through these, and the byte loops they replace cost ~5 instructions per
+   byte fetched over XIP -- measured as the dominant term of tcc's predefine
+   parsing (45k executed instructions per declaration). Only the co-aligned
+   case takes the word path; ARMv8-M tolerates unaligned LDR/STR but tcc's
+   codegen is not audited for it, so mismatched alignment stays bytewise. */
+void *borrows(s) memset(out void *s, int v, size_t n) {
+  uint8_t *p = cast<ptr(uint8_t *)>(s);
+  const uint8_t b = cast<trunc(uint8_t)>(v);
+  if (n >= 8) {
+    while (cast<addr(uintptr_t)>(p) & 3) {
+      *p++ = b;
+      --n;
+    }
+    uint32_t w = 0x01010101u * cast<as(uint32_t)>(b);
+    /* the byte loop above left p word-aligned */
+    uint32_t *pw = cast<ptr(uint32_t *), align>(p);
+    /* Amortize the latch over 128 bytes; retain the 64-byte remainder for medium clears. */
+    for (; n >= 128; n -= 128, pw += 32) {
+      pw[0] = w;
+      pw[1] = w;
+      pw[2] = w;
+      pw[3] = w;
+      pw[4] = w;
+      pw[5] = w;
+      pw[6] = w;
+      pw[7] = w;
+      pw[8] = w;
+      pw[9] = w;
+      pw[10] = w;
+      pw[11] = w;
+      pw[12] = w;
+      pw[13] = w;
+      pw[14] = w;
+      pw[15] = w;
+      pw[16] = w;
+      pw[17] = w;
+      pw[18] = w;
+      pw[19] = w;
+      pw[20] = w;
+      pw[21] = w;
+      pw[22] = w;
+      pw[23] = w;
+      pw[24] = w;
+      pw[25] = w;
+      pw[26] = w;
+      pw[27] = w;
+      pw[28] = w;
+      pw[29] = w;
+      pw[30] = w;
+      pw[31] = w;
+    }
+    for (; n >= 64; n -= 64, pw += 16) {
+      pw[0] = w;
+      pw[1] = w;
+      pw[2] = w;
+      pw[3] = w;
+      pw[4] = w;
+      pw[5] = w;
+      pw[6] = w;
+      pw[7] = w;
+      pw[8] = w;
+      pw[9] = w;
+      pw[10] = w;
+      pw[11] = w;
+      pw[12] = w;
+      pw[13] = w;
+      pw[14] = w;
+      pw[15] = w;
+    }
+    for (; n >= 16; n -= 16, pw += 4) {
+      pw[0] = w;
+      pw[1] = w;
+      pw[2] = w;
+      pw[3] = w;
+    }
+    for (; n >= 4; n -= 4)
+      *pw++ = w;
+    p = cast<ptr(uint8_t *)>(pw);
+  }
+  for (; n; --n)
+    *p++ = b;
+  return s;
+}
+
+void *borrows(dst) memcpy(out void dst[n], void src[n], size_t n) {
+  uint8_t *d = cast<ptr(uint8_t *)>(dst);
+  const uint8_t *s = cast<ptr(const uint8_t *)>(src);
+  if (n >= 8 &&
+      0 == ((cast<addr(uintptr_t)>(d) ^ cast<addr(uintptr_t)>(s)) & 3)) {
+    while (cast<addr(uintptr_t)>(d) & 3) {
+      *d++ = *s++;
+      --n;
+    }
+    uint32_t *dw = cast<ptr(uint32_t *), align>(d);
+    const uint32_t *sw = cast<ptr(const uint32_t *), align>(s);
+    for (; n >= 16; n -= 16, dw += 4, sw += 4) {
+      dw[0] = sw[0];
+      dw[1] = sw[1];
+      dw[2] = sw[2];
+      dw[3] = sw[3];
+    }
+    for (; n >= 4; n -= 4)
+      *dw++ = *sw++;
+    d = cast<ptr(uint8_t *)>(dw);
+    s = cast<ptr(const uint8_t *)>(sw);
+  } else if (n >= 4) {
+    /* Mismatched alignment: align the DESTINATION so every store stays
+       word-aligned, and let the loads be unaligned. ARMv8-M takes an
+       unaligned LDR/STR in one instruction (LDRD/STRD faults, so nothing
+       here may be 8 bytes wide). The copy stays strictly ascending, which
+       is what keeps memmove's d < s case overlap-safe.
+       Indexed accesses from a stepped base: the backend folds the
+       constant offsets into ldr/str [r,#imm], where a post-increment
+       walk pays an address step per access. */
+    while ((cast<addr(uintptr_t)>(d) & 3) && n) {
+      *d++ = *s++;
+      --n;
+    }
+    uint32_t *dw = cast<ptr(uint32_t *), align>(d);
+    /* the source keeps whatever alignment it had: read it as a packed word */
+    const struct uread32 *sw = cast<ptr(const struct uread32 *)>(s);
+    for (; n >= 16; n -= 16, sw += 4, dw += 4) {
+      dw[0] = sw[0].v;
+      dw[1] = sw[1].v;
+      dw[2] = sw[2].v;
+      dw[3] = sw[3].v;
+    }
+    for (; n >= 4; n -= 4) {
+      *dw++ = sw->v;
+      sw++;
+    }
+    d = cast<ptr(uint8_t *)>(dw);
+    s = cast<ptr(const uint8_t *)>(sw);
+  } else if (n) {
+    /* 1..3 bytes: three byte copies cover any length, no loop at all.
+       Ascending order again; d[n-2] repeats d[0] when n == 2, which
+       writes the same byte twice with the same value. Returns here:
+       falling through to the trailing byte loop would re-copy these
+       bytes after an overlapping memmove (d < s) had already shifted
+       the source. */
+    *d = *s;
+    if (n > 1)
+      d[n - 2] = s[n - 2];
+    d[n - 1] = s[n - 1];
+    return dst;
+  }
+  for (; n; --n)
+    *d++ = *s++;
+  return dst;
+}
+
+void *borrows(dst) mempcpy(out void dst[n], void src[n], size_t n) {
+  @discard(memcpy(dst, src, n));
+  return cast<ptr(uint8_t *)>(dst) + n;
+}
+
+void *?borrows(dst) memccpy(inout void *dst, void *src, int c, size_t n) {
+  uint8_t *d = cast<ptr(uint8_t *)>(dst);
+  const uint8_t *s = cast<ptr(const uint8_t *)>(src);
+  const uint8_t uc = cast<trunc(uint8_t)>(c);
+  for (size_t i = 0; i < n; ++i) {
+    d[i] = s[i];
+    if (s[i] == uc)
+      return d + i + 1;
+  }
+  return nullptr;
+}
+
+void *borrows(dst) memmove(out void dst[n], void src[n], size_t n) {
+  uint8_t *d = cast<ptr(uint8_t *)>(dst);
+  const uint8_t *s = cast<ptr(const uint8_t *)>(src);
+  if (d == s || n == 0)
+    return dst;
+  if (d < s) {
+    /* ascending copy is overlap-safe when d < s */
+    return memcpy(dst, src, n);
+  }
+  d += n;
+  s += n;
+  if (n >= 8 &&
+      0 == ((cast<addr(uintptr_t)>(d) ^ cast<addr(uintptr_t)>(s)) & 3)) {
+    while (cast<addr(uintptr_t)>(d) & 3) {
+      *--d = *--s;
+      --n;
+    }
+    uint32_t *dw = cast<ptr(uint32_t *), align>(d);
+    const uint32_t *sw = cast<ptr(const uint32_t *), align>(s);
+    for (; n >= 16; n -= 16) {
+      dw -= 4;
+      sw -= 4;
+      /* store order must stay descending: for overlaps narrower than one
+         block, dw[0..2] alias sw words not yet read */
+      dw[3] = sw[3];
+      dw[2] = sw[2];
+      dw[1] = sw[1];
+      dw[0] = sw[0];
+    }
+    for (; n >= 4; n -= 4) {
+      *--dw = *--sw;
+    }
+    d = cast<ptr(uint8_t *)>(dw);
+    s = cast<ptr(const uint8_t *)>(sw);
+  }
+  while (n--)
+    *--d = *--s;
+  return dst;
+}
+
+int memcmp(void s1[n], void s2[n], size_t n) {
+  const uint8_t *p1 = cast<ptr(const uint8_t *)>(s1);
+  const uint8_t *p2 = cast<ptr(const uint8_t *)>(s2);
+  for (size_t i = 0; i < n; ++i) {
+    if (p1[i] != p2[i])
+      return p1[i] - p2[i];
+  }
+  return 0;
+}
+
+void *?borrows(s) memrchr(void *?s, int c, size_t n) {
+  if (!s)
+    return nullptr;
+  unsigned char *p = s;
+  const unsigned char want = cast<trunc(unsigned char)>(c);
+  while (n != 0) {
+    if (p[--n] == want)
+      return cast<ptr(void *)>(p + n);
+  }
+  return nullptr;
+}
+
+void *?borrows(haystack) memmem(void *haystack, size_t haystacklen,
+                                void *needle, size_t needlelen) {
+  unused(haystack, haystacklen, needle, needlelen);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+/* memset that is never optimised away, for secrets about to go out of scope.
+   tcc knows memset by name (its dead store passes drop one into a buffer
+   that is not read again) but not this function, so a call is opaque to it;
+   the empty asm keeps a compiler that sees through calls (LTO) from dropping
+   the stores here. */
+void *?borrows(s) memset_explicit(out void s[?n], int c, size_t n) {
+  if (!s)
+    return s;
+  @discard(memset(s, c, n));
+  __asm__ __volatile__("" : : "r"(s) : "memory");
+  return s;
+}
+
+void explicit_bzero(out void s[?n], size_t n) {
+  @discard(memset_explicit(s, 0, n));
+}

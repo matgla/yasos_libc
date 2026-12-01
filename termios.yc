@@ -1,0 +1,347 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module termios;
+
+/* <termios.h> (POSIX.1-2024): the terminal's attributes, its line speed and
+ * its window size.  Only tcgetattr, tcsetattr and tcgetwinsize reach the
+ * kernel; what is not
+ * written yet is a stub marked @unimplemented.
+ *
+ * Beyond POSIX, kept because programs here use them: cfmakeraw, cfsetspeed,
+ * struct termios's c_line, and Linux's extra c_cc indexes, flag bits and
+ * speeds. */
+
+export public {
+  import sys.types: pid_t;
+
+  typedef unsigned char cc_t;
+  typedef unsigned int speed_t;
+  typedef unsigned int tcflag_t;
+
+  /* the size of c_cc */
+  constexpr int NCCS = 19;
+
+  struct termios {
+    tcflag_t c_iflag;
+    tcflag_t c_oflag;
+    tcflag_t c_cflag;
+    tcflag_t c_lflag;
+    cc_t c_line;
+    cc_t c_cc[NCCS];
+  };
+
+  /* tcgetwinsize(), tcsetwinsize() */
+  struct winsize {
+    unsigned short ws_row;
+    unsigned short ws_col;
+    unsigned short ws_xpixel;
+    unsigned short ws_ypixel;
+  };
+
+  /* c_cc characters */
+  constexpr int VINTR = 0;
+  constexpr int VQUIT = 1;
+  constexpr int VERASE = 2;
+  constexpr int VKILL = 3;
+  constexpr int VEOF = 4;
+  constexpr int VTIME = 5;
+  constexpr int VMIN = 6;
+  constexpr int VSWTC = 7;
+  constexpr int VSTART = 8;
+  constexpr int VSTOP = 9;
+  constexpr int VSUSP = 10;
+  constexpr int VEOL = 11;
+  constexpr int VREPRINT = 12;
+  constexpr int VDISCARD = 13;
+  constexpr int VWERASE = 14;
+  constexpr int VLNEXT = 15;
+  constexpr int VEOL2 = 16;
+
+  /* c_iflag bits */
+  constexpr unsigned IGNBRK = 0000001;
+  constexpr unsigned BRKINT = 0000002;
+  constexpr unsigned IGNPAR = 0000004;
+  constexpr unsigned PARMRK = 0000010;
+  constexpr unsigned INPCK = 0000020;
+  constexpr unsigned ISTRIP = 0000040;
+  constexpr unsigned INLCR = 0000100;
+  constexpr unsigned IGNCR = 0000200;
+  constexpr unsigned ICRNL = 0000400;
+  constexpr unsigned IUCLC = 0001000;
+  constexpr unsigned IXON = 0002000;
+  constexpr unsigned IXANY = 0004000;
+  constexpr unsigned IXOFF = 0010000;
+  constexpr unsigned IMAXBEL = 0020000;
+  constexpr unsigned IUTF8 = 0040000;
+
+  /* c_oflag bits */
+  constexpr unsigned OPOST = 0000001;
+  constexpr unsigned OLCUC = 0000002;
+  constexpr unsigned ONLCR = 0000004;
+  constexpr unsigned OCRNL = 0000010;
+  constexpr unsigned ONOCR = 0000020;
+  constexpr unsigned ONLRET = 0000040;
+  constexpr unsigned OFILL = 0000100;
+  constexpr unsigned OFDEL = 0000200;
+  constexpr unsigned NLDLY = 0000400;
+  constexpr unsigned NL0 = 0000000;
+  constexpr unsigned NL1 = 0000400;
+  constexpr unsigned CRDLY = 0003000;
+  constexpr unsigned CR0 = 0000000;
+  constexpr unsigned CR1 = 0001000;
+  constexpr unsigned CR2 = 0002000;
+  constexpr unsigned CR3 = 0003000;
+  constexpr unsigned TABDLY = 0014000;
+  constexpr unsigned TAB0 = 0000000;
+  constexpr unsigned TAB1 = 0004000;
+  constexpr unsigned TAB2 = 0010000;
+  constexpr unsigned TAB3 = 0014000;
+  constexpr unsigned XTABS = 0014000;
+  constexpr unsigned BSDLY = 0020000;
+  constexpr unsigned BS0 = 0000000;
+  constexpr unsigned BS1 = 0020000;
+  constexpr unsigned VTDLY = 0040000;
+  constexpr unsigned VT0 = 0000000;
+  constexpr unsigned VT1 = 0040000;
+  constexpr unsigned FFDLY = 0100000;
+  constexpr unsigned FF0 = 0000000;
+  constexpr unsigned FF1 = 0100000;
+
+  /* c_cflag bits: line speed (cfgetospeed, cfsetospeed) */
+  constexpr unsigned CBAUD = 0010017;
+  constexpr unsigned B0 = 0000000;
+  constexpr unsigned B50 = 0000001;
+  constexpr unsigned B75 = 0000002;
+  constexpr unsigned B110 = 0000003;
+  constexpr unsigned B134 = 0000004;
+  constexpr unsigned B150 = 0000005;
+  constexpr unsigned B200 = 0000006;
+  constexpr unsigned B300 = 0000007;
+  constexpr unsigned B600 = 0000010;
+  constexpr unsigned B1200 = 0000011;
+  constexpr unsigned B1800 = 0000012;
+  constexpr unsigned B2400 = 0000013;
+  constexpr unsigned B4800 = 0000014;
+  constexpr unsigned B9600 = 0000015;
+  constexpr unsigned B19200 = 0000016;
+  constexpr unsigned B38400 = 0000017;
+  constexpr unsigned EXTA = 0000016; /* B19200 */
+  constexpr unsigned EXTB = 0000017; /* B38400 */
+  constexpr unsigned CBAUDEX = 0010000;
+  constexpr unsigned B57600 = 0010001;
+  constexpr unsigned B115200 = 0010002;
+  constexpr unsigned B230400 = 0010003;
+  constexpr unsigned B460800 = 0010004;
+  constexpr unsigned B500000 = 0010005;
+  constexpr unsigned B576000 = 0010006;
+  constexpr unsigned B921600 = 0010007;
+  constexpr unsigned B1000000 = 0010010;
+  constexpr unsigned B1152000 = 0010011;
+  constexpr unsigned B1500000 = 0010012;
+  constexpr unsigned B2000000 = 0010013;
+  constexpr unsigned B2500000 = 0010014;
+  constexpr unsigned B3000000 = 0010015;
+  constexpr unsigned B3500000 = 0010016;
+  constexpr unsigned B4000000 = 0010017;
+  constexpr unsigned CIBAUD = 002003600000;
+
+  /* c_cflag bits: the rest */
+  constexpr unsigned CSIZE = 0000060;
+  constexpr unsigned CS5 = 0000000;
+  constexpr unsigned CS6 = 0000020;
+  constexpr unsigned CS7 = 0000040;
+  constexpr unsigned CS8 = 0000060;
+  constexpr unsigned CSTOPB = 0000100;
+  constexpr unsigned CREAD = 0000200;
+  constexpr unsigned PARENB = 0000400;
+  constexpr unsigned PARODD = 0001000;
+  constexpr unsigned HUPCL = 0002000;
+  constexpr unsigned CLOCAL = 0004000;
+  constexpr unsigned CMSPAR = 010000000000;
+  constexpr unsigned CRTSCTS = 020000000000;
+
+  /* c_lflag bits */
+  constexpr unsigned ISIG = 0000001;
+  constexpr unsigned ICANON = 0000002;
+  constexpr unsigned XCASE = 0000004;
+  constexpr unsigned ECHO = 0000010;
+  constexpr unsigned ECHOE = 0000020;
+  constexpr unsigned ECHOK = 0000040;
+  constexpr unsigned ECHONL = 0000100;
+  constexpr unsigned NOFLSH = 0000200;
+  constexpr unsigned ECHOCTL = 0001000;
+  constexpr unsigned ECHOPRT = 0002000;
+  constexpr unsigned ECHOKE = 0004000;
+  constexpr unsigned TOSTOP = 0000400;
+  constexpr unsigned FLUSHO = 0010000;
+  constexpr unsigned IEXTEN = 0100000;
+
+  /* tcsetattr() actions */
+  constexpr int TCSANOW = 0;
+  constexpr int TCSADRAIN = 1;
+  constexpr int TCSAFLUSH = 2;
+
+  /* tcflush() queues */
+  constexpr int TCIFLUSH = 0;
+  constexpr int TCOFLUSH = 1;
+  constexpr int TCIOFLUSH = 2;
+
+  /* tcflow() actions */
+  constexpr int TCOOFF = 0;
+  constexpr int TCOON = 1;
+  constexpr int TCIOFF = 2;
+  constexpr int TCION = 3;
+
+  /* --- attributes --- */
+  int tcgetattr(int fd, out struct termios *term);
+  int tcsetattr(int fd, int actions, struct termios *term);
+  void cfmakeraw(inout struct termios *termios_p);
+
+  /* --- line control --- */
+  @unimplemented("the console drivers send no break")
+  int tcsendbreak(int fd, int duration);
+  @unimplemented("the console drivers have no queues to wait on")
+  int tcdrain(int fd);
+  @unimplemented("the console drivers have no queues to flush")
+  int tcflush(int fildes, int queue_selector);
+  @unimplemented("the console drivers have no flow control")
+  int tcflow(int fd, int action);
+
+  /* --- speed --- */
+  speed_t cfgetispeed(struct termios *termios_p);
+  speed_t cfgetospeed(struct termios *termios_p);
+  int cfsetispeed(inout struct termios *termios_p, speed_t speed);
+  int cfsetospeed(inout struct termios *termios_p, speed_t speed);
+  int cfsetspeed(inout struct termios *termios_p, speed_t speed);
+
+  /* --- window size --- */
+  int tcgetwinsize(int fd, out struct winsize *winsize_p);
+  @unimplemented("the console drivers cannot set the window size")
+  int tcsetwinsize(int fd, struct winsize *winsize_p);
+
+  /* --- session --- */
+  @unimplemented("no sessions")
+  pid_t tcgetsid(int fd);
+}
+
+import errno *;
+import sys.ioctl: ioctl, TCGETS, TCSETS, TCSETSF, TCSETSW, TIOCGWINSZ;
+
+/* The kernel fills `term` in place (TCGETS checks it is writable). */
+int tcgetattr(int fd, out struct termios *term) {
+  return ioctl(fd, TCGETS, term);
+}
+
+int tcsetattr(int fd, int actions, struct termios *term) {
+  switch (actions) {
+  case TCSANOW:
+    return ioctl(fd, TCSETS, term);
+  case TCSADRAIN:
+    return ioctl(fd, TCSETSW, term);
+  case TCSAFLUSH:
+    return ioctl(fd, TCSETSF, term);
+  }
+  errno = EINVAL;
+  return -1;
+}
+
+void cfmakeraw(inout struct termios *t) {
+  t->c_iflag &= ~(IGNBRK | BRKINT | PARMRK | ISTRIP | INLCR | IGNCR | ICRNL | IXON);
+  t->c_oflag &= ~OPOST;
+  t->c_lflag &= ~(ECHO | ECHONL | ICANON | ISIG | IEXTEN);
+  t->c_cflag &= ~(CSIZE | PARENB);
+  t->c_cflag |= CS8;
+  t->c_cc[VMIN] = 1;
+  t->c_cc[VTIME] = 0;
+}
+
+int tcsendbreak(int fd, int duration) {
+  unused(fd, duration);
+  errno = ENOSYS;
+  return -1;
+}
+
+int tcdrain(int fd) {
+  unused(fd);
+  errno = ENOSYS;
+  return -1;
+}
+
+int tcflush(int fildes, int queue_selector) {
+  unused(fildes, queue_selector);
+  errno = ENOSYS;
+  return -1;
+}
+
+int tcflow(int fd, int action) {
+  unused(fd, action);
+  errno = ENOSYS;
+  return -1;
+}
+
+/* The speed is the CBAUD bits of c_cflag; there is one speed for both
+ * directions (CIBAUD stays clear), as in musl. */
+speed_t cfgetospeed(struct termios *termios_p) {
+  return termios_p->c_cflag & CBAUD;
+}
+
+speed_t cfgetispeed(struct termios *termios_p) {
+  return cfgetospeed(termios_p);
+}
+
+int cfsetospeed(inout struct termios *termios_p, speed_t speed) {
+  if ((speed & ~CBAUD) != 0) {
+    errno = EINVAL;
+    return -1;
+  }
+  termios_p->c_cflag = (termios_p->c_cflag & ~CBAUD) | speed;
+  return 0;
+}
+
+/* 0 means "the output speed" (POSIX). */
+int cfsetispeed(inout struct termios *termios_p, speed_t speed) {
+  return speed ? cfsetospeed(termios_p, speed) : 0;
+}
+
+int cfsetspeed(inout struct termios *termios_p, speed_t speed) {
+  return cfsetospeed(termios_p, speed);
+}
+
+/* all zero when the ioctl fails */
+int tcgetwinsize(int fd, out struct winsize *winsize_p) {
+  *winsize_p = (struct winsize){0};
+  return ioctl(fd, TIOCGWINSZ, winsize_p);
+}
+
+int tcsetwinsize(int fd, struct winsize *winsize_p) {
+  unused(fd, winsize_p);
+  errno = ENOSYS;
+  return -1;
+}
+
+pid_t tcgetsid(int fd) {
+  unused(fd);
+  errno = ENOSYS;
+  return -1;
+}

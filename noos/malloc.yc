@@ -1,0 +1,357 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* The allocator of the no-OS build (YASLIBC_NOOS), in place of
+ * stdlib/malloc.yc: the memory management of <stdlib.h> (C 7.24.3, POSIX) with
+ * no kernel underneath.  Not a module, and it imports none that declares what
+ * it defines: the definitions carry stdlib.malloc's contracts (the importers'
+ * view, include/stdlib.h) word for word.
+ *
+ * stdlib/malloc.yc is built on mmap and a per-process address space; here there
+ * is only a break to push, so this is the classic design newlib-nano uses: one
+ * heap grown through _sbrk, a free list kept sorted by address, first fit, and
+ * neighbours merged on free so the list stays short.
+ *
+ * Two hooks belong to the embedding program, both weak here:
+ *   - _sbrk (noos/syscalls.yc) moves the break; (void *)-1 means no memory.
+ *   - __malloc_lock/__malloc_unlock bracket every change to the free list. They
+ *     are no-ops by default; a program with interrupts or threads that allocate
+ *     supplies real ones. Nothing here takes the lock twice, but newlib's
+ *     realloc did, so an existing recursive lock is still correct.
+ *
+ * Every block is 8-byte aligned: the payload follows a header of two words,
+ * and the second of those -- the word right before the payload -- is 0 for a
+ * plain block. memalign stores a negative offset there instead, pointing back
+ * at the payload it carved the aligned one out of, so free() and realloc()
+ * accept either kind of pointer.
+ *
+ * yasc: the heap is raw memory, so the places that turn a chunk into a block,
+ * or a block back into a chunk, take the code's word (unsafe, unsafe_cast). */
+
+#include <stddef.h> /* offsetof, a macro: no import brings it */
+
+import errno *;
+import stdint: SIZE_MAX, uintptr_t, intptr_t;
+import string.mem: memcpy, memset;
+
+/* noos/syscalls.yc: the old break, or (void *)-1 */
+inout void *?borrows(static) sbrk(intptr_t increment);
+
+void __malloc_lock(void *?reent);
+void __malloc_unlock(void *?reent);
+void free(drop void *?owned p);
+void *?owned(free) malloc(size_t n);
+size_t malloc_usable_size(void *?p);
+void *?owned(free) calloc(size_t n, size_t sz);
+void *?@(owned(free), takes(p)) realloc(void *?owned p, size_t n);
+void *?owned(free) memalign(size_t alignment, size_t n);
+void *?owned(free) aligned_alloc(size_t alignment, size_t n);
+int posix_memalign(out void *?owned(free) *?memptr, size_t alignment,
+                   size_t n);
+
+__attribute__((weak)) void __malloc_lock(void *?reent) {
+  unused(reent);
+}
+
+__attribute__((weak)) void __malloc_unlock(void *?reent) {
+  unused(reent);
+}
+
+constexpr size_t MALLOC_ALIGN = 8;
+
+struct chunk {
+  size_t size;         /* the whole chunk, header included; a multiple of MALLOC_ALIGN */
+  long offset;         /* 0, or for memalign the (negative) way back to the payload */
+  struct chunk *?next; /* free chunks only: overlays the payload */
+};
+
+#define HEADER offsetof(struct chunk, next)
+static size_t round_up(size_t n) {
+  return (n + MALLOC_ALIGN - 1) & ~(MALLOC_ALIGN - 1);
+}
+
+#define MIN_CHUNK round_up(sizeof(struct chunk))
+
+_Static_assert(HEADER % MALLOC_ALIGN == 0, "payload must stay 8-byte aligned");
+
+/* Sorted by address. Not static: a program can walk it to check the heap (the
+ * kernel does, to catch corruption where it happens), under the name newlib
+ * gives its own list. */
+struct chunk *?__malloc_free_list;
+#define free_list __malloc_free_list
+
+/* An owned block moved in here is no longer followed: the same address back,
+   raw heap memory again. */
+#pragma tcc c_begin
+static inline void *block_back(void *p) {
+  return p;
+}
+#pragma tcc c_end
+
+static inout char *borrows(c) chunk_end(inout struct chunk *c) {
+  return cast<ptr(char *)>(c) + c->size;
+}
+
+static inout struct chunk *borrows(p) chunk_of(inout void *p) {
+  const long offset = (cast<ptr(long *)>(p))[-1];
+  return cast<ptr(struct chunk *), align>(
+      cast<ptr(char *)>(p) + offset - HEADER);
+}
+
+/* Chunk size for an n-byte request, or 0 if it cannot be represented. */
+static size_t chunk_size_for(size_t n) {
+  if (n > SIZE_MAX / 2)
+    return 0;
+  const size_t size = round_up(n + HEADER);
+  return size < MIN_CHUNK ? MIN_CHUNK : size;
+}
+
+/* Put a chunk back on the free list, merging it with whichever neighbours are
+ * free too. */
+static void release(inout struct chunk *c) {
+  struct chunk *?*prev = &free_list;
+  struct chunk *?before = nullptr;
+  struct chunk *?next;
+  while ((next = *prev) != nullptr && next < c) {
+    before = next;
+    prev = &next->next;
+  }
+  if (next == c)
+    return; /* already free: a double free, and one that must not corrupt */
+
+  if (next && chunk_end(c) == cast<ptr(char *)>(next)) {
+    c->size += next->size;
+    c->next = next->next;
+  } else {
+    c->next = next;
+  }
+
+  if (before && chunk_end(before) == cast<ptr(char *)>(c)) {
+    before->size += c->size;
+    before->next = c->next;
+  } else {
+    *prev = c;
+  }
+}
+
+/* Cut `c` down to `size` bytes and free what is left, if that is a chunk. */
+static void trim(inout struct chunk *c, size_t size) {
+  if (c->size - size < MIN_CHUNK)
+    return;
+  struct chunk *rest =
+      cast<ptr(struct chunk *), align>(cast<ptr(char *)>(c) + size);
+  rest->size = c->size - size;
+  c->size = size;
+  release(rest);
+}
+
+/* A new chunk of `size` bytes from the break. When the highest free chunk ends
+ * right at the break it is extended instead, so a heap that grows in steps does
+ * not leave a trail of fragments behind it. */
+static inout struct chunk *?borrows(static) heap_grow(size_t size) {
+  char *?brk = cast<ptr(char *)>(sbrk(0));
+  if (brk == unsafe_cast<addr(char *)>(-1))
+    return nullptr;
+
+  struct chunk *?*prev = &free_list;
+  struct chunk *?top;
+  while ((top = *prev) != nullptr && top->next)
+    prev = &top->next;
+
+  if (top && chunk_end(top) == brk) {
+    if (sbrk(
+        cast<int(intptr_t)>(size - top->size)) == unsafe_cast<addr(void *)>(-1))
+      return nullptr;
+    *prev = nullptr;
+    top->size = size;
+    return top;
+  }
+
+  /* The break is 8-byte aligned from here on; only the first call pads it. */
+  const size_t pad = (0u - cast<addr(uintptr_t)>(brk)) & (MALLOC_ALIGN - 1);
+  char *?base = cast<ptr(char *)>(sbrk(cast<int(intptr_t)>(pad + size)));
+  if (!base || base == unsafe_cast<addr(char *)>(-1))
+    return nullptr;
+  struct chunk *c = cast<ptr(struct chunk *), align>(base + pad);
+  c->size = size;
+  return c;
+}
+
+void *?owned(free) malloc(size_t n) {
+  const size_t size = chunk_size_for(n);
+  if (size == 0) {
+    errno = ENOMEM;
+    return nullptr;
+  }
+
+  __malloc_lock(nullptr);
+  struct chunk *?*prev = &free_list;
+  struct chunk *?c;
+  while ((c = *prev) != nullptr && c->size < size)
+    prev = &c->next;
+
+  if (c) {
+    if (c->size - size >= MIN_CHUNK) {
+      /* Allocate from the front; the remainder takes the chunk's place in
+         the list, which keeps it sorted. */
+      struct chunk *rest =
+          cast<ptr(struct chunk *), align>(cast<ptr(char *)>(c) + size);
+      rest->size = c->size - size;
+      rest->next = c->next;
+      *prev = rest;
+      c->size = size;
+    } else {
+      *prev = c->next;
+    }
+  } else {
+    c = heap_grow(size);
+  }
+  __malloc_unlock(nullptr);
+
+  if (!c) {
+    errno = ENOMEM;
+    return nullptr;
+  }
+  c->offset = 0;
+  return unsafe(cast<ptr(char *)>(c) + HEADER);
+}
+
+void free(drop void *?owned p) {
+  if (!p)
+    return;
+  void *raw = unsafe(block_back(move(p)));
+  __malloc_lock(nullptr);
+  release(chunk_of(raw));
+  __malloc_unlock(nullptr);
+}
+
+size_t malloc_usable_size(void *?p) {
+  if (!p)
+    return 0;
+  /* chunk_of writes nothing; its chunk is inout for free() and realloc() */
+  void *raw = unsafe_cast<qual(void *)>(p);
+  return cast<int(size_t)>(chunk_end(chunk_of(raw)) -
+                           cast<ptr(char *)>(raw));
+}
+
+void *?owned(free) calloc(size_t n, size_t sz) {
+  if (sz != 0 && n > SIZE_MAX / sz) {
+    errno = ENOMEM;
+    return nullptr;
+  }
+  void *?owned(free) p = malloc(n * sz);
+  if (p)
+    @discard(memset(borrow(p), 0, n * sz));
+  return p;
+}
+
+void *?@(owned(free), takes(p)) realloc(void *?owned p, size_t n) {
+  if (!p)
+    return malloc(n);
+  /* Size 0 (implementation-defined in C17, undefined in C23) shrinks to an
+     empty block, which free() takes: a null result would say the caller still
+     owns p.  As stdlib/malloc.yc. */
+  const size_t size = chunk_size_for(n);
+  if (size == 0) {
+    errno = ENOMEM;
+    return nullptr;
+  }
+
+  struct chunk *c = chunk_of(borrow(p));
+  /* A memalign block keeps its alignment only by moving through the copy
+     below; everything else first tries to change size where it stands. */
+  if (cast<ptr(char *)>(c) + HEADER == cast<ptr(char *)>(borrow(p))) {
+    __malloc_lock(nullptr);
+    if (c->size < size) {
+      struct chunk *?*prev = &free_list;
+      struct chunk *?f;
+      while ((f = *prev) != nullptr && cast<ptr(char *)>(f) < chunk_end(c))
+        prev = &f->next;
+      if (f && cast<ptr(char *)>(f) == chunk_end(c) &&
+          c->size + f->size >= size) {
+        *prev = f->next;
+        c->size += f->size;
+      } else if (!f && chunk_end(c) == cast<ptr(char *)>(sbrk(0)) &&
+                 sbrk(
+                     cast<int(intptr_t)>(
+                         size - c->size)) != unsafe_cast<addr(void *)>(-1)) {
+        c->size = size;
+      }
+    }
+    if (c->size >= size) {
+      trim(c, size);
+      __malloc_unlock(nullptr);
+      return p;
+    }
+    __malloc_unlock(nullptr);
+  }
+
+  void *?owned(free) q = malloc(n);
+  if (!q)
+    return nullptr;
+  const size_t keep = malloc_usable_size(borrow(p));
+  @discard(memcpy(borrow(q), borrow(p), keep < n ? keep : n));
+  free(p);
+  return q;
+}
+
+void *?owned(free) memalign(size_t alignment, size_t n) {
+  if (alignment == 0 || (alignment & (alignment - 1)) != 0) {
+    errno = EINVAL;
+    return nullptr;
+  }
+  if (alignment <= MALLOC_ALIGN)
+    return malloc(n);
+  if (n > SIZE_MAX / 2 || alignment > SIZE_MAX / 2) {
+    errno = ENOMEM;
+    return nullptr;
+  }
+
+  /* The payload is already 8-byte aligned, so the aligned pointer is at most
+     alignment - 8 bytes in, and when it is in at all it is at least 8 bytes
+     in: room for the offset word in front of it. */
+  void *?owned(free) p = malloc(n + alignment - MALLOC_ALIGN);
+  if (!p)
+    return nullptr;
+  char *start = cast<ptr(char *)>(unsafe(block_back(move(p))));
+  const uintptr_t at = cast<addr(uintptr_t)>(start);
+  char *aligned = start + (((at + alignment - 1) & ~(alignment - 1)) - at);
+  if (aligned != start)
+    (cast<ptr(long *), align>(aligned))[-1] = cast<int(long)>(start - aligned);
+  return unsafe(aligned);
+}
+
+void *?owned(free) aligned_alloc(size_t alignment, size_t n) {
+  return memalign(alignment, n);
+}
+
+int posix_memalign(out void *?owned(free) *?memptr, size_t alignment,
+                   size_t n) {
+  if (!memptr)
+    return EINVAL;
+  *memptr = nullptr;
+  if (alignment < sizeof(void *view) || (alignment & (alignment - 1)) != 0)
+    return EINVAL;
+  void *?owned(free) p = memalign(alignment, n);
+  if (!p)
+    return ENOMEM;
+  *memptr = move(p);
+  return 0;
+}

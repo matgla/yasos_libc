@@ -30,3 +30,18 @@ void __call_with_got(void (*func)(void), void *got_base) {
   (void)got_base;
   func();
 }
+/* arm/vfork.yc ends in an `svc 0` of its own, so the suite does not link it:
+ * this stands in for it.  It returns test_vfork_result (-1 by default, errno
+ * then test_vfork_errno) and counts its calls; 0 takes the caller down its
+ * child path, a pid down the parent's. */
+extern int sut_errno;
+int test_vfork_calls;
+int test_vfork_result = -1;
+int test_vfork_errno;
+int vfork(void);
+int vfork(void) {
+  test_vfork_calls++;
+  if (test_vfork_result < 0)
+    sut_errno = test_vfork_errno;
+  return test_vfork_result;
+}

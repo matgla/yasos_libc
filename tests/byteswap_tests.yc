@@ -1,0 +1,54 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* bswap_16/32/64 (byteswap.yc, a yasc module: `make qemu` runs this on QEMU).
+ * Each byte must land in the mirrored position: distinct byte values, so a
+ * byte that goes to the wrong place or is lost shows.  bswap_64 used to move
+ * bytes 2..5 to the wrong places and drop two of them
+ * (0x0102030405060708 -> 0x0807020100000003). */
+
+#include <stdint.h>
+
+#include "utest.h"
+
+uint16_t sut_bswap_16(uint16_t x);
+uint32_t sut_bswap_32(uint32_t x);
+uint64_t sut_bswap_64(uint64_t x);
+
+UTEST(byteswap, bswap_16) {
+  ASSERT_EQ(0x0201, sut_bswap_16(0x0102u));
+  ASSERT_EQ(0x00ff, sut_bswap_16(0xff00u));
+  ASSERT_EQ(0, sut_bswap_16(0u));
+}
+
+UTEST(byteswap, bswap_32) {
+  ASSERT_EQ(0x04030201u, sut_bswap_32(0x01020304u));
+  ASSERT_EQ(0x000000ffu, sut_bswap_32(0xff000000u));
+  ASSERT_EQ(0x12345678u, sut_bswap_32(sut_bswap_32(0x12345678u)));
+}
+
+UTEST(byteswap, bswap_64) {
+  ASSERT_EQ(0x0807060504030201ull, sut_bswap_64(0x0102030405060708ull));
+  ASSERT_EQ(0x00000000000000ffull, sut_bswap_64(0xff00000000000000ull));
+  ASSERT_EQ(0xff00000000000000ull, sut_bswap_64(0x00000000000000ffull));
+  ASSERT_EQ(0x0000ff0000000000ull, sut_bswap_64(0x0000000000ff0000ull));
+  ASSERT_EQ(0x00000000ff000000ull, sut_bswap_64(0x000000ff00000000ull));
+  ASSERT_EQ(0x0123456789abcdefull, sut_bswap_64(sut_bswap_64(0x0123456789abcdefull)));
+}

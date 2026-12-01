@@ -1,0 +1,107 @@
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module strings;
+
+/* <strings.h>, POSIX.1-2024: bit scans and comparisons that ignore case.  Only
+ * ASCII A-Z is folded, over unsigned char values: bytes above 0x7f keep their
+ * order. */
+
+export public {
+  import locale: locale_t;
+  import stddef: size_t;
+
+  /* --- bits --- */
+  int ffs(int value);
+  int ffsl(long value);
+  int ffsll(long long value);
+
+  /* --- comparison --- */
+  int strcasecmp(char *s1, char *s2);
+  int strncasecmp(char *s1, char *s2, size_t n);
+  /* Only the C locale exists: LOCALE changes nothing. */
+  int strcasecmp_l(char *s1, char *s2, locale_t locale);
+  int strncasecmp_l(char *s1, char *s2, size_t n, locale_t locale);
+}
+
+import ctype: tolower;
+import limits: SIZE_MAX;
+
+int first_set_bit(unsigned long long value) {
+  int position = 1;
+
+  while (value != 0) {
+    if ((value & 1ULL) != 0)
+      return position;
+    value >>= 1;
+    position++;
+  }
+
+  return 0;
+}
+
+/* POSIX converts to unsigned: the sign bit is the highest position */
+int ffs(int value) {
+  return first_set_bit(cast<trunc(unsigned)>(value));
+}
+
+int ffsl(long value) {
+  return first_set_bit(cast<trunc(unsigned long)>(value));
+}
+
+int ffsll(long long value) {
+  return first_set_bit(cast<trunc(unsigned long long)>(value));
+}
+
+/* as unsigned char: what puts the high bytes above the ASCII ones */
+int fold(char c) {
+  return tolower(cast<as(unsigned char)>(c));
+}
+
+/* Reads no further than the strings go, whatever N says. */
+int foldcmp(char *s1, char *s2, size_t n) {
+  while (n-- > 0) {
+    const int c1 = fold(*s1);
+    const int c2 = fold(*s2);
+    if (c1 != c2)
+      return c1 - c2;
+    if (c1 == 0)
+      return 0;
+    s1++;
+    s2++;
+  }
+  return 0;
+}
+
+int strcasecmp(char *s1, char *s2) {
+  return foldcmp(s1, s2, SIZE_MAX);
+}
+
+int strncasecmp(char *s1, char *s2, size_t n) {
+  return foldcmp(s1, s2, n);
+}
+
+int strcasecmp_l(char *s1, char *s2, unused locale_t locale) {
+  return strcasecmp(s1, s2);
+}
+
+int strncasecmp_l(char *s1, char *s2, size_t n, unused locale_t locale) {
+  return strncasecmp(s1, s2, n);
+}

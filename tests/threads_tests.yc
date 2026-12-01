@@ -1,0 +1,328 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* <threads.h> (threads.yc and threads/, yasc modules: `make qemu` runs this
+ * on QEMU), against C17 7.26 and POSIX.1-2024.  Only one thread exists:
+ * thrd_current, thrd_equal, thrd_yield and call_once work.  Every other
+ * function is an @unimplemented stub: one test each, that it fails with
+ * thrd_error (thrd_sleep: -2; null, or nothing, as its type allows), leaves
+ * what its pointers name untouched, runs no callback and makes no syscall.
+ * The types and constants are libc's.
+ *
+ * Not run: thrd_exit, which ends the test program. */
+
+#include <string.h>
+
+#include "syscalls_stub.h"
+
+#include "utest.h"
+
+#include "../include/threads.h"
+
+int sut_thrd_create(?out thrd_t *thr, thrd_start_t func, inout void *?arg);
+thrd_t sut_thrd_current(void);
+int sut_thrd_detach(thrd_t thr);
+int sut_thrd_equal(thrd_t thr0, thrd_t thr1);
+@noreturn void sut_thrd_exit(int res);
+int sut_thrd_join(thrd_t thr, ?out int *?res);
+int sut_thrd_sleep(struct timespec *duration,
+                   ?out struct timespec *?remaining);
+void sut_thrd_yield(void);
+void sut_call_once(inout once_flag *flag, void (*func)(void));
+int sut_mtx_init(?out mtx_t *mtx, int type);
+void sut_mtx_destroy(inout mtx_t *mtx);
+int sut_mtx_lock(inout mtx_t *mtx);
+int sut_mtx_timedlock(inout mtx_t *mtx, struct timespec *ts);
+int sut_mtx_trylock(inout mtx_t *mtx);
+int sut_mtx_unlock(inout mtx_t *mtx);
+int sut_cnd_init(?out cnd_t *cond);
+void sut_cnd_destroy(inout cnd_t *cond);
+int sut_cnd_signal(inout cnd_t *cond);
+int sut_cnd_broadcast(inout cnd_t *cond);
+int sut_cnd_wait(inout cnd_t *cond, inout mtx_t *mtx);
+int sut_cnd_timedwait(inout cnd_t *cond, inout mtx_t *mtx,
+                      struct timespec *ts);
+int sut_tss_create(?out tss_t *key, tss_dtor_t dtor);
+void sut_tss_delete(tss_t key);
+void *?borrows(static) sut_tss_get(tss_t key);
+int sut_tss_set(tss_t key, inout void *?val);
+
+static int ran;
+
+static void reset(void) {
+  RESET_FAKE(trigger_supervisor_call);
+  ran = 0;
+}
+
+static void once_routine(void) {
+  ++ran;
+}
+
+static int start_routine(inout void *?arg) {
+  unused(arg);
+  ++ran;
+  return 0;
+}
+
+static void destructor(inout void *?val) {
+  unused(val);
+  ++ran;
+}
+
+/* every byte of an object a stub was handed still holds the pattern */
+static int untouched(void *object, size_t size) {
+  const unsigned char *bytes = cast<ptr(const unsigned char *view)>(object);
+  for (size_t i = 0; i < size; ++i) {
+    if (bytes[i] != 0x5a) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+#define NO_SYSCALL() \
+  ASSERT_EQ(0, (int)trigger_supervisor_call_fake.call_count)
+
+UTEST(threads, constants) {
+  once_flag flag = ONCE_FLAG_INIT;
+  ASSERT_EQ(0, flag.__done);
+  ASSERT_EQ(4, TSS_DTOR_ITERATIONS);
+  ASSERT_NE(thrd_success, thrd_error);
+  ASSERT_NE(mtx_plain, mtx_recursive);
+  ASSERT_NE(mtx_plain, mtx_timed);
+}
+
+UTEST(threads, thrd_current_is_pthread_self) {
+  reset();
+  ASSERT_EQ(1, (int)sut_thrd_current());
+  NO_SYSCALL();
+}
+
+UTEST(threads, thrd_equal_compares) {
+  reset();
+  ASSERT_NE(0, sut_thrd_equal(1, 1));
+  ASSERT_EQ(0, sut_thrd_equal(1, 0));
+  NO_SYSCALL();
+}
+
+UTEST(threads, thrd_yield_returns) {
+  reset();
+  sut_thrd_yield();
+  NO_SYSCALL();
+}
+
+UTEST(threads, call_once_runs_once) {
+  reset();
+  once_flag flag = ONCE_FLAG_INIT;
+  sut_call_once(&flag, once_routine);
+  sut_call_once(&flag, once_routine);
+  ASSERT_EQ(1, ran);
+  NO_SYSCALL();
+}
+
+UTEST(threads, thrd_create_fails) {
+  reset();
+  thrd_t thr = 0;
+  @discard(memset(&thr, 0x5a, sizeof(thr)));
+  ASSERT_EQ(thrd_error, sut_thrd_create(&thr, start_routine, nullptr));
+  ASSERT_TRUE(untouched(&thr, sizeof(thr)));
+  ASSERT_EQ(0, ran);
+  NO_SYSCALL();
+}
+
+UTEST(threads, thrd_detach_fails) {
+  reset();
+  ASSERT_EQ(thrd_error, sut_thrd_detach(1));
+  NO_SYSCALL();
+}
+
+UTEST(threads, thrd_join_fails) {
+  reset();
+  int res = 0;
+  @discard(memset(&res, 0x5a, sizeof(res)));
+  ASSERT_EQ(thrd_error, sut_thrd_join(1, &res));
+  ASSERT_TRUE(untouched(&res, sizeof(res)));
+  NO_SYSCALL();
+}
+
+UTEST(threads, thrd_sleep_fails) {
+  reset();
+  struct timespec duration = {1, 0};
+  struct timespec rem = {};
+  @discard(memset(&rem, 0x5a, sizeof(rem)));
+  ASSERT_EQ(-2, sut_thrd_sleep(&duration, &rem));
+  ASSERT_TRUE(untouched(&rem, sizeof(rem)));
+  NO_SYSCALL();
+}
+
+UTEST(threads, mtx_init_fails) {
+  reset();
+  mtx_t mtx = {};
+  @discard(memset(&mtx, 0x5a, sizeof(mtx)));
+  ASSERT_EQ(thrd_error, sut_mtx_init(&mtx, mtx_plain));
+  ASSERT_TRUE(untouched(&mtx, sizeof(mtx)));
+  NO_SYSCALL();
+}
+
+UTEST(threads, mtx_destroy_does_nothing) {
+  reset();
+  mtx_t mtx = {};
+  @discard(memset(&mtx, 0x5a, sizeof(mtx)));
+  sut_mtx_destroy(&mtx);
+  ASSERT_TRUE(untouched(&mtx, sizeof(mtx)));
+  NO_SYSCALL();
+}
+
+UTEST(threads, mtx_lock_fails) {
+  reset();
+  mtx_t mtx = {};
+  @discard(memset(&mtx, 0x5a, sizeof(mtx)));
+  ASSERT_EQ(thrd_error, sut_mtx_lock(&mtx));
+  ASSERT_TRUE(untouched(&mtx, sizeof(mtx)));
+  NO_SYSCALL();
+}
+
+UTEST(threads, mtx_trylock_fails) {
+  reset();
+  mtx_t mtx = {};
+  @discard(memset(&mtx, 0x5a, sizeof(mtx)));
+  ASSERT_EQ(thrd_error, sut_mtx_trylock(&mtx));
+  ASSERT_TRUE(untouched(&mtx, sizeof(mtx)));
+  NO_SYSCALL();
+}
+
+UTEST(threads, mtx_unlock_fails) {
+  reset();
+  mtx_t mtx = {};
+  @discard(memset(&mtx, 0x5a, sizeof(mtx)));
+  ASSERT_EQ(thrd_error, sut_mtx_unlock(&mtx));
+  ASSERT_TRUE(untouched(&mtx, sizeof(mtx)));
+  NO_SYSCALL();
+}
+
+UTEST(threads, mtx_timedlock_fails) {
+  reset();
+  mtx_t mtx = {};
+  @discard(memset(&mtx, 0x5a, sizeof(mtx)));
+  struct timespec ts = {1, 0};
+  ASSERT_EQ(thrd_error, sut_mtx_timedlock(&mtx, &ts));
+  ASSERT_TRUE(untouched(&mtx, sizeof(mtx)));
+  NO_SYSCALL();
+}
+
+UTEST(threads, cnd_init_fails) {
+  reset();
+  cnd_t cond = {};
+  @discard(memset(&cond, 0x5a, sizeof(cond)));
+  ASSERT_EQ(thrd_error, sut_cnd_init(&cond));
+  ASSERT_TRUE(untouched(&cond, sizeof(cond)));
+  NO_SYSCALL();
+}
+
+UTEST(threads, cnd_destroy_does_nothing) {
+  reset();
+  cnd_t cond = {};
+  @discard(memset(&cond, 0x5a, sizeof(cond)));
+  sut_cnd_destroy(&cond);
+  ASSERT_TRUE(untouched(&cond, sizeof(cond)));
+  NO_SYSCALL();
+}
+
+UTEST(threads, cnd_signal_fails) {
+  reset();
+  cnd_t cond = {};
+  @discard(memset(&cond, 0x5a, sizeof(cond)));
+  ASSERT_EQ(thrd_error, sut_cnd_signal(&cond));
+  ASSERT_TRUE(untouched(&cond, sizeof(cond)));
+  NO_SYSCALL();
+}
+
+UTEST(threads, cnd_broadcast_fails) {
+  reset();
+  cnd_t cond = {};
+  @discard(memset(&cond, 0x5a, sizeof(cond)));
+  ASSERT_EQ(thrd_error, sut_cnd_broadcast(&cond));
+  ASSERT_TRUE(untouched(&cond, sizeof(cond)));
+  NO_SYSCALL();
+}
+
+UTEST(threads, cnd_wait_fails) {
+  reset();
+  cnd_t cond = {};
+  @discard(memset(&cond, 0x5a, sizeof(cond)));
+  mtx_t mtx = {};
+  @discard(memset(&mtx, 0x5a, sizeof(mtx)));
+  ASSERT_EQ(thrd_error, sut_cnd_wait(&cond, &mtx));
+  ASSERT_TRUE(untouched(&cond, sizeof(cond)));
+  ASSERT_TRUE(untouched(&mtx, sizeof(mtx)));
+  NO_SYSCALL();
+}
+
+UTEST(threads, cnd_timedwait_fails) {
+  reset();
+  cnd_t cond = {};
+  @discard(memset(&cond, 0x5a, sizeof(cond)));
+  mtx_t mtx = {};
+  @discard(memset(&mtx, 0x5a, sizeof(mtx)));
+  struct timespec ts = {1, 0};
+  ASSERT_EQ(thrd_error, sut_cnd_timedwait(&cond, &mtx, &ts));
+  ASSERT_TRUE(untouched(&cond, sizeof(cond)));
+  ASSERT_TRUE(untouched(&mtx, sizeof(mtx)));
+  NO_SYSCALL();
+}
+
+UTEST(threads, tss_create_fails) {
+  reset();
+  tss_t key = 0;
+  @discard(memset(&key, 0x5a, sizeof(key)));
+  ASSERT_EQ(thrd_error, sut_tss_create(&key, destructor));
+  ASSERT_TRUE(untouched(&key, sizeof(key)));
+  ASSERT_EQ(0, ran);
+  NO_SYSCALL();
+}
+
+UTEST(threads, tss_create_without_destructor_fails) {
+  reset();
+  tss_t key = 0;
+  @discard(memset(&key, 0x5a, sizeof(key)));
+  ASSERT_EQ(thrd_error, sut_tss_create(&key, nullptr));
+  ASSERT_TRUE(untouched(&key, sizeof(key)));
+  NO_SYSCALL();
+}
+
+UTEST(threads, tss_delete_does_nothing) {
+  reset();
+  sut_tss_delete(0);
+  NO_SYSCALL();
+}
+
+UTEST(threads, tss_get_is_null) {
+  reset();
+  ASSERT_TRUE(sut_tss_get(0) == nullptr);
+  NO_SYSCALL();
+}
+
+UTEST(threads, tss_set_fails) {
+  reset();
+  int value = 7;
+  ASSERT_EQ(thrd_error, sut_tss_set(0, &value));
+  ASSERT_EQ(7, value);
+  NO_SYSCALL();
+}

@@ -1,0 +1,1395 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* <pthread.h> (pthread.yc and pthread/, yasc modules: `make qemu` runs this
+ * on QEMU), against POSIX.1-2024.  Only one thread exists: pthread_self,
+ * pthread_equal and pthread_once work.  Every other function is an
+ * @unimplemented stub: one test each, that it returns ENOSYS (or null, or
+ * nothing, as its type allows), leaves what its pointers name untouched, runs
+ * no callback and makes no syscall.  The types and constants are libc's.
+ *
+ * Not run: pthread_exit, which ends the test program. */
+
+#include <string.h>
+
+#include "syscalls_stub.h"
+
+#include "utest.h"
+
+#include "../include/pthread.h"
+
+#define LIBC_ENOSYS 38
+
+int sut_pthread_create(?out pthread_t *thread, pthread_attr_t *?attr,
+                       const void *?@(view, c_api(void *)) (*start_routine)(
+                           inout void *?arg), inout void *?arg);
+int sut_pthread_join(pthread_t thread, ?out void *?*?value_ptr);
+int sut_pthread_detach(pthread_t thread);
+@noreturn void sut_pthread_exit(inout void *?value_ptr);
+pthread_t sut_pthread_self(void);
+int sut_pthread_equal(pthread_t t1, pthread_t t2);
+int sut_pthread_atfork(void (*?prepare)(void), void (*?parent)(void),
+                       void (*?child)(void));
+int sut_pthread_getcpuclockid(pthread_t thread, ?out clockid_t *clock_id);
+int sut_pthread_attr_init(?out pthread_attr_t *attr);
+int sut_pthread_attr_destroy(inout pthread_attr_t *attr);
+int sut_pthread_attr_getdetachstate(pthread_attr_t *attr,
+                                    ?out int *detachstate);
+int sut_pthread_attr_setdetachstate(inout pthread_attr_t *attr,
+                                    int detachstate);
+int sut_pthread_attr_getguardsize(pthread_attr_t *attr, ?out size_t *guardsize);
+int sut_pthread_attr_setguardsize(inout pthread_attr_t *attr, size_t guardsize);
+int sut_pthread_attr_getinheritsched(pthread_attr_t *attr,
+                                     ?out int *inheritsched);
+int sut_pthread_attr_setinheritsched(inout pthread_attr_t *attr,
+                                     int inheritsched);
+int sut_pthread_attr_getschedpolicy(pthread_attr_t *attr,
+                                    ?out int *schedpolicy);
+int sut_pthread_attr_setschedpolicy(inout pthread_attr_t *attr,
+                                    int schedpolicy);
+int sut_pthread_attr_getscope(pthread_attr_t *attr, ?out int *scope);
+int sut_pthread_attr_setscope(inout pthread_attr_t *attr, int scope);
+int sut_pthread_attr_getstacksize(pthread_attr_t *attr, ?out size_t *stacksize);
+int sut_pthread_attr_setstacksize(inout pthread_attr_t *attr, size_t stacksize);
+int sut_pthread_attr_getschedparam(pthread_attr_t *attr,
+                                   ?out struct sched_param *param);
+int sut_pthread_attr_setschedparam(inout pthread_attr_t *attr,
+                                   struct sched_param *param);
+int sut_pthread_attr_getstack(pthread_attr_t *attr, ?out void *?*stackaddr,
+                              ?out size_t *stacksize);
+int sut_pthread_attr_setstack(inout pthread_attr_t *attr, inout void *stackaddr,
+                              size_t stacksize);
+int sut_pthread_getschedparam(pthread_t thread, ?out int *policy,
+                              ?out struct sched_param *param);
+int sut_pthread_setschedparam(pthread_t thread, int policy,
+                              struct sched_param *param);
+int sut_pthread_setschedprio(pthread_t thread, int prio);
+int sut_pthread_once(inout pthread_once_t *once_control,
+                     void (*init_routine)(void));
+int sut_pthread_key_create(?out pthread_key_t *key,
+                           void (*?destructor)(inout void *?value));
+int sut_pthread_key_delete(pthread_key_t key);
+void *?borrows(static) sut_pthread_getspecific(pthread_key_t key);
+int sut_pthread_setspecific(pthread_key_t key, void *?value);
+int sut_pthread_cancel(pthread_t thread);
+int sut_pthread_setcancelstate(int state, ?out int *?oldstate);
+int sut_pthread_setcanceltype(int type, ?out int *?oldtype);
+void sut_pthread_testcancel(void);
+void sut_pthread_cleanup_push(void (*routine)(inout void *?arg),
+                              inout void *?arg);
+void sut_pthread_cleanup_pop(int execute);
+int sut_pthread_mutex_init(?out pthread_mutex_t *mutex,
+                           pthread_mutexattr_t *?attr);
+int sut_pthread_mutex_destroy(inout pthread_mutex_t *mutex);
+int sut_pthread_mutex_lock(inout pthread_mutex_t *mutex);
+int sut_pthread_mutex_trylock(inout pthread_mutex_t *mutex);
+int sut_pthread_mutex_unlock(inout pthread_mutex_t *mutex);
+int sut_pthread_mutex_consistent(inout pthread_mutex_t *mutex);
+int sut_pthread_mutex_timedlock(inout pthread_mutex_t *mutex,
+                                struct timespec *abstime);
+int sut_pthread_mutex_clocklock(inout pthread_mutex_t *mutex,
+                                clockid_t clock_id, struct timespec *abstime);
+int sut_pthread_mutex_getprioceiling(pthread_mutex_t *mutex,
+                                     ?out int *prioceiling);
+int sut_pthread_mutex_setprioceiling(inout pthread_mutex_t *mutex,
+                                     int prioceiling, ?out int *?old_ceiling);
+int sut_pthread_mutexattr_init(?out pthread_mutexattr_t *attr);
+int sut_pthread_mutexattr_destroy(inout pthread_mutexattr_t *attr);
+int sut_pthread_mutexattr_getprioceiling(pthread_mutexattr_t *attr,
+                                         ?out int *prioceiling);
+int sut_pthread_mutexattr_setprioceiling(inout pthread_mutexattr_t *attr,
+                                         int prioceiling);
+int sut_pthread_mutexattr_getprotocol(pthread_mutexattr_t *attr,
+                                      ?out int *protocol);
+int sut_pthread_mutexattr_setprotocol(inout pthread_mutexattr_t *attr,
+                                      int protocol);
+int sut_pthread_mutexattr_getpshared(pthread_mutexattr_t *attr,
+                                     ?out int *pshared);
+int sut_pthread_mutexattr_setpshared(inout pthread_mutexattr_t *attr,
+                                     int pshared);
+int sut_pthread_mutexattr_getrobust(pthread_mutexattr_t *attr,
+                                    ?out int *robust);
+int sut_pthread_mutexattr_setrobust(inout pthread_mutexattr_t *attr,
+                                    int robust);
+int sut_pthread_mutexattr_gettype(pthread_mutexattr_t *attr, ?out int *type);
+int sut_pthread_mutexattr_settype(inout pthread_mutexattr_t *attr, int type);
+int sut_pthread_cond_init(?out pthread_cond_t *cond, pthread_condattr_t *?attr);
+int sut_pthread_cond_destroy(inout pthread_cond_t *cond);
+int sut_pthread_cond_signal(inout pthread_cond_t *cond);
+int sut_pthread_cond_broadcast(inout pthread_cond_t *cond);
+int sut_pthread_cond_wait(inout pthread_cond_t *cond,
+                          inout pthread_mutex_t *mutex);
+int sut_pthread_cond_timedwait(inout pthread_cond_t *cond,
+                               inout pthread_mutex_t *mutex,
+                               struct timespec *abstime);
+int sut_pthread_cond_clockwait(inout pthread_cond_t *cond,
+                               inout pthread_mutex_t *mutex, clockid_t clock_id,
+                               struct timespec *abstime);
+int sut_pthread_condattr_init(?out pthread_condattr_t *attr);
+int sut_pthread_condattr_destroy(inout pthread_condattr_t *attr);
+int sut_pthread_condattr_getclock(pthread_condattr_t *attr,
+                                  ?out clockid_t *clock_id);
+int sut_pthread_condattr_setclock(inout pthread_condattr_t *attr,
+                                  clockid_t clock_id);
+int sut_pthread_condattr_getpshared(pthread_condattr_t *attr,
+                                    ?out int *pshared);
+int sut_pthread_condattr_setpshared(inout pthread_condattr_t *attr,
+                                    int pshared);
+int sut_pthread_rwlock_init(?out pthread_rwlock_t *rwlock,
+                            pthread_rwlockattr_t *?attr);
+int sut_pthread_rwlock_destroy(inout pthread_rwlock_t *rwlock);
+int sut_pthread_rwlock_rdlock(inout pthread_rwlock_t *rwlock);
+int sut_pthread_rwlock_tryrdlock(inout pthread_rwlock_t *rwlock);
+int sut_pthread_rwlock_wrlock(inout pthread_rwlock_t *rwlock);
+int sut_pthread_rwlock_trywrlock(inout pthread_rwlock_t *rwlock);
+int sut_pthread_rwlock_unlock(inout pthread_rwlock_t *rwlock);
+int sut_pthread_rwlock_timedrdlock(inout pthread_rwlock_t *rwlock,
+                                   struct timespec *abstime);
+int sut_pthread_rwlock_clockrdlock(inout pthread_rwlock_t *rwlock,
+                                   clockid_t clock_id,
+                                   struct timespec *abstime);
+int sut_pthread_rwlock_timedwrlock(inout pthread_rwlock_t *rwlock,
+                                   struct timespec *abstime);
+int sut_pthread_rwlock_clockwrlock(inout pthread_rwlock_t *rwlock,
+                                   clockid_t clock_id,
+                                   struct timespec *abstime);
+int sut_pthread_rwlockattr_init(?out pthread_rwlockattr_t *attr);
+int sut_pthread_rwlockattr_destroy(inout pthread_rwlockattr_t *attr);
+int sut_pthread_rwlockattr_getpshared(pthread_rwlockattr_t *attr,
+                                      ?out int *pshared);
+int sut_pthread_rwlockattr_setpshared(inout pthread_rwlockattr_t *attr,
+                                      int pshared);
+int sut_pthread_barrier_init(?out pthread_barrier_t *barrier,
+                             pthread_barrierattr_t *?attr, unsigned count);
+int sut_pthread_barrier_destroy(inout pthread_barrier_t *barrier);
+int sut_pthread_barrier_wait(inout pthread_barrier_t *barrier);
+int sut_pthread_barrierattr_init(?out pthread_barrierattr_t *attr);
+int sut_pthread_barrierattr_destroy(inout pthread_barrierattr_t *attr);
+int sut_pthread_barrierattr_getpshared(pthread_barrierattr_t *attr,
+                                       ?out int *pshared);
+int sut_pthread_barrierattr_setpshared(inout pthread_barrierattr_t *attr,
+                                       int pshared);
+int sut_pthread_spin_init(?out pthread_spinlock_t *lock, int pshared);
+int sut_pthread_spin_destroy(inout pthread_spinlock_t *lock);
+int sut_pthread_spin_lock(inout pthread_spinlock_t *lock);
+int sut_pthread_spin_trylock(inout pthread_spinlock_t *lock);
+int sut_pthread_spin_unlock(inout pthread_spinlock_t *lock);
+
+static int calls;
+static int runs;
+
+static void fake_syscall(int number, void *args, inout syscall_result *result) {
+  unused(number, args);
+  calls++;
+  result->result = 0;
+  result->err = 0;
+}
+
+static void reset(void) {
+  RESET_FAKE(trigger_supervisor_call);
+  trigger_supervisor_call_fake.custom_fake = fake_syscall;
+  calls = 0;
+  runs = 0;
+}
+
+static void routine(void) {
+  runs++;
+}
+
+static void arg_routine(inout void *?arg) {
+  unused(arg);
+  runs++;
+}
+
+static void *?view start(inout void *?arg) {
+  runs++;
+  return arg;
+}
+
+UTEST(pthread, once_runs_the_routine_once) {
+  reset();
+  pthread_once_t once = PTHREAD_ONCE_INIT;
+  ASSERT_EQ(0, sut_pthread_once(&once, routine));
+  ASSERT_EQ(0, sut_pthread_once(&once, routine));
+  ASSERT_EQ(1, runs);
+  pthread_once_t other = PTHREAD_ONCE_INIT;
+  ASSERT_EQ(0, sut_pthread_once(&other, routine));
+  ASSERT_EQ(2, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, self_names_the_one_thread) {
+  reset();
+  const pthread_t self = sut_pthread_self();
+  ASSERT_TRUE(self != PTHREAD_NULL);
+  ASSERT_TRUE(self == sut_pthread_self());
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, equal_compares_thread_ids) {
+  reset();
+  ASSERT_TRUE(sut_pthread_equal(1, 1) != 0);
+  ASSERT_TRUE(sut_pthread_equal(PTHREAD_NULL, PTHREAD_NULL) != 0);
+  ASSERT_EQ(0, sut_pthread_equal(1, PTHREAD_NULL));
+  ASSERT_EQ(0, sut_pthread_equal(1, 2));
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, create_returns_enosys) {
+  reset();
+  pthread_t thread = 90;
+  pthread_attr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_attr_t attr_before = attr;
+  int arg = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_create(&thread, &attr, start, &arg));
+  ASSERT_TRUE(thread == 90);
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(90, arg);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, join_returns_enosys) {
+  reset();
+  void *?value_ptr = nullptr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_join(1, &value_ptr));
+  ASSERT_TRUE(value_ptr == nullptr);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, detach_returns_enosys) {
+  reset();
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_detach(1));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, atfork_returns_enosys) {
+  reset();
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_atfork(routine, routine, routine));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, getcpuclockid_returns_enosys) {
+  reset();
+  clockid_t clock_id = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_getcpuclockid(1, &clock_id));
+  ASSERT_TRUE(clock_id == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, attr_init_returns_enosys) {
+  reset();
+  pthread_attr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_attr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_attr_init(&attr));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, attr_destroy_returns_enosys) {
+  reset();
+  pthread_attr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_attr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_attr_destroy(&attr));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, attr_getdetachstate_returns_enosys) {
+  reset();
+  pthread_attr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_attr_t attr_before = attr;
+  int detachstate = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_attr_getdetachstate(&attr, &detachstate));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_TRUE(detachstate == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, attr_setdetachstate_returns_enosys) {
+  reset();
+  pthread_attr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_attr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_attr_setdetachstate(&attr, 1));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, attr_getguardsize_returns_enosys) {
+  reset();
+  pthread_attr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_attr_t attr_before = attr;
+  size_t guardsize = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_attr_getguardsize(&attr, &guardsize));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_TRUE(guardsize == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, attr_setguardsize_returns_enosys) {
+  reset();
+  pthread_attr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_attr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_attr_setguardsize(&attr, 1));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, attr_getinheritsched_returns_enosys) {
+  reset();
+  pthread_attr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_attr_t attr_before = attr;
+  int inheritsched = 90;
+  ASSERT_EQ(LIBC_ENOSYS,
+            sut_pthread_attr_getinheritsched(&attr, &inheritsched));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_TRUE(inheritsched == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, attr_setinheritsched_returns_enosys) {
+  reset();
+  pthread_attr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_attr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_attr_setinheritsched(&attr, 1));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, attr_getschedpolicy_returns_enosys) {
+  reset();
+  pthread_attr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_attr_t attr_before = attr;
+  int schedpolicy = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_attr_getschedpolicy(&attr, &schedpolicy));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_TRUE(schedpolicy == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, attr_setschedpolicy_returns_enosys) {
+  reset();
+  pthread_attr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_attr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_attr_setschedpolicy(&attr, 1));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, attr_getscope_returns_enosys) {
+  reset();
+  pthread_attr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_attr_t attr_before = attr;
+  int scope = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_attr_getscope(&attr, &scope));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_TRUE(scope == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, attr_setscope_returns_enosys) {
+  reset();
+  pthread_attr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_attr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_attr_setscope(&attr, 1));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, attr_getstacksize_returns_enosys) {
+  reset();
+  pthread_attr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_attr_t attr_before = attr;
+  size_t stacksize = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_attr_getstacksize(&attr, &stacksize));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_TRUE(stacksize == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, attr_setstacksize_returns_enosys) {
+  reset();
+  pthread_attr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_attr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_attr_setstacksize(&attr, 1));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, attr_getschedparam_returns_enosys) {
+  reset();
+  pthread_attr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_attr_t attr_before = attr;
+  struct sched_param param = {0};
+  @discard(memset(&param, 0x5a, sizeof(param)));
+  const struct sched_param param_before = param;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_attr_getschedparam(&attr, &param));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, memcmp(&param, &param_before, sizeof(param)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, attr_setschedparam_returns_enosys) {
+  reset();
+  pthread_attr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_attr_t attr_before = attr;
+  struct sched_param param = {0};
+  @discard(memset(&param, 0x5a, sizeof(param)));
+  const struct sched_param param_before = param;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_attr_setschedparam(&attr, &param));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, memcmp(&param, &param_before, sizeof(param)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, attr_getstack_returns_enosys) {
+  reset();
+  pthread_attr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_attr_t attr_before = attr;
+  void *?stackaddr = nullptr;
+  size_t stacksize = 90;
+  ASSERT_EQ(LIBC_ENOSYS,
+            sut_pthread_attr_getstack(&attr, &stackaddr, &stacksize));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_TRUE(stackaddr == nullptr);
+  ASSERT_TRUE(stacksize == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, attr_setstack_returns_enosys) {
+  reset();
+  pthread_attr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_attr_t attr_before = attr;
+  int stackaddr = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_attr_setstack(&attr, &stackaddr, 1));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(90, stackaddr);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, getschedparam_returns_enosys) {
+  reset();
+  int policy = 90;
+  struct sched_param param = {0};
+  @discard(memset(&param, 0x5a, sizeof(param)));
+  const struct sched_param param_before = param;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_getschedparam(1, &policy, &param));
+  ASSERT_TRUE(policy == 90);
+  ASSERT_EQ(0, memcmp(&param, &param_before, sizeof(param)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, setschedparam_returns_enosys) {
+  reset();
+  struct sched_param param = {0};
+  @discard(memset(&param, 0x5a, sizeof(param)));
+  const struct sched_param param_before = param;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_setschedparam(1, 1, &param));
+  ASSERT_EQ(0, memcmp(&param, &param_before, sizeof(param)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, setschedprio_returns_enosys) {
+  reset();
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_setschedprio(1, 1));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, key_create_returns_enosys) {
+  reset();
+  pthread_key_t key = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_key_create(&key, arg_routine));
+  ASSERT_TRUE(key == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, key_delete_returns_enosys) {
+  reset();
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_key_delete(1));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, getspecific_returns_null) {
+  reset();
+  ASSERT_TRUE(sut_pthread_getspecific(1) == nullptr);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, setspecific_returns_enosys) {
+  reset();
+  int value = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_setspecific(1, &value));
+  ASSERT_EQ(90, value);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, cancel_returns_enosys) {
+  reset();
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_cancel(1));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, setcancelstate_returns_enosys) {
+  reset();
+  int oldstate = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_setcancelstate(1, &oldstate));
+  ASSERT_TRUE(oldstate == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, setcanceltype_returns_enosys) {
+  reset();
+  int oldtype = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_setcanceltype(1, &oldtype));
+  ASSERT_TRUE(oldtype == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, testcancel_does_nothing) {
+  reset();
+  sut_pthread_testcancel();
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, cleanup_push_does_nothing) {
+  reset();
+  int arg = 90;
+  sut_pthread_cleanup_push(arg_routine, &arg);
+  ASSERT_EQ(90, arg);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, cleanup_pop_does_nothing) {
+  reset();
+  sut_pthread_cleanup_pop(1);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, mutex_init_returns_enosys) {
+  reset();
+  pthread_mutex_t mutex = {0};
+  @discard(memset(&mutex, 0x5a, sizeof(mutex)));
+  const pthread_mutex_t mutex_before = mutex;
+  pthread_mutexattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_mutexattr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_mutex_init(&mutex, &attr));
+  ASSERT_EQ(0, memcmp(&mutex, &mutex_before, sizeof(mutex)));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, mutex_destroy_returns_enosys) {
+  reset();
+  pthread_mutex_t mutex = {0};
+  @discard(memset(&mutex, 0x5a, sizeof(mutex)));
+  const pthread_mutex_t mutex_before = mutex;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_mutex_destroy(&mutex));
+  ASSERT_EQ(0, memcmp(&mutex, &mutex_before, sizeof(mutex)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, mutex_lock_returns_enosys) {
+  reset();
+  pthread_mutex_t mutex = {0};
+  @discard(memset(&mutex, 0x5a, sizeof(mutex)));
+  const pthread_mutex_t mutex_before = mutex;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_mutex_lock(&mutex));
+  ASSERT_EQ(0, memcmp(&mutex, &mutex_before, sizeof(mutex)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, mutex_trylock_returns_enosys) {
+  reset();
+  pthread_mutex_t mutex = {0};
+  @discard(memset(&mutex, 0x5a, sizeof(mutex)));
+  const pthread_mutex_t mutex_before = mutex;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_mutex_trylock(&mutex));
+  ASSERT_EQ(0, memcmp(&mutex, &mutex_before, sizeof(mutex)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, mutex_unlock_returns_enosys) {
+  reset();
+  pthread_mutex_t mutex = {0};
+  @discard(memset(&mutex, 0x5a, sizeof(mutex)));
+  const pthread_mutex_t mutex_before = mutex;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_mutex_unlock(&mutex));
+  ASSERT_EQ(0, memcmp(&mutex, &mutex_before, sizeof(mutex)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, mutex_consistent_returns_enosys) {
+  reset();
+  pthread_mutex_t mutex = {0};
+  @discard(memset(&mutex, 0x5a, sizeof(mutex)));
+  const pthread_mutex_t mutex_before = mutex;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_mutex_consistent(&mutex));
+  ASSERT_EQ(0, memcmp(&mutex, &mutex_before, sizeof(mutex)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, mutex_timedlock_returns_enosys) {
+  reset();
+  pthread_mutex_t mutex = {0};
+  @discard(memset(&mutex, 0x5a, sizeof(mutex)));
+  const pthread_mutex_t mutex_before = mutex;
+  struct timespec abstime = {0};
+  @discard(memset(&abstime, 0x5a, sizeof(abstime)));
+  const struct timespec abstime_before = abstime;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_mutex_timedlock(&mutex, &abstime));
+  ASSERT_EQ(0, memcmp(&mutex, &mutex_before, sizeof(mutex)));
+  ASSERT_EQ(0, memcmp(&abstime, &abstime_before, sizeof(abstime)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, mutex_clocklock_returns_enosys) {
+  reset();
+  pthread_mutex_t mutex = {0};
+  @discard(memset(&mutex, 0x5a, sizeof(mutex)));
+  const pthread_mutex_t mutex_before = mutex;
+  struct timespec abstime = {0};
+  @discard(memset(&abstime, 0x5a, sizeof(abstime)));
+  const struct timespec abstime_before = abstime;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_mutex_clocklock(&mutex, 1, &abstime));
+  ASSERT_EQ(0, memcmp(&mutex, &mutex_before, sizeof(mutex)));
+  ASSERT_EQ(0, memcmp(&abstime, &abstime_before, sizeof(abstime)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, mutex_getprioceiling_returns_enosys) {
+  reset();
+  pthread_mutex_t mutex = {0};
+  @discard(memset(&mutex, 0x5a, sizeof(mutex)));
+  const pthread_mutex_t mutex_before = mutex;
+  int prioceiling = 90;
+  ASSERT_EQ(LIBC_ENOSYS,
+            sut_pthread_mutex_getprioceiling(&mutex, &prioceiling));
+  ASSERT_EQ(0, memcmp(&mutex, &mutex_before, sizeof(mutex)));
+  ASSERT_TRUE(prioceiling == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, mutex_setprioceiling_returns_enosys) {
+  reset();
+  pthread_mutex_t mutex = {0};
+  @discard(memset(&mutex, 0x5a, sizeof(mutex)));
+  const pthread_mutex_t mutex_before = mutex;
+  int old_ceiling = 90;
+  ASSERT_EQ(LIBC_ENOSYS,
+            sut_pthread_mutex_setprioceiling(&mutex, 1, &old_ceiling));
+  ASSERT_EQ(0, memcmp(&mutex, &mutex_before, sizeof(mutex)));
+  ASSERT_TRUE(old_ceiling == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, mutexattr_init_returns_enosys) {
+  reset();
+  pthread_mutexattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_mutexattr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_mutexattr_init(&attr));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, mutexattr_destroy_returns_enosys) {
+  reset();
+  pthread_mutexattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_mutexattr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_mutexattr_destroy(&attr));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, mutexattr_getprioceiling_returns_enosys) {
+  reset();
+  pthread_mutexattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_mutexattr_t attr_before = attr;
+  int prioceiling = 90;
+  ASSERT_EQ(LIBC_ENOSYS,
+            sut_pthread_mutexattr_getprioceiling(&attr, &prioceiling));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_TRUE(prioceiling == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, mutexattr_setprioceiling_returns_enosys) {
+  reset();
+  pthread_mutexattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_mutexattr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_mutexattr_setprioceiling(&attr, 1));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, mutexattr_getprotocol_returns_enosys) {
+  reset();
+  pthread_mutexattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_mutexattr_t attr_before = attr;
+  int protocol = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_mutexattr_getprotocol(&attr, &protocol));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_TRUE(protocol == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, mutexattr_setprotocol_returns_enosys) {
+  reset();
+  pthread_mutexattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_mutexattr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_mutexattr_setprotocol(&attr, 1));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, mutexattr_getpshared_returns_enosys) {
+  reset();
+  pthread_mutexattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_mutexattr_t attr_before = attr;
+  int pshared = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_mutexattr_getpshared(&attr, &pshared));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_TRUE(pshared == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, mutexattr_setpshared_returns_enosys) {
+  reset();
+  pthread_mutexattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_mutexattr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_mutexattr_setpshared(&attr, 1));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, mutexattr_getrobust_returns_enosys) {
+  reset();
+  pthread_mutexattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_mutexattr_t attr_before = attr;
+  int robust = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_mutexattr_getrobust(&attr, &robust));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_TRUE(robust == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, mutexattr_setrobust_returns_enosys) {
+  reset();
+  pthread_mutexattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_mutexattr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_mutexattr_setrobust(&attr, 1));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, mutexattr_gettype_returns_enosys) {
+  reset();
+  pthread_mutexattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_mutexattr_t attr_before = attr;
+  int type = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_mutexattr_gettype(&attr, &type));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_TRUE(type == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, mutexattr_settype_returns_enosys) {
+  reset();
+  pthread_mutexattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_mutexattr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_mutexattr_settype(&attr, 1));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, cond_init_returns_enosys) {
+  reset();
+  pthread_cond_t cond = {0};
+  @discard(memset(&cond, 0x5a, sizeof(cond)));
+  const pthread_cond_t cond_before = cond;
+  pthread_condattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_condattr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_cond_init(&cond, &attr));
+  ASSERT_EQ(0, memcmp(&cond, &cond_before, sizeof(cond)));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, cond_destroy_returns_enosys) {
+  reset();
+  pthread_cond_t cond = {0};
+  @discard(memset(&cond, 0x5a, sizeof(cond)));
+  const pthread_cond_t cond_before = cond;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_cond_destroy(&cond));
+  ASSERT_EQ(0, memcmp(&cond, &cond_before, sizeof(cond)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, cond_signal_returns_enosys) {
+  reset();
+  pthread_cond_t cond = {0};
+  @discard(memset(&cond, 0x5a, sizeof(cond)));
+  const pthread_cond_t cond_before = cond;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_cond_signal(&cond));
+  ASSERT_EQ(0, memcmp(&cond, &cond_before, sizeof(cond)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, cond_broadcast_returns_enosys) {
+  reset();
+  pthread_cond_t cond = {0};
+  @discard(memset(&cond, 0x5a, sizeof(cond)));
+  const pthread_cond_t cond_before = cond;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_cond_broadcast(&cond));
+  ASSERT_EQ(0, memcmp(&cond, &cond_before, sizeof(cond)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, cond_wait_returns_enosys) {
+  reset();
+  pthread_cond_t cond = {0};
+  @discard(memset(&cond, 0x5a, sizeof(cond)));
+  const pthread_cond_t cond_before = cond;
+  pthread_mutex_t mutex = {0};
+  @discard(memset(&mutex, 0x5a, sizeof(mutex)));
+  const pthread_mutex_t mutex_before = mutex;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_cond_wait(&cond, &mutex));
+  ASSERT_EQ(0, memcmp(&cond, &cond_before, sizeof(cond)));
+  ASSERT_EQ(0, memcmp(&mutex, &mutex_before, sizeof(mutex)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, cond_timedwait_returns_enosys) {
+  reset();
+  pthread_cond_t cond = {0};
+  @discard(memset(&cond, 0x5a, sizeof(cond)));
+  const pthread_cond_t cond_before = cond;
+  pthread_mutex_t mutex = {0};
+  @discard(memset(&mutex, 0x5a, sizeof(mutex)));
+  const pthread_mutex_t mutex_before = mutex;
+  struct timespec abstime = {0};
+  @discard(memset(&abstime, 0x5a, sizeof(abstime)));
+  const struct timespec abstime_before = abstime;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_cond_timedwait(&cond, &mutex, &abstime));
+  ASSERT_EQ(0, memcmp(&cond, &cond_before, sizeof(cond)));
+  ASSERT_EQ(0, memcmp(&mutex, &mutex_before, sizeof(mutex)));
+  ASSERT_EQ(0, memcmp(&abstime, &abstime_before, sizeof(abstime)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, cond_clockwait_returns_enosys) {
+  reset();
+  pthread_cond_t cond = {0};
+  @discard(memset(&cond, 0x5a, sizeof(cond)));
+  const pthread_cond_t cond_before = cond;
+  pthread_mutex_t mutex = {0};
+  @discard(memset(&mutex, 0x5a, sizeof(mutex)));
+  const pthread_mutex_t mutex_before = mutex;
+  struct timespec abstime = {0};
+  @discard(memset(&abstime, 0x5a, sizeof(abstime)));
+  const struct timespec abstime_before = abstime;
+  ASSERT_EQ(LIBC_ENOSYS,
+            sut_pthread_cond_clockwait(&cond, &mutex, 1, &abstime));
+  ASSERT_EQ(0, memcmp(&cond, &cond_before, sizeof(cond)));
+  ASSERT_EQ(0, memcmp(&mutex, &mutex_before, sizeof(mutex)));
+  ASSERT_EQ(0, memcmp(&abstime, &abstime_before, sizeof(abstime)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, condattr_init_returns_enosys) {
+  reset();
+  pthread_condattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_condattr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_condattr_init(&attr));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, condattr_destroy_returns_enosys) {
+  reset();
+  pthread_condattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_condattr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_condattr_destroy(&attr));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, condattr_getclock_returns_enosys) {
+  reset();
+  pthread_condattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_condattr_t attr_before = attr;
+  clockid_t clock_id = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_condattr_getclock(&attr, &clock_id));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_TRUE(clock_id == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, condattr_setclock_returns_enosys) {
+  reset();
+  pthread_condattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_condattr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_condattr_setclock(&attr, 1));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, condattr_getpshared_returns_enosys) {
+  reset();
+  pthread_condattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_condattr_t attr_before = attr;
+  int pshared = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_condattr_getpshared(&attr, &pshared));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_TRUE(pshared == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, condattr_setpshared_returns_enosys) {
+  reset();
+  pthread_condattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_condattr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_condattr_setpshared(&attr, 1));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, rwlock_init_returns_enosys) {
+  reset();
+  pthread_rwlock_t rwlock = {0};
+  @discard(memset(&rwlock, 0x5a, sizeof(rwlock)));
+  const pthread_rwlock_t rwlock_before = rwlock;
+  pthread_rwlockattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_rwlockattr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_rwlock_init(&rwlock, &attr));
+  ASSERT_EQ(0, memcmp(&rwlock, &rwlock_before, sizeof(rwlock)));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, rwlock_destroy_returns_enosys) {
+  reset();
+  pthread_rwlock_t rwlock = {0};
+  @discard(memset(&rwlock, 0x5a, sizeof(rwlock)));
+  const pthread_rwlock_t rwlock_before = rwlock;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_rwlock_destroy(&rwlock));
+  ASSERT_EQ(0, memcmp(&rwlock, &rwlock_before, sizeof(rwlock)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, rwlock_rdlock_returns_enosys) {
+  reset();
+  pthread_rwlock_t rwlock = {0};
+  @discard(memset(&rwlock, 0x5a, sizeof(rwlock)));
+  const pthread_rwlock_t rwlock_before = rwlock;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_rwlock_rdlock(&rwlock));
+  ASSERT_EQ(0, memcmp(&rwlock, &rwlock_before, sizeof(rwlock)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, rwlock_tryrdlock_returns_enosys) {
+  reset();
+  pthread_rwlock_t rwlock = {0};
+  @discard(memset(&rwlock, 0x5a, sizeof(rwlock)));
+  const pthread_rwlock_t rwlock_before = rwlock;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_rwlock_tryrdlock(&rwlock));
+  ASSERT_EQ(0, memcmp(&rwlock, &rwlock_before, sizeof(rwlock)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, rwlock_wrlock_returns_enosys) {
+  reset();
+  pthread_rwlock_t rwlock = {0};
+  @discard(memset(&rwlock, 0x5a, sizeof(rwlock)));
+  const pthread_rwlock_t rwlock_before = rwlock;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_rwlock_wrlock(&rwlock));
+  ASSERT_EQ(0, memcmp(&rwlock, &rwlock_before, sizeof(rwlock)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, rwlock_trywrlock_returns_enosys) {
+  reset();
+  pthread_rwlock_t rwlock = {0};
+  @discard(memset(&rwlock, 0x5a, sizeof(rwlock)));
+  const pthread_rwlock_t rwlock_before = rwlock;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_rwlock_trywrlock(&rwlock));
+  ASSERT_EQ(0, memcmp(&rwlock, &rwlock_before, sizeof(rwlock)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, rwlock_unlock_returns_enosys) {
+  reset();
+  pthread_rwlock_t rwlock = {0};
+  @discard(memset(&rwlock, 0x5a, sizeof(rwlock)));
+  const pthread_rwlock_t rwlock_before = rwlock;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_rwlock_unlock(&rwlock));
+  ASSERT_EQ(0, memcmp(&rwlock, &rwlock_before, sizeof(rwlock)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, rwlock_timedrdlock_returns_enosys) {
+  reset();
+  pthread_rwlock_t rwlock = {0};
+  @discard(memset(&rwlock, 0x5a, sizeof(rwlock)));
+  const pthread_rwlock_t rwlock_before = rwlock;
+  struct timespec abstime = {0};
+  @discard(memset(&abstime, 0x5a, sizeof(abstime)));
+  const struct timespec abstime_before = abstime;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_rwlock_timedrdlock(&rwlock, &abstime));
+  ASSERT_EQ(0, memcmp(&rwlock, &rwlock_before, sizeof(rwlock)));
+  ASSERT_EQ(0, memcmp(&abstime, &abstime_before, sizeof(abstime)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, rwlock_clockrdlock_returns_enosys) {
+  reset();
+  pthread_rwlock_t rwlock = {0};
+  @discard(memset(&rwlock, 0x5a, sizeof(rwlock)));
+  const pthread_rwlock_t rwlock_before = rwlock;
+  struct timespec abstime = {0};
+  @discard(memset(&abstime, 0x5a, sizeof(abstime)));
+  const struct timespec abstime_before = abstime;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_rwlock_clockrdlock(&rwlock, 1, &abstime));
+  ASSERT_EQ(0, memcmp(&rwlock, &rwlock_before, sizeof(rwlock)));
+  ASSERT_EQ(0, memcmp(&abstime, &abstime_before, sizeof(abstime)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, rwlock_timedwrlock_returns_enosys) {
+  reset();
+  pthread_rwlock_t rwlock = {0};
+  @discard(memset(&rwlock, 0x5a, sizeof(rwlock)));
+  const pthread_rwlock_t rwlock_before = rwlock;
+  struct timespec abstime = {0};
+  @discard(memset(&abstime, 0x5a, sizeof(abstime)));
+  const struct timespec abstime_before = abstime;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_rwlock_timedwrlock(&rwlock, &abstime));
+  ASSERT_EQ(0, memcmp(&rwlock, &rwlock_before, sizeof(rwlock)));
+  ASSERT_EQ(0, memcmp(&abstime, &abstime_before, sizeof(abstime)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, rwlock_clockwrlock_returns_enosys) {
+  reset();
+  pthread_rwlock_t rwlock = {0};
+  @discard(memset(&rwlock, 0x5a, sizeof(rwlock)));
+  const pthread_rwlock_t rwlock_before = rwlock;
+  struct timespec abstime = {0};
+  @discard(memset(&abstime, 0x5a, sizeof(abstime)));
+  const struct timespec abstime_before = abstime;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_rwlock_clockwrlock(&rwlock, 1, &abstime));
+  ASSERT_EQ(0, memcmp(&rwlock, &rwlock_before, sizeof(rwlock)));
+  ASSERT_EQ(0, memcmp(&abstime, &abstime_before, sizeof(abstime)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, rwlockattr_init_returns_enosys) {
+  reset();
+  pthread_rwlockattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_rwlockattr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_rwlockattr_init(&attr));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, rwlockattr_destroy_returns_enosys) {
+  reset();
+  pthread_rwlockattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_rwlockattr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_rwlockattr_destroy(&attr));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, rwlockattr_getpshared_returns_enosys) {
+  reset();
+  pthread_rwlockattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_rwlockattr_t attr_before = attr;
+  int pshared = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_rwlockattr_getpshared(&attr, &pshared));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_TRUE(pshared == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, rwlockattr_setpshared_returns_enosys) {
+  reset();
+  pthread_rwlockattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_rwlockattr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_rwlockattr_setpshared(&attr, 1));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, barrier_init_returns_enosys) {
+  reset();
+  pthread_barrier_t barrier = {0};
+  @discard(memset(&barrier, 0x5a, sizeof(barrier)));
+  const pthread_barrier_t barrier_before = barrier;
+  pthread_barrierattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_barrierattr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_barrier_init(&barrier, &attr, 1));
+  ASSERT_EQ(0, memcmp(&barrier, &barrier_before, sizeof(barrier)));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, barrier_destroy_returns_enosys) {
+  reset();
+  pthread_barrier_t barrier = {0};
+  @discard(memset(&barrier, 0x5a, sizeof(barrier)));
+  const pthread_barrier_t barrier_before = barrier;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_barrier_destroy(&barrier));
+  ASSERT_EQ(0, memcmp(&barrier, &barrier_before, sizeof(barrier)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, barrier_wait_returns_enosys) {
+  reset();
+  pthread_barrier_t barrier = {0};
+  @discard(memset(&barrier, 0x5a, sizeof(barrier)));
+  const pthread_barrier_t barrier_before = barrier;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_barrier_wait(&barrier));
+  ASSERT_EQ(0, memcmp(&barrier, &barrier_before, sizeof(barrier)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, barrierattr_init_returns_enosys) {
+  reset();
+  pthread_barrierattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_barrierattr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_barrierattr_init(&attr));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, barrierattr_destroy_returns_enosys) {
+  reset();
+  pthread_barrierattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_barrierattr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_barrierattr_destroy(&attr));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, barrierattr_getpshared_returns_enosys) {
+  reset();
+  pthread_barrierattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_barrierattr_t attr_before = attr;
+  int pshared = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_barrierattr_getpshared(&attr, &pshared));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_TRUE(pshared == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, barrierattr_setpshared_returns_enosys) {
+  reset();
+  pthread_barrierattr_t attr = {0};
+  @discard(memset(&attr, 0x5a, sizeof(attr)));
+  const pthread_barrierattr_t attr_before = attr;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_barrierattr_setpshared(&attr, 1));
+  ASSERT_EQ(0, memcmp(&attr, &attr_before, sizeof(attr)));
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, spin_init_returns_enosys) {
+  reset();
+  pthread_spinlock_t lock = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_spin_init(&lock, 1));
+  ASSERT_TRUE(lock == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, spin_destroy_returns_enosys) {
+  reset();
+  pthread_spinlock_t lock = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_spin_destroy(&lock));
+  ASSERT_TRUE(lock == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, spin_lock_returns_enosys) {
+  reset();
+  pthread_spinlock_t lock = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_spin_lock(&lock));
+  ASSERT_TRUE(lock == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, spin_trylock_returns_enosys) {
+  reset();
+  pthread_spinlock_t lock = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_spin_trylock(&lock));
+  ASSERT_TRUE(lock == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(pthread, spin_unlock_returns_enosys) {
+  reset();
+  pthread_spinlock_t lock = 90;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_spin_unlock(&lock));
+  ASSERT_TRUE(lock == 90);
+  ASSERT_EQ(0, runs);
+  ASSERT_EQ(0, calls);
+}

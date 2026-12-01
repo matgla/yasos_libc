@@ -1,0 +1,114 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module stdio.access;
+
+/* Opening, positioning, buffering and the state of the streams of <stdio.h>
+ * (POSIX.1-2024).  A part of the `stdio` umbrella (stdio.yc), whose C header
+ * holds it.  The streams themselves are written in C (stdio/stream.c), so
+ * their functions are C declarations here; what is not written yet is a stub
+ * marked @unimplemented. */
+
+/* a macro header: the C declarations below are written with its __yl_* words */
+#include <sys/_attrs.h>
+
+export public {
+  import stddef: size_t;
+  import sys.types: off_t;
+  import stdio.file: FILE, fpos_t;
+
+#pragma tcc c_begin
+  /* --- opening and closing --- */
+  /* fclose first: fopen names it as its deallocator (sys/_attrs.h) */
+  int fclose(FILE *fp);
+  FILE *fopen(const char *path, const char *mode) __yl_dealloc(fclose,
+                                                               1) __yl_nonnull(
+                                                                   1, 2);
+  /* not an allocator: it hands back FP itself (or NULL, FP closed), and the usual
+     freopen(path, mode, stdin) ignores the result */
+  FILE *freopen(const char *path, const char *mode, FILE *fp) __yl_nonnull(2,
+                                                                           3);
+  FILE *fmemopen(void *buf, size_t size, const char *mode) __yl_dealloc(fclose,
+                                                                        1) __yl_nonnull(3);
+  int pclose(FILE *stream);
+
+  /* --- buffering --- */
+  int fflush(FILE *fp);
+  int setvbuf(FILE *fp, char *buf, int mode, size_t size) __yl_nonnull(1);
+  /* BUF holds BUFSIZ bytes, null: unbuffered */
+  void setbuf(FILE *fp, char *buf) __yl_nonnull(1);
+
+  /* --- positioning --- */
+  int fseek(FILE *fp, long offset, int whence) __yl_nonnull(1);
+  long ftell(FILE *fp) __yl_nonnull(1);
+  void rewind(FILE *fp) __yl_nonnull(1);
+  int fgetpos(FILE *fp, fpos_t *pos) __yl_nonnull(1, 2);
+  int fsetpos(FILE *fp, const fpos_t *pos) __yl_nonnull(1, 2);
+
+  /* --- state --- */
+  int ferror(FILE *stream) __yl_nonnull(1);
+  void clearerr(FILE *fp) __yl_nonnull(1);
+  int fileno(FILE *fp) __yl_nonnull(1);
+#pragma tcc c_end
+
+  /* the stream takes the descriptor over; null: fd is still the caller's */
+  FILE *?@(owned(fclose), takes(fd)) fdopen(int owned(close) fd, char *mode);
+  @unimplemented("no pipes to a command yet")
+  FILE *?owned(pclose) popen(char *command, char *mode);
+  @unimplemented("temporary files are not written yet")
+  FILE *?owned(fclose) tmpfile(void);
+  @unimplemented("growing memory streams are not written yet")
+  FILE *?owned(fclose) open_memstream(?out char *?*bufp, ?out size_t *sizep);
+  @unimplemented("use fseek()")
+  int fseeko(inout FILE *fp, off_t offset, int whence);
+  @unimplemented("use ftell()")
+  off_t ftello(inout FILE *fp);
+}
+
+import errno *;
+
+FILE *?owned(pclose) popen(char *command, char *mode) {
+  unused(command, mode);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+FILE *?owned(fclose) tmpfile(void) {
+  errno = ENOSYS;
+  return nullptr;
+}
+
+FILE *?owned(fclose) open_memstream(?out char *?*bufp, ?out size_t *sizep) {
+  unused(bufp, sizep);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+int fseeko(inout FILE *fp, off_t offset, int whence) {
+  unused(fp, offset, whence);
+  errno = ENOSYS;
+  return -1;
+}
+
+off_t ftello(inout FILE *fp) {
+  unused(fp);
+  errno = ENOSYS;
+  return -1;
+}

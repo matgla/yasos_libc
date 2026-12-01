@@ -1,0 +1,38 @@
+# <spawn.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/spawn.h.html
+posix_spawnattr_t
+posix_spawn_file_actions_t
+mode_t
+pid_t
+sigset_t
+struct sched_param
+POSIX_SPAWN_RESETIDS
+POSIX_SPAWN_SETPGROUP
+POSIX_SPAWN_SETSCHEDPARAM
+POSIX_SPAWN_SETSCHEDULER
+POSIX_SPAWN_SETSID
+POSIX_SPAWN_SETSIGDEF
+POSIX_SPAWN_SETSIGMASK
+posix_spawn
+posix_spawn_file_actions_addchdir
+posix_spawn_file_actions_addclose
+posix_spawn_file_actions_adddup2
+posix_spawn_file_actions_addfchdir
+posix_spawn_file_actions_addopen
+posix_spawn_file_actions_destroy
+posix_spawn_file_actions_init
+posix_spawnattr_destroy
+posix_spawnattr_getflags
+posix_spawnattr_getpgroup
+posix_spawnattr_getschedparam   # [PS]
+posix_spawnattr_getschedpolicy  # [PS]
+posix_spawnattr_getsigdefault
+posix_spawnattr_getsigmask
+posix_spawnattr_init
+posix_spawnattr_setflags
+posix_spawnattr_setpgroup
+posix_spawnattr_setschedparam   # [PS]
+posix_spawnattr_setschedpolicy  # [PS]
+posix_spawnattr_setsigdefault
+posix_spawnattr_setsigmask
+posix_spawnp

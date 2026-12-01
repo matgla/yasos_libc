@@ -23,7 +23,7 @@
 #include <stdarg.h>
 
 #include "sys/ptrace.h"
-#include "sys/syscall.h"
+#include <private/internal/__syscall.h>
 
 long ptrace(int request, ...) {
   /* One statement each: an initializer list evaluates in no set order. */

@@ -1,0 +1,143 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* <netinet/in.h> (netinet/in.yc) against POSIX.1-2024: the IPv6 address
+ * tests, the in6addr_* objects, the constants and the structures. */
+
+#include <string.h>
+
+#include "utest.h"
+
+#include "../include/netinet/in.h"
+
+extern const struct in6_addr sut_in6addr_any;
+extern const struct in6_addr sut_in6addr_loopback;
+int sut_IN6_IS_ADDR_UNSPECIFIED(struct in6_addr *a);
+int sut_IN6_IS_ADDR_LOOPBACK(struct in6_addr *a);
+int sut_IN6_IS_ADDR_MULTICAST(struct in6_addr *a);
+int sut_IN6_IS_ADDR_LINKLOCAL(struct in6_addr *a);
+int sut_IN6_IS_ADDR_SITELOCAL(struct in6_addr *a);
+int sut_IN6_IS_ADDR_V4MAPPED(struct in6_addr *a);
+int sut_IN6_IS_ADDR_V4COMPAT(struct in6_addr *a);
+int sut_IN6_IS_ADDR_MC_NODELOCAL(struct in6_addr *a);
+int sut_IN6_IS_ADDR_MC_LINKLOCAL(struct in6_addr *a);
+int sut_IN6_IS_ADDR_MC_SITELOCAL(struct in6_addr *a);
+int sut_IN6_IS_ADDR_MC_ORGLOCAL(struct in6_addr *a);
+int sut_IN6_IS_ADDR_MC_GLOBAL(struct in6_addr *a);
+
+/* the address that starts with FIRST and SECOND and ends with LAST */
+static struct in6_addr address(int first, int second, int last) {
+  struct in6_addr a = {};
+  a.s6_addr[0] = cast<int(uint8_t)>(first);
+  a.s6_addr[1] = cast<int(uint8_t)>(second);
+  a.s6_addr[15] = cast<int(uint8_t)>(last);
+  return a;
+}
+
+UTEST(netinet_in, the_objects_hold_the_wildcard_and_the_loopback) {
+  struct in6_addr any = IN6ADDR_ANY_INIT;
+  struct in6_addr loop = IN6ADDR_LOOPBACK_INIT;
+  struct in6_addr zero = address(0, 0, 0);
+  struct in6_addr one = address(0, 0, 1);
+  ASSERT_EQ(0, memcmp(&sut_in6addr_any, &zero, sizeof zero));
+  ASSERT_EQ(0, memcmp(&any, &zero, sizeof zero));
+  ASSERT_EQ(0, memcmp(&sut_in6addr_loopback, &one, sizeof one));
+  ASSERT_EQ(0, memcmp(&loop, &one, sizeof one));
+}
+
+UTEST(netinet_in, unspecified_and_loopback) {
+  struct in6_addr zero = address(0, 0, 0);
+  struct in6_addr one = address(0, 0, 1);
+  struct in6_addr two = address(0, 0, 2);
+  struct in6_addr high = address(1, 0, 0);
+  ASSERT_TRUE(sut_IN6_IS_ADDR_UNSPECIFIED(&zero));
+  ASSERT_FALSE(sut_IN6_IS_ADDR_UNSPECIFIED(&one));
+  ASSERT_FALSE(sut_IN6_IS_ADDR_UNSPECIFIED(&high));
+  ASSERT_TRUE(sut_IN6_IS_ADDR_LOOPBACK(&one));
+  ASSERT_FALSE(sut_IN6_IS_ADDR_LOOPBACK(&zero));
+  ASSERT_FALSE(sut_IN6_IS_ADDR_LOOPBACK(&two));
+}
+
+UTEST(netinet_in, multicast_linklocal_and_sitelocal_prefixes) {
+  struct in6_addr multi = address(0xff, 0, 0);
+  struct in6_addr link = address(0xfe, 0xbf, 0);
+  struct in6_addr site = address(0xfe, 0xc0, 0);
+  ASSERT_TRUE(sut_IN6_IS_ADDR_MULTICAST(&multi));
+  ASSERT_FALSE(sut_IN6_IS_ADDR_MULTICAST(&link));
+  ASSERT_TRUE(sut_IN6_IS_ADDR_LINKLOCAL(&link));
+  ASSERT_FALSE(sut_IN6_IS_ADDR_LINKLOCAL(&site));
+  ASSERT_TRUE(sut_IN6_IS_ADDR_SITELOCAL(&site));
+  ASSERT_FALSE(sut_IN6_IS_ADDR_SITELOCAL(&link));
+  ASSERT_FALSE(sut_IN6_IS_ADDR_SITELOCAL(&multi));
+}
+
+UTEST(netinet_in, a_mapped_ipv4_address) {
+  struct in6_addr a = address(0, 0, 4);
+  ASSERT_FALSE(sut_IN6_IS_ADDR_V4MAPPED(&a));
+  a.s6_addr[10] = 0xff;
+  a.s6_addr[11] = 0xff;
+  ASSERT_TRUE(sut_IN6_IS_ADDR_V4MAPPED(&a));
+  ASSERT_FALSE(sut_IN6_IS_ADDR_V4COMPAT(&a));
+  a.s6_addr[0] = 1;
+  ASSERT_FALSE(sut_IN6_IS_ADDR_V4MAPPED(&a));
+}
+
+UTEST(netinet_in, a_compatible_ipv4_address_is_neither_any_nor_loopback) {
+  struct in6_addr zero = address(0, 0, 0);
+  struct in6_addr one = address(0, 0, 1);
+  struct in6_addr two = address(0, 0, 2);
+  struct in6_addr wide = address(0, 0, 0);
+  wide.s6_addr[12] = 10;
+  ASSERT_FALSE(sut_IN6_IS_ADDR_V4COMPAT(&zero));
+  ASSERT_FALSE(sut_IN6_IS_ADDR_V4COMPAT(&one));
+  ASSERT_TRUE(sut_IN6_IS_ADDR_V4COMPAT(&two));
+  ASSERT_TRUE(sut_IN6_IS_ADDR_V4COMPAT(&wide));
+  wide.s6_addr[11] = 1;
+  ASSERT_FALSE(sut_IN6_IS_ADDR_V4COMPAT(&wide));
+}
+
+UTEST(netinet_in, multicast_scopes) {
+  int (*tests[5])(struct in6_addr *) = {
+      sut_IN6_IS_ADDR_MC_NODELOCAL, sut_IN6_IS_ADDR_MC_LINKLOCAL,
+      sut_IN6_IS_ADDR_MC_SITELOCAL, sut_IN6_IS_ADDR_MC_ORGLOCAL,
+      sut_IN6_IS_ADDR_MC_GLOBAL};
+  const int scopes[5] = {1, 2, 5, 8, 14};
+  for (int i = 0; i < 5; i++) {
+    for (int j = 0; j < 5; j++) {
+      /* the flags nibble does not matter */
+      struct in6_addr a = address(0xff, 0x30 | scopes[j], 0);
+      ASSERT_EQ(i == j, tests[i](&a) != 0);
+      struct in6_addr unicast = address(0xfe, scopes[j], 0);
+      ASSERT_FALSE(tests[i](&unicast));
+    }
+  }
+}
+
+UTEST(netinet_in, constants_and_structures) {
+  ASSERT_EQ(0u, INADDR_ANY);
+  ASSERT_EQ(0xffffffffu, INADDR_BROADCAST);
+  ASSERT_EQ(16, INET_ADDRSTRLEN);
+  ASSERT_EQ(46, INET6_ADDRSTRLEN);
+  ASSERT_EQ(6, IPPROTO_TCP);
+  ASSERT_EQ(17, IPPROTO_UDP);
+  ASSERT_EQ(2u, sizeof(sa_family_t));
+  ASSERT_EQ(16u, sizeof(struct in6_addr));
+  ASSERT_EQ(20u, sizeof(struct ipv6_mreq));
+}

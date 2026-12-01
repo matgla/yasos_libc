@@ -22,7 +22,7 @@
 
 #include <stdio.h>
 
-#include "sys/syscall.h"
+#include <private/internal/__syscall.h>
 
 int sysinfo(struct sysinfo *info) {
   sysinfo_context context = {

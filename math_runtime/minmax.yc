@@ -1,0 +1,86 @@
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module math_runtime.minmax;
+
+/* fmax and fmin (C 7.12.12.2-3, POSIX), a part of the `math_runtime`
+ * umbrella (math_runtime.yc).  A NaN argument loses to a number (both NaN: a
+ * NaN), and of two zeros +0 is the larger -- C leaves that open, IEEE 754-2019
+ * maximumNumber/minimumNumber and glibc order them, and so do we.
+ *
+ * long double is double on this target (the ARM EABI): the l forms work in
+ * double. */
+
+export public {
+  double fmax(double x, double y);
+  float fmaxf(float x, float y);
+  long double fmaxl(long double x, long double y);
+  double fmin(double x, double y);
+  float fminf(float x, float y);
+  long double fminl(long double x, long double y);
+}
+
+double fmax(double x, double y) {
+  if (__builtin_isnan(x))
+    return y;
+  if (__builtin_isnan(y))
+    return x;
+  if (x == y) /* only two zeros can differ here: the one without the sign */
+    return __builtin_signbit(x) ? y : x;
+  return x > y ? x : y;
+}
+
+double fmin(double x, double y) {
+  if (__builtin_isnan(x))
+    return y;
+  if (__builtin_isnan(y))
+    return x;
+  if (x == y)
+    return __builtin_signbit(x) ? x : y;
+  return x < y ? x : y;
+}
+
+float fmaxf(float x, float y) {
+  if (__builtin_isnanf(x))
+    return y;
+  if (__builtin_isnanf(y))
+    return x;
+  if (x == y)
+    return __builtin_signbitf(x) ? y : x;
+  return x > y ? x : y;
+}
+
+float fminf(float x, float y) {
+  if (__builtin_isnanf(x))
+    return y;
+  if (__builtin_isnanf(y))
+    return x;
+  if (x == y)
+    return __builtin_signbitf(x) ? x : y;
+  return x < y ? x : y;
+}
+
+long double fmaxl(long double x, long double y) {
+  return fmax(cast<float(double)>(x), cast<float(double)>(y));
+}
+
+long double fminl(long double x, long double y) {
+  return fmin(cast<float(double)>(x), cast<float(double)>(y));
+}

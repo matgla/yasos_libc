@@ -1,0 +1,6 @@
+# <stdbool.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/stdbool.h.html
+bool
+true
+false
+__bool_true_false_are_defined

@@ -1,0 +1,17 @@
+# <wordexp.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/wordexp.h.html
+wordexp_t
+WRDE_APPEND
+WRDE_DOOFFS
+WRDE_NOCMD
+WRDE_REUSE
+WRDE_SHOWERR
+WRDE_UNDEF
+WRDE_BADCHAR
+WRDE_BADVAL
+WRDE_CMDSUB
+WRDE_NOSPACE
+WRDE_SYNTAX
+size_t
+wordexp
+wordfree

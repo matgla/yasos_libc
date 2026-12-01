@@ -1,0 +1,83 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module sys.sem;
+
+/* <sys/sem.h> (POSIX.1-2024, XSI): System V semaphore sets.  The kernel has
+ * none, so every call fails with ENOSYS. */
+
+export public {
+  /* <sys/ipc.h>, which POSIX has this header include */
+  import sys.ipc *;
+  import stddef: size_t;
+  import sys.types: key_t, pid_t, time_t;
+
+  struct semid_ds {
+    struct ipc_perm sem_perm;
+    unsigned short sem_nsems;
+    time_t sem_otime;
+    time_t sem_ctime;
+  };
+  struct sembuf {
+    unsigned short sem_num;
+    short sem_op;
+    short sem_flg;
+  };
+
+  /* sem_flg */
+  constexpr int SEM_UNDO = 010000;
+
+  /* semctl() commands */
+  constexpr int GETPID = 11;
+  constexpr int GETVAL = 12;
+  constexpr int GETALL = 13;
+  constexpr int GETNCNT = 14;
+  constexpr int GETZCNT = 15;
+  constexpr int SETVAL = 16;
+  constexpr int SETALL = 17;
+
+  @unimplemented("the kernel has no System V IPC")
+  int semget(key_t key, int nsems, int semflg);
+  /* the fourth argument, when cmd takes one, is the caller's union semun */
+  @unimplemented("the kernel has no System V IPC")
+  int semctl(int semid, int semnum, int cmd, ...);
+  @unimplemented("the kernel has no System V IPC")
+  int semop(int semid, inout struct sembuf sops[nsops], size_t nsops);
+}
+
+import errno *;
+
+int semget(key_t key, int nsems, int semflg) {
+  unused(key, nsems, semflg);
+  errno = ENOSYS;
+  return -1;
+}
+
+int semctl(int semid, int semnum, int cmd, ...) {
+  unused(semid, semnum, cmd);
+  errno = ENOSYS;
+  return -1;
+}
+
+int semop(int semid, inout struct sembuf sops[nsops], size_t nsops) {
+  unused(semid, sops, nsops);
+  errno = ENOSYS;
+  return -1;
+}

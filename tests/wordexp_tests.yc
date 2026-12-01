@@ -1,0 +1,91 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* <wordexp.h> (wordexp.yc, a yasc module: `make qemu` runs this on QEMU),
+ * against POSIX.1-2024.  Neither function is written yet, so this pins down the
+ * @unimplemented stubs: wordexp answers WRDE_NOSPACE with ENOSYS, and neither
+ * of them touches the wordexp_t or makes a supervisor call. */
+
+#include "syscalls_stub.h"
+#include "utest.h"
+
+extern int sut_errno;
+
+#define LIBC_ENOSYS 38 /* libc's number: newlib numbers it apart */
+
+/* wordexp.yc's wordexp_t and the flags and results used here: newlib has its
+ * own */
+typedef struct {
+  size_t we_wordc;
+  char *?owned *?owned we_wordv;
+  size_t we_offs;
+} libc_wordexp_t;
+
+#define LIBC_WRDE_DOOFFS 0x01
+#define LIBC_WRDE_APPEND 0x02
+#define LIBC_WRDE_NOCMD 0x04
+#define LIBC_WRDE_REUSE 0x08
+#define LIBC_WRDE_NOSPACE 1
+
+/* wordexp.yc's declarations with the symbols the suite links against */
+int sut_wordexp(char *words, inout libc_wordexp_t *pwordexp, int flags);
+void sut_wordfree(drop libc_wordexp_t *pwordexp);
+
+static void reset(void) {
+  RESET_FAKE(trigger_supervisor_call);
+  sut_errno = 0;
+}
+
+UTEST(wordexp, the_stub_fails_with_enosys) {
+  reset();
+  libc_wordexp_t w = {.we_wordc = 7, .we_wordv = nullptr, .we_offs = 3};
+  EXPECT_EQ(LIBC_WRDE_NOSPACE, sut_wordexp("a b", &w, 0));
+  EXPECT_EQ(LIBC_ENOSYS, sut_errno);
+  EXPECT_EQ(7u, w.we_wordc);
+  EXPECT_TRUE(w.we_wordv == nullptr);
+  EXPECT_EQ(3u, w.we_offs);
+  EXPECT_EQ(0, (int)trigger_supervisor_call_fake.call_count);
+  sut_wordfree(&w);
+}
+
+UTEST(wordexp, flags_do_not_change_the_answer) {
+  reset();
+  libc_wordexp_t w = {.we_wordc = 0, .we_wordv = nullptr, .we_offs = 0};
+  EXPECT_EQ(LIBC_WRDE_NOSPACE,
+            sut_wordexp("$(true)", &w,
+                        LIBC_WRDE_DOOFFS | LIBC_WRDE_APPEND | LIBC_WRDE_NOCMD |
+                        LIBC_WRDE_REUSE));
+  EXPECT_EQ(LIBC_ENOSYS, sut_errno);
+  EXPECT_EQ(0u, w.we_wordc);
+  EXPECT_TRUE(w.we_wordv == nullptr);
+  EXPECT_EQ(0, (int)trigger_supervisor_call_fake.call_count);
+  sut_wordfree(&w);
+}
+
+UTEST(wordexp, wordfree_leaves_the_structure_alone) {
+  reset();
+  libc_wordexp_t w = {.we_wordc = 5, .we_wordv = nullptr, .we_offs = 2};
+  sut_wordfree(&w);
+  EXPECT_EQ(5u, w.we_wordc);
+  EXPECT_TRUE(w.we_wordv == nullptr);
+  EXPECT_EQ(2u, w.we_offs);
+  EXPECT_EQ(0, sut_errno);
+  EXPECT_EQ(0, (int)trigger_supervisor_call_fake.call_count);
+}

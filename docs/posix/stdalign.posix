@@ -1,0 +1,6 @@
+# <stdalign.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/stdalign.h.html
+alignas
+alignof
+__alignas_is_defined
+__alignof_is_defined

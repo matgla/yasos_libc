@@ -1,0 +1,148 @@
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module semaphore;
+
+/* <semaphore.h> (POSIX.1-2024): semaphores.  An unnamed semaphore is a count in
+ * the caller's memory and nothing here can block on it; named semaphores and
+ * timed waits are not written and fail with ENOSYS. */
+
+export public {
+  import fcntl: O_CREAT, O_EXCL;
+  import sys._time: clockid_t, timespec;
+
+  typedef struct {
+    int value;
+  } sem_t;
+
+  /* sem_open()'s failure result */
+  constexpr sem_t *?SEM_FAILED = nullptr;
+
+  /* --- unnamed semaphores --- */
+  int sem_init(out sem_t *sem, int pshared, unsigned int value);
+  int sem_destroy(inout sem_t *sem);
+
+  /* --- named semaphores --- */
+  @unimplemented("there are no named semaphores")
+  sem_t *?owned(sem_close) sem_open(char *name, int oflag, ...);
+  @unimplemented("there are no named semaphores")
+  int sem_close(drop sem_t *owned(sem_close) sem);
+  @unimplemented("there are no named semaphores")
+  int sem_unlink(char *name);
+
+  /* --- locking --- */
+  /* does not block: an empty semaphore is EAGAIN */
+  int sem_wait(inout sem_t *sem);
+  int sem_trywait(inout sem_t *sem);
+  @unimplemented("nothing can block here; use sem_trywait")
+  int sem_timedwait(inout sem_t *sem, struct timespec *abstime);
+  @unimplemented("nothing can block here; use sem_trywait")
+  int sem_clockwait(inout sem_t *sem, clockid_t clock_id,
+                    struct timespec *abstime);
+  int sem_post(inout sem_t *sem);
+  @unimplemented("not written yet")
+  int sem_getvalue(inout sem_t *sem, ?out int *sval);
+}
+
+import errno *;
+import limits: INT_MAX;
+
+/* POSIX asks sem_wait to block while the count is zero; this libc runs one
+ * process at a time with no thread that could post it, so a wait that would
+ * block reports EAGAIN, the answer sem_trywait gives.  pshared has no meaning
+ * in one address space. */
+int sem_init(out sem_t *sem, int pshared, unsigned int value) {
+  unused(pshared);
+  if (value > INT_MAX) {
+    sem->value = 0;
+    errno = EINVAL;
+    return -1;
+  }
+  sem->value = cast<trunc(int)>(value);
+  return 0;
+}
+
+int sem_destroy(inout sem_t *sem) {
+  sem->value = 0;
+  return 0;
+}
+
+int take_one(inout sem_t *sem) {
+  if (sem->value <= 0) {
+    errno = EAGAIN;
+    return -1;
+  }
+  sem->value--;
+  return 0;
+}
+
+int sem_wait(inout sem_t *sem) {
+  return take_one(sem);
+}
+
+int sem_trywait(inout sem_t *sem) {
+  return take_one(sem);
+}
+
+int sem_post(inout sem_t *sem) {
+  if (sem->value == INT_MAX) {
+    errno = EOVERFLOW;
+    return -1;
+  }
+  sem->value++;
+  return 0;
+}
+
+sem_t *?owned(sem_close) sem_open(char *name, int oflag, ...) {
+  unused(name, oflag);
+  errno = ENOSYS;
+  return SEM_FAILED;
+}
+
+int sem_close(drop sem_t *owned(sem_close) sem) {
+  unsafe_suppress(leak, sem); /* sem_open opens nothing yet */
+  errno = ENOSYS;
+  return -1;
+}
+
+int sem_unlink(char *name) {
+  unused(name);
+  errno = ENOSYS;
+  return -1;
+}
+
+int sem_timedwait(inout sem_t *sem, struct timespec *abstime) {
+  unused(sem, abstime);
+  errno = ENOSYS;
+  return -1;
+}
+
+int sem_clockwait(inout sem_t *sem, clockid_t clock_id,
+                  struct timespec *abstime) {
+  unused(sem, clock_id, abstime);
+  errno = ENOSYS;
+  return -1;
+}
+
+int sem_getvalue(inout sem_t *sem, ?out int *sval) {
+  unused(sem, sval);
+  errno = ENOSYS;
+  return -1;
+}
