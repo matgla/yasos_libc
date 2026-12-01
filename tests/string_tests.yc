@@ -386,6 +386,21 @@ UTEST(string_tests, strerror_names_known_numbers) {
   ASSERT_STREQ("No such file or directory", sut_strerror(2));
   ASSERT_STREQ("Unknown error", sut_strerror(-1));
   ASSERT_STREQ("Unknown error", sut_strerror(9999));
+  /* past ERANGE too: libc's ENOSYS, ENOTEMPTY, ETIMEDOUT, ENOTRECOVERABLE */
+  ASSERT_STREQ("Function not implemented", sut_strerror(LIBC_ENOSYS));
+  ASSERT_STREQ("Directory not empty", sut_strerror(39));
+  ASSERT_STREQ("Connection timed out", sut_strerror(110));
+  ASSERT_STREQ("State not recoverable", sut_strerror(131));
+  /* every number libc's <errno.h> defines has a message of its own */
+  static const int defined[] = {
+      1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15, 16, 17,
+      18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34,
+      35, 36, 37, 38, 39, 40, 42, 43, 60, 61, 62, 63, 67, 71, 72, 74, 75,
+      84, 88, 89, 90, 91, 92, 93, 95, 97, 98, 99, 100, 101, 102, 103, 104,
+      105, 106, 107, 110, 111, 112, 113, 114, 115, 116, 122, 123, 124, 125,
+      130, 131};
+  for (size_t i = 0; i < sizeof defined / sizeof defined[0]; i++)
+    ASSERT_STRNE("Unknown error", sut_strerror(defined[i]));
 }
 
 UTEST(string_tests, stubs_of_search_and_names_are_not_written) {

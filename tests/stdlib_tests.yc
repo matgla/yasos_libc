@@ -352,14 +352,9 @@ UTEST(stdlib, other_stubs) {
   ASSERT_EQ(0, calls);
 }
 
-/* system() reaches arm/vfork.yc, which the suite does not link (its own svc):
- * this stands in for it, and fails. */
-static int vforks;
-int vfork(void);
-int vfork(void) {
-  vforks++;
-  return -1;
-}
+/* system() reaches vfork(): syscalls_stub.c's stand-in, which fails unless a
+ * test says otherwise */
+extern int test_vfork_calls;
 
 static int order;
 
@@ -415,12 +410,12 @@ UTEST(stdlib, _Exit_runs_nothing) {
 
 UTEST(stdlib, system_null_says_there_is_a_shell) {
   reset();
-  vforks = 0;
+  test_vfork_calls = 0;
   ASSERT_NE(0, sut_system(nullptr));
-  ASSERT_EQ(0, vforks);
+  ASSERT_EQ(0, test_vfork_calls);
   ASSERT_EQ(0, calls);
   ASSERT_EQ(-1, sut_system("true"));
-  ASSERT_EQ(1, vforks);
+  ASSERT_EQ(1, test_vfork_calls);
 }
 
 UTEST(stdlib, realpath_canonicalises) {

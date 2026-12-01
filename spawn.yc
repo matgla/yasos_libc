@@ -20,10 +20,17 @@
 
 module spawn;
 
-/* <spawn.h> (POSIX.1-2024): spawning processes.  Nothing is written yet, so
- * every function is a stub marked @unimplemented; vfork() and the exec family
- * (<unistd.h>) work.  These functions return an error number: the stubs return
- * ENOSYS and leave errno alone. */
+/* <spawn.h> (POSIX.1-2024): spawning processes, on vfork() and execve().  The
+ * child runs in the caller's memory until it execs: it applies the attributes
+ * and file actions there, and an error on the way (or from execve) goes back
+ * to the caller through its frame, the child ending with status 127.  These
+ * functions return an error number and leave errno alone.
+ *
+ * No process groups, sessions or scheduler (unistd/proc.yc, sched.yc): every
+ * process is alone in its own group and session, so POSIX_SPAWN_SETSID and
+ * POSIX_SPAWN_SETPGROUP with group 0 hold already; another group or a
+ * scheduling attribute is ENOSYS.  Signals are never blocked (signal.yc), so
+ * POSIX_SPAWN_SETSIGMASK has nothing to change. */
 
 export public {
   import sched: sched_param;
@@ -38,9 +45,19 @@ export public {
     sigset_t __sigdefault;
     sigset_t __sigmask;
   } posix_spawnattr_t;
+
+  /* one file action; addopen and addchdir keep a copy of the path */
+  struct __spawn_action {
+    int __kind;
+    int __fd;
+    int __newfd;
+    int __oflag;
+    mode_t __mode;
+    char *?owned(free) __path;
+  };
   typedef struct {
     int __count;
-    void *?owned __actions;
+    struct __spawn_action *?owned(free) __actions;
   } posix_spawn_file_actions_t;
 
   /* posix_spawnattr_setflags() */
@@ -53,13 +70,13 @@ export public {
   constexpr short POSIX_SPAWN_SETSID = 0x80;
 
   /* --- spawning --- */
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
   int posix_spawn(?out pid_t *?pid, char *path,
                   posix_spawn_file_actions_t *?file_actions,
                   posix_spawnattr_t *?attrp,
                   char *?@(c_api(char *const)) argv[],
                   char *?@(c_api(char *const)) envp[]);
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
+  /* a file without a '/' is looked up in the caller's PATH ("/bin" without
+     one), as execvp does */
   int posix_spawnp(?out pid_t *?pid, char *file,
                    posix_spawn_file_actions_t *?file_actions,
                    posix_spawnattr_t *?attrp,
@@ -67,82 +84,273 @@ export public {
                    char *?@(c_api(char *const)) envp[]);
 
   /* --- file actions --- */
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
   int posix_spawn_file_actions_init(
-      ?out posix_spawn_file_actions_t *file_actions);
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
+      out posix_spawn_file_actions_t *file_actions);
   int posix_spawn_file_actions_destroy(
       drop posix_spawn_file_actions_t *file_actions);
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
   int posix_spawn_file_actions_addopen(
       inout posix_spawn_file_actions_t *file_actions,
       int fildes, char *path, int oflag,
       mode_t mode);
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
   int posix_spawn_file_actions_addclose(
       inout posix_spawn_file_actions_t *file_actions,
       int fildes);
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
   int posix_spawn_file_actions_adddup2(
       inout posix_spawn_file_actions_t *file_actions,
       int fildes, int newfildes);
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
   int posix_spawn_file_actions_addchdir(
       inout posix_spawn_file_actions_t *file_actions,
       char *path);
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
   int posix_spawn_file_actions_addfchdir(
       inout posix_spawn_file_actions_t *file_actions,
       int fildes);
 
   /* --- attributes --- */
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
-  int posix_spawnattr_init(?out posix_spawnattr_t *attr);
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
+  int posix_spawnattr_init(out posix_spawnattr_t *attr);
   int posix_spawnattr_destroy(inout posix_spawnattr_t *attr);
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
-  int posix_spawnattr_getflags(posix_spawnattr_t *attr, ?out short *flags);
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
+  int posix_spawnattr_getflags(posix_spawnattr_t *attr, out short *flags);
   int posix_spawnattr_setflags(inout posix_spawnattr_t *attr, short flags);
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
-  int posix_spawnattr_getpgroup(posix_spawnattr_t *attr, ?out pid_t *pgroup);
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
+  int posix_spawnattr_getpgroup(posix_spawnattr_t *attr, out pid_t *pgroup);
   int posix_spawnattr_setpgroup(inout posix_spawnattr_t *attr, pid_t pgroup);
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
   int posix_spawnattr_getschedparam(posix_spawnattr_t *attr,
-                                    ?out struct sched_param *schedparam);
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
+                                    out struct sched_param *schedparam);
   int posix_spawnattr_setschedparam(inout posix_spawnattr_t *attr,
                                     struct sched_param *schedparam);
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
   int posix_spawnattr_getschedpolicy(posix_spawnattr_t *attr,
-                                     ?out int *schedpolicy);
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
+                                     out int *schedpolicy);
   int posix_spawnattr_setschedpolicy(inout posix_spawnattr_t *attr,
                                      int schedpolicy);
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
   int posix_spawnattr_getsigdefault(posix_spawnattr_t *attr,
-                                    ?out sigset_t *sigdefault);
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
+                                    out sigset_t *sigdefault);
   int posix_spawnattr_setsigdefault(inout posix_spawnattr_t *attr,
                                     sigset_t *sigdefault);
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
   int posix_spawnattr_getsigmask(posix_spawnattr_t *attr,
-                                 ?out sigset_t *sigmask);
-  @unimplemented("posix_spawn is not written yet: use vfork and exec")
+                                 out sigset_t *sigmask);
   int posix_spawnattr_setsigmask(inout posix_spawnattr_t *attr,
                                  sigset_t *sigmask);
 }
 
 import errno *;
+import fcntl: open, fcntl, F_GETFD, F_SETFD, FD_CLOEXEC;
+import internal.syscall.core: trigger_syscall, sys_sigaction;
+import internal.syscall.proc: sigaction_context;
+import limits: PATH_MAX;
+import signal: NSIG, sigismember;
+import stdlib.env: getenv;
+import stdlib.malloc: realloc, free;
+import string.dup: strdup;
+import string.str: strchr, strlen;
+import sys.wait: waitpid;
+import unistd.fs: chdir, fchdir;
+import unistd.ids: getuid, getgid, seteuid, setegid;
+import unistd.io: close, dup2;
+import unistd.proc: vfork, execve, _exit, environ;
+
+constexpr int ACTION_OPEN = 1;
+constexpr int ACTION_CLOSE = 2;
+constexpr int ACTION_DUP2 = 3;
+constexpr int ACTION_CHDIR = 4;
+constexpr int ACTION_FCHDIR = 5;
+
+constexpr short KNOWN_FLAGS =
+    POSIX_SPAWN_RESETIDS | POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSCHEDPARAM |
+    POSIX_SPAWN_SETSCHEDULER | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK |
+    POSIX_SPAWN_SETSID;
+
+/* --- the child's side: runs between vfork and execve, in the caller's memory,
+ * so it allocates nothing and answers with an error number --- */
+
+int apply_attributes(posix_spawnattr_t *attr) {
+  const short flags = attr->__flags;
+  if (flags & POSIX_SPAWN_RESETIDS) {
+    if (setegid(getgid()) < 0 || seteuid(getuid()) < 0)
+      return errno;
+  }
+  if (flags & POSIX_SPAWN_SETSIGDEF) {
+    /* the kernel's disposition only: sigaction() would also write libc's
+       handler table, which is the parent's too */
+    for (int sig = 1; sig < NSIG; sig++) {
+      if (sigismember(&attr->__sigdefault, sig) != 1)
+        continue;
+      sigaction_context context = {.sig = sig, .disposition = 0,
+                                   .old = nullptr};
+      if (trigger_syscall(sys_sigaction, &context) < 0)
+        return errno;
+    }
+  }
+  return 0;
+}
+
+int apply_actions(posix_spawn_file_actions_t *actions) {
+  for (int i = 0; i < actions->__count; i++) {
+    struct __spawn_action *?list = actions->__actions;
+    if (!list)
+      return EINVAL;
+    struct __spawn_action *a = &list[i];
+    if (a->__kind == ACTION_OPEN) {
+      char *?path = a->__path;
+      if (!path)
+        return EINVAL;
+      int ?owned(close) fd = open(path, a->__oflag, a->__mode);
+      if (fd < 0)
+        return errno;
+      if (fd != a->__fd) {
+        const int got = dup2(cast<as(int)>(fd), a->__fd);
+        const int saved = errno;
+        @discard(close(move(fd)));
+        if (got < 0)
+          return saved;
+      } else
+        unsafe_suppress(leak, fd); /* it is the descriptor asked for */
+    } else if (a->__kind == ACTION_CLOSE) {
+      /* POSIX lets closing a descriptor that is not open succeed */
+      unsafe(@discard(close(a->__fd)));
+    } else if (a->__kind == ACTION_DUP2) {
+      if (a->__fd == a->__newfd) {
+        /* the same descriptor: it stays open across the exec */
+        const int fl = fcntl(a->__fd, F_GETFD);
+        if (fl < 0 || fcntl(a->__fd, F_SETFD, fl & ~FD_CLOEXEC) < 0)
+          return errno;
+      } else if (dup2(a->__fd, a->__newfd) < 0)
+        return errno;
+    } else if (a->__kind == ACTION_CHDIR) {
+      char *?path = a->__path;
+      if (!path || chdir(path) < 0)
+        return path ? errno : EINVAL;
+    } else if (a->__kind == ACTION_FCHDIR) {
+      if (fchdir(a->__fd) < 0)
+        return errno;
+    }
+  }
+  return 0;
+}
+
+/* execvp's search with the caller's envp; the error of the most telling
+   failure (EACCES beats ENOENT, as in glibc) */
+int exec_search(char *file, char *?@(c_api(char *const)) argv[],
+                char *?@(c_api(char *const)) envp[]) {
+  char path[PATH_MAX] = {};
+  char *?p = getenv("PATH");
+  if (!p)
+    p = "/bin";
+  const size_t name_size = strlen(file) + 1;
+  bool denied = false;
+  int last = ENOENT;
+  while (*p) {
+    char *const start = p;
+    while (*p && *p != ':')
+      p++;
+    const size_t dir = cast<int(size_t)>(p - start);
+    if (*p == ':')
+      p++;
+    if (dir + 1 + name_size > sizeof path) {
+      last = ENAMETOOLONG;
+      continue;
+    }
+    size_t at = 0;
+    for (; at < dir; at++)
+      path[at] = start[at];
+    if (dir)
+      path[at++] = '/';
+    for (size_t k = 0; k < name_size; k++)
+      path[at + k] = file[k];
+    @discard(execve(path, argv, envp));
+    if (errno == EACCES)
+      denied = true;
+    else if (errno != ENOENT && errno != ENOTDIR)
+      last = errno;
+  }
+  return denied ? EACCES : last;
+}
+
+/* the exec itself; it returns only with what went wrong */
+int run(char *path, bool search, char *?@(c_api(char *const)) argv[],
+        char *?@(c_api(char *const)) envp[]) {
+  if (search && !strchr(path, '/'))
+    return exec_search(path, argv, envp);
+  @discard(execve(path, argv, envp));
+  return errno;
+}
+
+/* What the child needs, filled by the parent before vfork.  The child's whole
+ * run is one call with this one pointer: code of its own inside spawn() would
+ * share spawn()'s frame, and slots the compiler thinks free there (the child
+ * never returns) can hold what the parent reads afterwards. */
+struct job {
+  const char *path;
+  bool search;
+  const posix_spawn_file_actions_t *?file_actions;
+  const posix_spawnattr_t *?attrp;
+  const char *?const *argv;
+  const char *?const *?envp;
+  /* the child's error number; the parent reads it from memory once the child
+     has exec'd or exited */
+  volatile int error;
+};
+
+@noreturn void child_main(inout struct job *job) {
+  int err = 0;
+  const posix_spawnattr_t *?attrp = job->attrp;
+  if (attrp)
+    err = apply_attributes(attrp);
+  const posix_spawn_file_actions_t *?file_actions = job->file_actions;
+  if (!err && file_actions)
+    err = apply_actions(file_actions);
+  if (!err) {
+    const char *?const *?envp = job->envp;
+    if (envp)
+      err = run(job->path, job->search, job->argv, envp);
+    else
+      err = unsafe(run(job->path, job->search, job->argv, environ));
+  }
+  job->error = err ? err : ENOEXEC;
+  _exit(127);
+}
+
+/* posix_spawn and posix_spawnp: `search` looks the file up in PATH */
+int spawn(?out pid_t *?pid, char *path, bool search,
+          posix_spawn_file_actions_t *?file_actions,
+          posix_spawnattr_t *?attrp, char *?@(c_api(char *const)) argv[],
+          char *?@(c_api(char *const)) envp[]) {
+  if (attrp) {
+    const short flags = attrp->__flags;
+    if (flags & (POSIX_SPAWN_SETSCHEDPARAM | POSIX_SPAWN_SETSCHEDULER))
+      return ENOSYS;
+    if ((flags & POSIX_SPAWN_SETPGROUP) && attrp->__pgroup != 0)
+      return ENOSYS;
+  }
+  struct job job = {
+      .path = path,
+      .search = search,
+      .file_actions = file_actions,
+      .attrp = attrp,
+      .argv = argv,
+      .envp = envp,
+      .error = 0,
+  };
+  const int saved_errno = errno;
+  const pid_t child = vfork();
+  if (child == 0)
+    child_main(&job);
+  int err = child < 0 ? errno : job.error;
+  if (child > 0 && err) {
+    int status = 0;
+    @discard(waitpid(child, &status, 0));
+  }
+  errno = saved_errno;
+  if (err)
+    return err;
+  if (pid)
+    *pid = child;
+  return 0;
+}
 
 int posix_spawn(?out pid_t *?pid, char *path,
                 posix_spawn_file_actions_t *?file_actions,
                 posix_spawnattr_t *?attrp,
                 char *?@(c_api(char *const)) argv[],
                 char *?@(c_api(char *const)) envp[]) {
-  unused(pid, path, file_actions, attrp, argv, envp);
-  return ENOSYS;
+  return spawn(pid, path, false, file_actions, attrp, argv, envp);
 }
 
 int posix_spawnp(?out pid_t *?pid, char *file,
@@ -150,132 +358,188 @@ int posix_spawnp(?out pid_t *?pid, char *file,
                  posix_spawnattr_t *?attrp,
                  char *?@(c_api(char *const)) argv[],
                  char *?@(c_api(char *const)) envp[]) {
-  unused(pid, file, file_actions, attrp, argv, envp);
-  return ENOSYS;
+  return spawn(pid, file, true, file_actions, attrp, argv, envp);
 }
 
+/* --- file actions --- */
+
 int posix_spawn_file_actions_init(
-    ?out posix_spawn_file_actions_t *file_actions) {
-  unused(file_actions);
-  return ENOSYS;
+    out posix_spawn_file_actions_t *file_actions) {
+  file_actions->__count = 0;
+  file_actions->__actions = nullptr;
+  return 0;
 }
 
 int posix_spawn_file_actions_destroy(
     drop posix_spawn_file_actions_t *file_actions) {
-  unsafe_suppress(leak, file_actions); /* init allocates nothing yet */
-  return ENOSYS;
+  struct __spawn_action *?owned(free) list = move(file_actions->__actions);
+  file_actions->__actions = nullptr;
+  if (list) {
+    for (int i = 0; i < file_actions->__count; i++)
+      free(move(list[i].__path));
+  }
+  free(move(list));
+  file_actions->__count = 0;
+  return 0;
+}
+
+/* one more action at the end of the list; ENOMEM leaves the list as it was */
+int add(inout posix_spawn_file_actions_t *file_actions, int kind, int fd,
+        int newfd, char *?path, int oflag, mode_t mode) {
+  char *?owned(free) copy = nullptr;
+  if (path) {
+    copy = strdup(path);
+    if (!copy)
+      return ENOMEM;
+  }
+  const int n = file_actions->__count;
+  struct __spawn_action *?owned(free) old = move(file_actions->__actions);
+  file_actions->__actions = nullptr;
+  struct __spawn_action *?owned(free) bigger =
+      realloc(move(old), cast<int(size_t)>(n + 1) * sizeof(struct __spawn_action));
+  if (!bigger) {
+    file_actions->__actions = move(old);
+    free(move(copy));
+    return ENOMEM;
+  }
+  struct __spawn_action *?owned(free) list = move(bigger);
+  list[n].__kind = kind;
+  list[n].__fd = fd;
+  list[n].__newfd = newfd;
+  list[n].__oflag = oflag;
+  list[n].__mode = mode;
+  list[n].__path = move(copy);
+  file_actions->__actions = move(list);
+  file_actions->__count = n + 1;
+  return 0;
 }
 
 int posix_spawn_file_actions_addopen(
     inout posix_spawn_file_actions_t *file_actions,
     int fildes, char *path, int oflag,
     mode_t mode) {
-  unused(file_actions, fildes, path, oflag, mode);
-  return ENOSYS;
+  if (fildes < 0)
+    return EBADF;
+  return add(file_actions, ACTION_OPEN, fildes, -1, path, oflag, mode);
 }
 
 int posix_spawn_file_actions_addclose(
     inout posix_spawn_file_actions_t *file_actions,
     int fildes) {
-  unused(file_actions, fildes);
-  return ENOSYS;
+  if (fildes < 0)
+    return EBADF;
+  return add(file_actions, ACTION_CLOSE, fildes, -1, nullptr, 0, 0);
 }
 
 int posix_spawn_file_actions_adddup2(
     inout posix_spawn_file_actions_t *file_actions,
     int fildes, int newfildes) {
-  unused(file_actions, fildes, newfildes);
-  return ENOSYS;
+  if (fildes < 0 || newfildes < 0)
+    return EBADF;
+  return add(file_actions, ACTION_DUP2, fildes, newfildes, nullptr, 0, 0);
 }
 
 int posix_spawn_file_actions_addchdir(
     inout posix_spawn_file_actions_t *file_actions,
     char *path) {
-  unused(file_actions, path);
-  return ENOSYS;
+  return add(file_actions, ACTION_CHDIR, -1, -1, path, 0, 0);
 }
 
 int posix_spawn_file_actions_addfchdir(
     inout posix_spawn_file_actions_t *file_actions,
     int fildes) {
-  unused(file_actions, fildes);
-  return ENOSYS;
+  if (fildes < 0)
+    return EBADF;
+  return add(file_actions, ACTION_FCHDIR, fildes, -1, nullptr, 0, 0);
 }
 
-int posix_spawnattr_init(?out posix_spawnattr_t *attr) {
-  unused(attr);
-  return ENOSYS;
+/* --- attributes --- */
+
+int posix_spawnattr_init(out posix_spawnattr_t *attr) {
+  attr->__flags = 0;
+  attr->__pgroup = 0;
+  attr->__policy = 0;
+  attr->__param.sched_priority = 0;
+  for (int i = 0; i < cast<int(int)>(sizeof(attr->__sigdefault.__bits) /
+                                    sizeof(long));
+       i++) {
+    attr->__sigdefault.__bits[i] = 0;
+    attr->__sigmask.__bits[i] = 0;
+  }
+  return 0;
 }
 
 int posix_spawnattr_destroy(inout posix_spawnattr_t *attr) {
   unused(attr);
-  return ENOSYS;
+  return 0;
 }
 
-int posix_spawnattr_getflags(posix_spawnattr_t *attr, ?out short *flags) {
-  unused(attr, flags);
-  return ENOSYS;
+int posix_spawnattr_getflags(posix_spawnattr_t *attr, out short *flags) {
+  *flags = attr->__flags;
+  return 0;
 }
 
 int posix_spawnattr_setflags(inout posix_spawnattr_t *attr, short flags) {
-  unused(attr, flags);
-  return ENOSYS;
+  if (flags & ~KNOWN_FLAGS)
+    return EINVAL;
+  attr->__flags = flags;
+  return 0;
 }
 
-int posix_spawnattr_getpgroup(posix_spawnattr_t *attr, ?out pid_t *pgroup) {
-  unused(attr, pgroup);
-  return ENOSYS;
+int posix_spawnattr_getpgroup(posix_spawnattr_t *attr, out pid_t *pgroup) {
+  *pgroup = attr->__pgroup;
+  return 0;
 }
 
 int posix_spawnattr_setpgroup(inout posix_spawnattr_t *attr, pid_t pgroup) {
-  unused(attr, pgroup);
-  return ENOSYS;
+  attr->__pgroup = pgroup;
+  return 0;
 }
 
 int posix_spawnattr_getschedparam(posix_spawnattr_t *attr,
-                                  ?out struct sched_param *schedparam) {
-  unused(attr, schedparam);
-  return ENOSYS;
+                                  out struct sched_param *schedparam) {
+  *schedparam = attr->__param;
+  return 0;
 }
 
 int posix_spawnattr_setschedparam(inout posix_spawnattr_t *attr,
                                   struct sched_param *schedparam) {
-  unused(attr, schedparam);
-  return ENOSYS;
+  attr->__param = *schedparam;
+  return 0;
 }
 
 int posix_spawnattr_getschedpolicy(posix_spawnattr_t *attr,
-                                   ?out int *schedpolicy) {
-  unused(attr, schedpolicy);
-  return ENOSYS;
+                                   out int *schedpolicy) {
+  *schedpolicy = attr->__policy;
+  return 0;
 }
 
 int posix_spawnattr_setschedpolicy(inout posix_spawnattr_t *attr,
                                    int schedpolicy) {
-  unused(attr, schedpolicy);
-  return ENOSYS;
+  attr->__policy = schedpolicy;
+  return 0;
 }
 
 int posix_spawnattr_getsigdefault(posix_spawnattr_t *attr,
-                                  ?out sigset_t *sigdefault) {
-  unused(attr, sigdefault);
-  return ENOSYS;
+                                  out sigset_t *sigdefault) {
+  *sigdefault = attr->__sigdefault;
+  return 0;
 }
 
 int posix_spawnattr_setsigdefault(inout posix_spawnattr_t *attr,
                                   sigset_t *sigdefault) {
-  unused(attr, sigdefault);
-  return ENOSYS;
+  attr->__sigdefault = *sigdefault;
+  return 0;
 }
 
 int posix_spawnattr_getsigmask(posix_spawnattr_t *attr,
-                               ?out sigset_t *sigmask) {
-  unused(attr, sigmask);
-  return ENOSYS;
+                               out sigset_t *sigmask) {
+  *sigmask = attr->__sigmask;
+  return 0;
 }
 
 int posix_spawnattr_setsigmask(inout posix_spawnattr_t *attr,
                                sigset_t *sigmask) {
-  unused(attr, sigmask);
-  return ENOSYS;
+  attr->__sigmask = *sigmask;
+  return 0;
 }

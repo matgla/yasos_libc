@@ -74,22 +74,6 @@
 #include <stddef.h>
 #include <endian.h>
 
-/* attributes C compilers other than tcc may not know */
-#ifndef __yasc_unimplemented
-#if defined(__TINYC__) && defined(__has_attribute)
-#if __has_attribute(__yasc_unimplemented__)
-#define __yasc_unimplemented(why) __attribute__((__yasc_unimplemented__(why)))
-#endif
-#endif
-#ifndef __yasc_unimplemented
-#if defined(__GNUC__) || defined(__clang__) || defined(__TINYC__)
-#define __yasc_unimplemented(why) __attribute__((__deprecated__("unimplemented: " why)))
-#else
-#define __yasc_unimplemented(why)
-#endif
-#endif
-#endif
-
 
 #define POSIX_SPAWN_RESETIDS 1
 #define POSIX_SPAWN_SETPGROUP 2
@@ -136,36 +120,47 @@ typedef struct {
   sigset_t __sigmask;
 } posix_spawnattr_t;
 #endif
+#ifndef __yasc_def_spawn___spawn_action
+#define __yasc_def_spawn___spawn_action
+struct __spawn_action {
+  int __kind;
+  int __fd;
+  int __newfd;
+  int __oflag;
+  mode_t __mode;
+  char * __path;
+};
+#endif
 #ifndef __yasc_def_spawn_posix_spawn_file_actions_t
 #define __yasc_def_spawn_posix_spawn_file_actions_t
 typedef struct {
   int __count;
-  void * __actions;
+  struct __spawn_action * __actions;
 } posix_spawn_file_actions_t;
 #endif
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawn(pid_t * pid, char const * path, posix_spawn_file_actions_t const * file_actions, posix_spawnattr_t const * attrp, char * const argv[], char * const envp[]) __attribute__((__nonnull__(2, 5, 6)));
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawnp(pid_t * pid, char const * file, posix_spawn_file_actions_t const * file_actions, posix_spawnattr_t const * attrp, char * const argv[], char * const envp[]) __attribute__((__nonnull__(2, 5, 6)));
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawn_file_actions_init(posix_spawn_file_actions_t * file_actions) __attribute__((__nonnull__(1)));
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawn_file_actions_destroy(posix_spawn_file_actions_t * file_actions) __attribute__((__nonnull__(1)));
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawn_file_actions_addopen(posix_spawn_file_actions_t * file_actions, int fildes, char const * path, int oflag, mode_t mode) __attribute__((__nonnull__(1, 3)));
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawn_file_actions_addclose(posix_spawn_file_actions_t * file_actions, int fildes) __attribute__((__nonnull__(1)));
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawn_file_actions_adddup2(posix_spawn_file_actions_t * file_actions, int fildes, int newfildes) __attribute__((__nonnull__(1)));
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawn_file_actions_addchdir(posix_spawn_file_actions_t * file_actions, char const * path) __attribute__((__nonnull__(1, 2)));
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawn_file_actions_addfchdir(posix_spawn_file_actions_t * file_actions, int fildes) __attribute__((__nonnull__(1)));
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawnattr_init(posix_spawnattr_t * attr) __attribute__((__nonnull__(1)));
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawnattr_destroy(posix_spawnattr_t * attr) __attribute__((__nonnull__(1)));
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawnattr_getflags(posix_spawnattr_t const * attr, short * flags) __attribute__((__nonnull__(1, 2)));
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawnattr_setflags(posix_spawnattr_t * attr, short flags) __attribute__((__nonnull__(1)));
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawnattr_getpgroup(posix_spawnattr_t const * attr, pid_t * pgroup) __attribute__((__nonnull__(1, 2)));
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawnattr_setpgroup(posix_spawnattr_t * attr, pid_t pgroup) __attribute__((__nonnull__(1)));
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawnattr_getschedparam(posix_spawnattr_t const * attr, struct sched_param * schedparam) __attribute__((__nonnull__(1, 2)));
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawnattr_setschedparam(posix_spawnattr_t * attr, struct sched_param const * schedparam) __attribute__((__nonnull__(1, 2)));
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawnattr_getschedpolicy(posix_spawnattr_t const * attr, int * schedpolicy) __attribute__((__nonnull__(1, 2)));
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawnattr_setschedpolicy(posix_spawnattr_t * attr, int schedpolicy) __attribute__((__nonnull__(1)));
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawnattr_getsigdefault(posix_spawnattr_t const * attr, sigset_t * sigdefault) __attribute__((__nonnull__(1, 2)));
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawnattr_setsigdefault(posix_spawnattr_t * attr, sigset_t const * sigdefault) __attribute__((__nonnull__(1, 2)));
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawnattr_getsigmask(posix_spawnattr_t const * attr, sigset_t * sigmask) __attribute__((__nonnull__(1, 2)));
-__yasc_unimplemented("posix_spawn is not written yet: use vfork and exec") int posix_spawnattr_setsigmask(posix_spawnattr_t * attr, sigset_t const * sigmask) __attribute__((__nonnull__(1, 2)));
+int posix_spawn(pid_t * pid, char const * path, posix_spawn_file_actions_t const * file_actions, posix_spawnattr_t const * attrp, char * const argv[], char * const envp[]) __attribute__((__nonnull__(2, 5, 6)));
+int posix_spawnp(pid_t * pid, char const * file, posix_spawn_file_actions_t const * file_actions, posix_spawnattr_t const * attrp, char * const argv[], char * const envp[]) __attribute__((__nonnull__(2, 5, 6)));
+int posix_spawn_file_actions_init(posix_spawn_file_actions_t * file_actions) __attribute__((__nonnull__(1)));
+int posix_spawn_file_actions_destroy(posix_spawn_file_actions_t * file_actions) __attribute__((__nonnull__(1)));
+int posix_spawn_file_actions_addopen(posix_spawn_file_actions_t * file_actions, int fildes, char const * path, int oflag, mode_t mode) __attribute__((__nonnull__(1, 3)));
+int posix_spawn_file_actions_addclose(posix_spawn_file_actions_t * file_actions, int fildes) __attribute__((__nonnull__(1)));
+int posix_spawn_file_actions_adddup2(posix_spawn_file_actions_t * file_actions, int fildes, int newfildes) __attribute__((__nonnull__(1)));
+int posix_spawn_file_actions_addchdir(posix_spawn_file_actions_t * file_actions, char const * path) __attribute__((__nonnull__(1, 2)));
+int posix_spawn_file_actions_addfchdir(posix_spawn_file_actions_t * file_actions, int fildes) __attribute__((__nonnull__(1)));
+int posix_spawnattr_init(posix_spawnattr_t * attr) __attribute__((__nonnull__(1)));
+int posix_spawnattr_destroy(posix_spawnattr_t * attr) __attribute__((__nonnull__(1)));
+int posix_spawnattr_getflags(posix_spawnattr_t const * attr, short * flags) __attribute__((__nonnull__(1, 2)));
+int posix_spawnattr_setflags(posix_spawnattr_t * attr, short flags) __attribute__((__nonnull__(1)));
+int posix_spawnattr_getpgroup(posix_spawnattr_t const * attr, pid_t * pgroup) __attribute__((__nonnull__(1, 2)));
+int posix_spawnattr_setpgroup(posix_spawnattr_t * attr, pid_t pgroup) __attribute__((__nonnull__(1)));
+int posix_spawnattr_getschedparam(posix_spawnattr_t const * attr, struct sched_param * schedparam) __attribute__((__nonnull__(1, 2)));
+int posix_spawnattr_setschedparam(posix_spawnattr_t * attr, struct sched_param const * schedparam) __attribute__((__nonnull__(1, 2)));
+int posix_spawnattr_getschedpolicy(posix_spawnattr_t const * attr, int * schedpolicy) __attribute__((__nonnull__(1, 2)));
+int posix_spawnattr_setschedpolicy(posix_spawnattr_t * attr, int schedpolicy) __attribute__((__nonnull__(1)));
+int posix_spawnattr_getsigdefault(posix_spawnattr_t const * attr, sigset_t * sigdefault) __attribute__((__nonnull__(1, 2)));
+int posix_spawnattr_setsigdefault(posix_spawnattr_t * attr, sigset_t const * sigdefault) __attribute__((__nonnull__(1, 2)));
+int posix_spawnattr_getsigmask(posix_spawnattr_t const * attr, sigset_t * sigmask) __attribute__((__nonnull__(1, 2)));
+int posix_spawnattr_setsigmask(posix_spawnattr_t * attr, sigset_t const * sigmask) __attribute__((__nonnull__(1, 2)));
 #endif
 
 #endif

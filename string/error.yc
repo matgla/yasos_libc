@@ -135,6 +135,150 @@ char *borrows(static) strerror(int errnum) {
   case ELOOP:
     msg = "Too many symbolic links encountered";
     break;
+  case EDEADLK:
+    msg = "Resource deadlock would occur";
+    break;
+  case ENAMETOOLONG:
+    msg = "File name too long";
+    break;
+  case ENOLCK:
+    msg = "No record locks available";
+    break;
+  case ENOSYS:
+    msg = "Function not implemented";
+    break;
+  case ENOTEMPTY:
+    msg = "Directory not empty";
+    break;
+  case ENOMSG:
+    msg = "No message of desired type";
+    break;
+  case EIDRM:
+    msg = "Identifier removed";
+    break;
+  case ENOSTR:
+    msg = "Device not a stream";
+    break;
+  case ENODATA:
+    msg = "No data available";
+    break;
+  case ETIME:
+    msg = "Timer expired";
+    break;
+  case ENOSR:
+    msg = "Out of streams resources";
+    break;
+  case ENOLINK:
+    msg = "Link has been severed";
+    break;
+  case EPROTO:
+    msg = "Protocol error";
+    break;
+  case EMULTIHOP:
+    msg = "Multihop attempted";
+    break;
+  case EBADMSG:
+    msg = "Not a data message";
+    break;
+  case EOVERFLOW:
+    msg = "Value too large for defined data type";
+    break;
+  case EILSEQ:
+    msg = "Illegal byte sequence";
+    break;
+  case ENOTSOCK:
+    msg = "Socket operation on non-socket";
+    break;
+  case EDESTADDRREQ:
+    msg = "Destination address required";
+    break;
+  case EMSGSIZE:
+    msg = "Message too long";
+    break;
+  case EPROTOTYPE:
+    msg = "Protocol wrong type for socket";
+    break;
+  case ENOPROTOOPT:
+    msg = "Protocol not available";
+    break;
+  case EPROTONOSUPPORT:
+    msg = "Protocol not supported";
+    break;
+  case ENOTSUP:
+    msg = "Operation not supported";
+    break;
+  case EAFNOSUPPORT:
+    msg = "Address family not supported by protocol";
+    break;
+  case EADDRINUSE:
+    msg = "Address already in use";
+    break;
+  case EADDRNOTAVAIL:
+    msg = "Cannot assign requested address";
+    break;
+  case ENETDOWN:
+    msg = "Network is down";
+    break;
+  case ENETUNREACH:
+    msg = "Network is unreachable";
+    break;
+  case ENETRESET:
+    msg = "Network dropped connection on reset";
+    break;
+  case ECONNABORTED:
+    msg = "Software caused connection abort";
+    break;
+  case ECONNRESET:
+    msg = "Connection reset by peer";
+    break;
+  case ENOBUFS:
+    msg = "No buffer space available";
+    break;
+  case EISCONN:
+    msg = "Transport endpoint is already connected";
+    break;
+  case ENOTCONN:
+    msg = "Transport endpoint is not connected";
+    break;
+  case ETIMEDOUT:
+    msg = "Connection timed out";
+    break;
+  case ECONNREFUSED:
+    msg = "Connection refused";
+    break;
+  case EHOSTDOWN:
+    msg = "Host is down";
+    break;
+  case EHOSTUNREACH:
+    msg = "No route to host";
+    break;
+  case EALREADY:
+    msg = "Operation already in progress";
+    break;
+  case EINPROGRESS:
+    msg = "Operation now in progress";
+    break;
+  case ESTALE:
+    msg = "Stale file handle";
+    break;
+  case EDQUOT:
+    msg = "Quota exceeded";
+    break;
+  case ENOMEDIUM:
+    msg = "No medium found";
+    break;
+  case EMEDIUMTYPE:
+    msg = "Wrong medium type";
+    break;
+  case ECANCELED:
+    msg = "Operation canceled";
+    break;
+  case EOWNERDEAD:
+    msg = "Owner died";
+    break;
+  case ENOTRECOVERABLE:
+    msg = "State not recoverable";
+    break;
   default:
     msg = "Unknown error";
     break;
