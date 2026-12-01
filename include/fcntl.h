@@ -103,10 +103,10 @@
 #define F_WRLCK 1
 #define F_UNLCK 2
 #define AT_FDCWD -100
-#define AT_EACCESS 0x20
+#define AT_EACCESS 0x200
 #define AT_SYMLINK_NOFOLLOW 0x1
 #define AT_SYMLINK_FOLLOW 0x2
-#define AT_REMOVEDIR 0x20
+#define AT_REMOVEDIR 0x200
 #define AT_NO_AUTOMOUNT 0x800
 #define SEEK_SET 0
 #define SEEK_CUR 1

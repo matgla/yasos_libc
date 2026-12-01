@@ -164,7 +164,7 @@ void sut_encrypt(inout char block[64], int edflag);
 #define L_ERANGE 34
 #define L_AT_FDCWD (-100)
 #define L_AT_SYMLINK_NOFOLLOW 1
-#define L_AT_REMOVEDIR 0x20
+#define L_AT_REMOVEDIR 0x200
 #define L_O_CLOEXEC 02000000
 #define L_O_CLOFORK 040000000
 #define CS_PATH 1

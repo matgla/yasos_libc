@@ -146,13 +146,15 @@ export public {
   constexpr int AT_FDCWD = -100;
   /* glibc notes AT_EACCESS has AT_REMOVEDIR's value: for accessat they are
    * the same "this descriptor is enough" test */
-  constexpr int AT_EACCESS = 0x20;
+  constexpr int AT_EACCESS = 0x200;
   constexpr int AT_SYMLINK_NOFOLLOW = 0x1;
   /* the kernel does not follow symlinks in the *at() calls: the bit is
    * only never set */
   constexpr int AT_SYMLINK_FOLLOW = 0x2;
-  /* unlinkat(2): remove a directory (rmdir); without it a directory is EISDIR. */
-  constexpr int AT_REMOVEDIR = 0x20;
+  /* unlinkat(2): remove a directory (rmdir); without it a directory is EISDIR.
+   * Linux's value: the kernel (syscall_handlers.zig at_removedir) and Zig
+   * pass 0x200. */
+  constexpr int AT_REMOVEDIR = 0x200;
   /* beyond POSIX, kept for gnulib: suppress automount on networked
    * filesystems */
   constexpr int AT_NO_AUTOMOUNT = 0x800;
