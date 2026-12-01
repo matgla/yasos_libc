@@ -52,7 +52,6 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <endian.h>
-#include <stddef.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented

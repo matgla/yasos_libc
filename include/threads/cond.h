@@ -32,8 +32,6 @@
 #include <stddef.h>
 #include <endian.h>
 #include <sys/types.h>
-#include <sys/types.h>
-#include <sys/_time.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented

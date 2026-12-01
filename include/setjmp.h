@@ -46,15 +46,16 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_SETJMP_H
 #define YASC_MODULE_SETJMP_H
-#include <limits.h>
 
 
 #ifdef __YASC__
 #pragma yasc import setjmp
 #else
 typedef unsigned int uint32_t;
+#if __arm__
 typedef uint32_t jmp_buf[28];
 typedef uint32_t sigjmp_buf[64];
+#endif
 int setjmp(jmp_buf env) __attribute__((__nonnull__(1)));
 __attribute__((__noreturn__)) void longjmp(jmp_buf env, int val) __attribute__((__nonnull__(1)));
 int sigsetjmp(sigjmp_buf env, int savemask) __attribute__((__nonnull__(1)));

@@ -31,7 +31,6 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <endian.h>
-#include <limits.h>
 #include <sys/ipc.h>
 
 /* attributes C compilers other than tcc may not know */
@@ -51,11 +50,6 @@
 #endif
 
 
-#if __x86_64__
-typedef long intptr_t;
-#else
-typedef int intptr_t;
-#endif
 
 #define SHM_RDONLY 010000
 #define SHM_RND 020000
@@ -72,6 +66,11 @@ typedef int intptr_t;
 #pragma yasc import sys.shm
 #else
 typedef __SIZE_TYPE__ size_t;
+#if __x86_64__
+typedef long intptr_t;
+#else
+typedef int intptr_t;
+#endif
 typedef long time_t;
 typedef int32_t pid_t;
 typedef int32_t key_t;

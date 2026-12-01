@@ -44,9 +44,6 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <endian.h>
-#include <stddef.h>
-#include <sys/types.h>
-#include <stdarg.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_attr
@@ -84,6 +81,7 @@
 #define _IOFBF 0
 #define FILENAME_MAX 128
 #define FOPEN_MAX 16
+
 
 #define _PRINTF_NAN_LEN_MAX 4
 
@@ -141,6 +139,7 @@ typedef long fpos_t;
 extern FILE * stdin;
 extern FILE * stdout;
 extern FILE * stderr;
+typedef __SIZE_TYPE__ size_t;
 int fclose(FILE * fp);
 FILE * fopen(const char * path, const char * mode) __yasc_attr(__malloc__(fclose, 1)) __attribute__((__nonnull__(1, 2)));
 FILE * freopen(const char * path, const char * mode, FILE * fp) __attribute__((__nonnull__(2, 3)));

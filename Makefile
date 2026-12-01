@@ -50,7 +50,7 @@ endif
 # them, so the host unit tests' gcc build leaves them out.  Sorted with the C
 # sources, so the objects keep their link order.  An umbrella module's parts
 # live in a directory named after it (stdio/, stdlib/, sys/).
-SUBDIRS := internal internal/syscall stdio stdlib sys arpa net netinet unistd math_runtime time pthread threads wchar
+SUBDIRS := internal internal/syscall stdio stdlib string sys arpa net netinet unistd math_runtime time pthread threads wchar
 YASC_SRCS := $(wildcard *.yc) $(foreach d,$(SUBDIRS),$(wildcard $(d)/*.yc))
 SRCS += $(sort $(wildcard *.c) $(wildcard *.yc))
 SRCS += $(foreach d,$(SUBDIRS),$(sort $(wildcard $(d)/*.c) $(wildcard $(d)/*.yc)))

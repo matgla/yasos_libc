@@ -55,14 +55,7 @@ export public {
 
 import errno *;
 import internal.syscall.core: trigger_syscall, sys_poll;
-
-/* `fds` stays in user memory: the kernel validates it and writes `revents`
- * back through it in place, the same shape `sys_read` uses for its buffer. */
-typedef struct poll_context {
-  struct pollfd *?fds; /* null with nfds 0: poll as a sleep */
-  nfds_t nfds;
-  int timeout;
-} poll_context;
+import internal.syscall.io: poll_context;
 
 /* The kernel does the waiting (`sys_poll`): it owns the per-file readiness the
  * answer depends on, and one sleeping process there covers the whole descriptor

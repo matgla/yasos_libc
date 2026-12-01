@@ -76,13 +76,7 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_WCHAR_H
 #define YASC_MODULE_WCHAR_H
-#include <limits.h>
 #include <stddef.h>
-#include <sys/types.h>
-#include <locale.h>
-#include <time/zone.h>
-#include <stdarg.h>
-#include <stdio/file.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_attr
@@ -117,6 +111,7 @@
 #define WCHAR_MAX INT32_MAX
 #define WCHAR_MIN INT32_MIN
 #endif
+
 
 
 
@@ -165,6 +160,9 @@ struct tm {
   const char * tm_zone;
 };
 #endif
+typedef __SIZE_TYPE__ size_t;
+typedef __WCHAR_TYPE__ wchar_t;
+typedef __WINT_TYPE__ wint_t;
 #ifndef __yasc_def_wchar_types_mbstate_t
 #define __yasc_def_wchar_types_mbstate_t
 typedef struct {

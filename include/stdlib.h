@@ -62,9 +62,6 @@
 #ifndef YASC_MODULE_STDLIB_H
 #define YASC_MODULE_STDLIB_H
 #include <stddef.h>
-#include <stddef.h>
-#include <sys/wait.h>
-#include <sys/types.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -81,6 +78,7 @@
 #endif
 #endif
 #endif
+
 
 #define MB_CUR_MAX 1
 
@@ -191,6 +189,8 @@ long long int llabs(long long int n);
 div_t div(int number, int denom);
 ldiv_t ldiv(long int number, long int denom);
 lldiv_t lldiv(long long int number, long long int denom);
+typedef __SIZE_TYPE__ size_t;
+typedef __WCHAR_TYPE__ wchar_t;
 int mbtowc(wchar_t * pwc, char const * s, size_t n);
 __yasc_unimplemented("only mbtowc of the multibyte functions is written") int mblen(char const * s, size_t n);
 __yasc_unimplemented("only mbtowc of the multibyte functions is written") int wctomb(char * s, wchar_t wc);

@@ -22,8 +22,6 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_SYS_TIMES_H
 #define YASC_MODULE_SYS_TIMES_H
-#include <sys/_time.h>
-#include <sys/types.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented

@@ -24,17 +24,6 @@
 #define YASC_MODULE_STDINT_H
 #include <limits.h>
 
-#if __x86_64__
-typedef long int64_t;
-typedef unsigned long uint64_t;
-typedef long intptr_t;
-typedef unsigned long uintptr_t;
-#else
-typedef long long int64_t;
-typedef unsigned long long uint64_t;
-typedef int intptr_t;
-typedef unsigned int uintptr_t;
-#endif
 #define __STDC_VERSION_STDINT_H__ 202311L
 #define INT8_MIN (-127 - 1)
 #define INT16_MIN (-32767 - 1)
@@ -280,6 +269,17 @@ typedef int int32_t;
 typedef unsigned char uint8_t;
 typedef unsigned short uint16_t;
 typedef unsigned int uint32_t;
+#if __x86_64__
+typedef long int64_t;
+typedef unsigned long uint64_t;
+typedef long intptr_t;
+typedef unsigned long uintptr_t;
+#else
+typedef long long int64_t;
+typedef unsigned long long uint64_t;
+typedef int intptr_t;
+typedef unsigned int uintptr_t;
+#endif
 typedef int8_t int_least8_t;
 typedef int16_t int_least16_t;
 typedef int32_t int_least32_t;

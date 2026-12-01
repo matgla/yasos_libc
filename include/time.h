@@ -98,12 +98,6 @@
 #include <stddef.h>
 #include <endian.h>
 #include <sys/types.h>
-#include <stddef.h>
-#include <sys/types.h>
-#include <sys/_time.h>
-#include <sys/ucontext.h>
-#include <signal.h>
-#include <locale.h>
 #include <sys/time.h>
 
 /* attributes C compilers other than tcc may not know */

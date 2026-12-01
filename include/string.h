@@ -57,8 +57,6 @@
 #ifndef YASC_MODULE_STRING_H
 #define YASC_MODULE_STRING_H
 #include <stddef.h>
-#include <sys/_attrs.h>
-#include <locale.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_attr
@@ -84,10 +82,12 @@
 #endif
 
 
+
 #ifdef __YASC__
 #pragma yasc import string
 #else
 typedef unsigned char locale_t;
+typedef __SIZE_TYPE__ size_t;
 void * memcpy(void * dst, void const * src, size_t n) __attribute__((__nonnull__(1, 2)));
 void * mempcpy(void * dst, void const * src, size_t n) __attribute__((__nonnull__(1, 2)));
 void * memmove(void * dst, void const * src, size_t n) __attribute__((__nonnull__(1, 2)));

@@ -23,7 +23,6 @@
 #ifndef YASC_MODULE_NETDB_H
 #define YASC_MODULE_NETDB_H
 #include <sys/socket.h>
-#include <limits.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented

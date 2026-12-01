@@ -49,10 +49,6 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <endian.h>
-#include <limits.h>
-#include <stddef.h>
-#include <sys/types.h>
-#include <stdint.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented
@@ -70,11 +66,7 @@
 #endif
 #endif
 
-#if __x86_64__
-typedef long intptr_t;
-#else
-typedef int intptr_t;
-#endif
+
 
 #define SEEK_DATA 3
 #define SEEK_HOLE 4
@@ -617,12 +609,19 @@ typedef int intptr_t;
 #ifdef __YASC__
 #pragma yasc import unistd
 #else
+typedef unsigned int uint32_t;
+#if __x86_64__
+typedef long intptr_t;
+#else
+typedef int intptr_t;
+#endif
 typedef uint16_t gid_t;
 typedef uint16_t uid_t;
 typedef intptr_t ssize_t;
 typedef int32_t pid_t;
 typedef signed long off_t;
 typedef long long off64_t;
+typedef __SIZE_TYPE__ size_t;
 int close(int fd);
 ssize_t read(int fd, void * buf, size_t n);
 ssize_t write(int fd, void const * buf, size_t n);

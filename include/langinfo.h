@@ -43,7 +43,6 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_LANGINFO_H
 #define YASC_MODULE_LANGINFO_H
-#include <stddef.h>
 
 #define LC_NUMERIC 0
 #define LC_CTYPE 1

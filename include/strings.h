@@ -43,7 +43,6 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_STRINGS_H
 #define YASC_MODULE_STRINGS_H
-#include <stddef.h>
 
 
 

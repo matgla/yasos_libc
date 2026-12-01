@@ -89,12 +89,6 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_ARPA_INET_H
 #define YASC_MODULE_ARPA_INET_H
-#include <limits.h>
-#include <stddef.h>
-#include <sys/types.h>
-#include <netinet/in.h>
-#include <sys/uio.h>
-#include <stdint.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented

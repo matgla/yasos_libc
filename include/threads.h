@@ -32,7 +32,6 @@
 #include <stddef.h>
 #include <endian.h>
 #include <sys/types.h>
-#include <sys/_time.h>
 #include <time.h>
 
 /* attributes C compilers other than tcc may not know */
@@ -50,6 +49,7 @@
 #endif
 #endif
 #endif
+
 
 #define thrd_success 0
 #define thrd_busy 1
@@ -87,6 +87,32 @@
 #pragma yasc import threads
 #else
 typedef unsigned long pthread_t;
+typedef unsigned int pthread_key_t;
+#ifndef __yasc_def_sys_types_pthread_once
+#define __yasc_def_sys_types_pthread_once
+typedef struct pthread_once {
+  int __done;
+} pthread_once_t;
+#endif
+#ifndef __yasc_def_sys_types_pthread_mutex
+#define __yasc_def_sys_types_pthread_mutex
+typedef struct pthread_mutex {
+  long __data[6];
+} pthread_mutex_t;
+#endif
+#ifndef __yasc_def_sys_types_pthread_cond
+#define __yasc_def_sys_types_pthread_cond
+typedef struct pthread_cond {
+  long __data[4];
+} pthread_cond_t;
+#endif
+#ifndef __yasc_def_sys__time_timespec
+#define __yasc_def_sys__time_timespec
+struct timespec {
+  time_t tv_sec;
+  long tv_nsec;
+};
+#endif
 typedef pthread_t thrd_t;
 typedef int(* thrd_start_t) (void * arg);
 __yasc_unimplemented("threads are not written yet") int thrd_create(thrd_t * thr, thrd_start_t func, void * arg) __attribute__((__nonnull__(1, 2)));

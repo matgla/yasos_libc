@@ -29,8 +29,6 @@
 #ifndef YASC_MODULE_SYS_TIME_H
 #define YASC_MODULE_SYS_TIME_H
 #include <sys/_time.h>
-#include <sys/_time.h>
-#include <sys/types.h>
 
 
 #ifdef __YASC__

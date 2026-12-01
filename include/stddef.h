@@ -15,9 +15,6 @@
 #define _WINT_T
 #endif
 #define __STDC_VERSION_STDDEF_H__ 202311L
-#if defined ( __STDC_VERSION__ ) && __STDC_VERSION__ > 201710L
-typedef typeof (nullptr) nullptr_t;
-#endif
 
 #ifdef __YASC__
 #pragma yasc import stddef
@@ -32,6 +29,9 @@ typedef union {
   long long __ll;
   long double __ld;
 } max_align_t;
+#endif
+#if defined ( __STDC_VERSION__ ) && __STDC_VERSION__ > 201710L
+typedef typeof (nullptr) nullptr_t;
 #endif
 #endif
 

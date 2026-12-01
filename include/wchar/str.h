@@ -49,8 +49,6 @@
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_WCHAR_STR_H
 #define YASC_MODULE_WCHAR_STR_H
-#include <stddef.h>
-#include <sys/types.h>
 
 /* attributes C compilers other than tcc may not know */
 #ifndef __yasc_unimplemented

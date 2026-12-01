@@ -32,7 +32,6 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <endian.h>
-#include <limits.h>
 
 #ifdef __YASC__
 #pragma yasc import unistd.proc
