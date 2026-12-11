@@ -277,7 +277,7 @@ struct list {
   int head, tail, count;
 };
 
-void list_add(inout struct parser *ps, inout struct list *l, int n) {
+void list_add(struct parser *ps, inout struct list *l, int n) {
   if (l->count == 0)
     l->head = n;
   else
@@ -880,7 +880,7 @@ struct emitter {
 
 /* Jumps whose target is not known yet are chained through the field they
  * will hold (-1 ends the chain): patch_chain points each at TARGET. */
-void patch_x(inout struct emitter *e, int chain, int target) {
+void patch_x(struct emitter *e, int chain, int target) {
   while (chain >= 0) {
     const int next = e->code[chain].x;
     e->code[chain].x = target;
@@ -888,7 +888,7 @@ void patch_x(inout struct emitter *e, int chain, int target) {
   }
 }
 
-void patch_y(inout struct emitter *e, int chain, int target) {
+void patch_y(struct emitter *e, int chain, int target) {
   while (chain >= 0) {
     const int next = e->code[chain].y;
     e->code[chain].y = target;

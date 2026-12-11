@@ -44,16 +44,17 @@ export public {
      so not atomic against another user of the same open file */
   ssize_t pread(int view fd, ?out void buf[?n], size_t n, off_t offset);
   ssize_t pwrite(int view fd, void buf[?n], size_t n, off_t offset);
-  int pipe(out int fds[2]);
-  int pipe2(out int fds[2], int flags);
-  int dup(int fd);
-  int dup2(int fd, int fd2);
+  /* the two ends are the caller's to close; -1 in both on failure */
+  int pipe(out int ?owned(close) fds[2]);
+  int pipe2(out int ?owned(close) fds[2], int flags);
+  int ?owned(close) dup(int view fd);
+  int dup2(int view fd, int fd2);
   /* dup2 that may set FD_CLOEXEC (O_CLOEXEC in FLAGS; O_CLOFORK is accepted
      and does nothing); FD == FD2 is EINVAL */
-  int dup3(int fd, int fd2, int flags);
+  int dup3(int view fd, int fd2, int flags);
   /* close(); FLAG 0 or POSIX_CLOSE_RESTART, which mean the same here */
   int posix_close(int drop ?owned(close) fd, int flag);
-  int ftruncate(int fd, off_t length);
+  int ftruncate(int view fd, off_t length);
   @unimplemented("no record locks") int lockf(int fd, int cmd, off_t len);
 }
 
@@ -110,40 +111,51 @@ ssize_t pwrite(int view fd, void buf[?n], size_t n, off_t offset) {
   return put;
 }
 
-int pipe(out int fds[2]) {
+int pipe(out int ?owned(close) fds[2]) {
+  int ends[2] = {-1, -1};
   const pipe_context context = {
-      .fds = fds,
+      .fds = ends,
       .flags = 0,
   };
-  return trigger_syscall(sys_pipe, &context);
+  const int result = trigger_syscall(sys_pipe, &context);
+  /* The kernel's numbers are descriptors: unsafe() says this is where the two
+   * handles begin, as open() does for its one. */
+  fds[0] = unsafe(ends[0]);
+  fds[1] = unsafe(ends[1]);
+  return result;
 }
 
-int pipe2(out int fds[2], int flags) {
+int pipe2(out int ?owned(close) fds[2], int flags) {
+  int ends[2] = {-1, -1};
   const pipe_context context = {
-      .fds = fds,
+      .fds = ends,
       .flags = flags,
   };
-  return trigger_syscall(sys_pipe, &context);
+  const int result = trigger_syscall(sys_pipe, &context);
+  fds[0] = unsafe(ends[0]);
+  fds[1] = unsafe(ends[1]);
+  return result;
 }
 
-int dup(int fd) {
-  dup_context ctx = {.fd = fd, .newfd = -1};
-  return trigger_syscall(sys_dup, &ctx);
+int ?owned(close) dup(int view fd) {
+  dup_context ctx = {.fd = cast<as(int)>(fd), .newfd = -1};
+  /* a new descriptor: the caller's handle from here */
+  return unsafe(trigger_syscall(sys_dup, &ctx));
 }
 
-int dup2(int fd, int fd2) {
+int dup2(int view fd, int fd2) {
   /* a negative newfd asks the kernel for dup() */
   if (fd2 < 0) {
     errno = EBADF;
     return -1;
   }
-  dup_context ctx = {.fd = fd, .newfd = fd2};
+  dup_context ctx = {.fd = cast<as(int)>(fd), .newfd = fd2};
   return trigger_syscall(sys_dup, &ctx);
 }
 
-int dup3(int fd, int fd2, int flags) {
+int dup3(int view fd, int fd2, int flags) {
   /* O_CLOFORK has nothing to do here: no fork */
-  if (fd == fd2 || (flags & ~(O_CLOEXEC | O_CLOFORK))) {
+  if (cast<as(int)>(fd) == fd2 || (flags & ~(O_CLOEXEC | O_CLOFORK))) {
     errno = EINVAL;
     return -1;
   }
@@ -158,9 +170,9 @@ int posix_close(int drop ?owned(close) fd, int flag) {
   return close(fd);
 }
 
-int ftruncate(int fd, off_t length) {
+int ftruncate(int view fd, off_t length) {
   ftruncate_context context = {
-      .fd = fd,
+      .fd = cast<as(int)>(fd),
       .length = length,
   };
   return trigger_syscall(sys_ftruncate, &context);

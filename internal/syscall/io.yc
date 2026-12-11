@@ -24,7 +24,10 @@ export private {
   /* Open descriptors: read, write, seek, control, poll, pipe, dup, truncate. */
 
   import internal.syscall.core *;
-  import poll: pollfd, nfds_t;
+  /* poll's struct (one type, C 6.2.7): its module is not loaded, so nor are
+     the clock constants it imports, which a test built over another libc's
+     <time.h> defines its own way */
+  struct pollfd;
 
   typedef struct read_context {
     int fd;
@@ -80,7 +83,7 @@ export private {
    * back through it in place, the same shape `sys_read` uses for its buffer. */
   typedef struct poll_context {
     struct pollfd *?fds; /* null with nfds 0: poll as a sleep */
-    nfds_t nfds;
+    unsigned int nfds; /* poll's nfds_t */
     int timeout;
   } poll_context;
 }

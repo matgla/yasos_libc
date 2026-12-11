@@ -33,7 +33,7 @@
 #include "../include/netdb.h"
 
 int sut_getaddrinfo(char *?node, char *?service, struct addrinfo *?hints,
-                    out struct addrinfo *?owned(freeaddrinfo) *res);
+                    out struct addrinfo *?owned(sut_freeaddrinfo) *res);
 void sut_freeaddrinfo(drop struct addrinfo *?owned res);
 const char *borrows(static) sut_gai_strerror(int errcode);
 int sut_getnameinfo(struct sockaddr *?sa, socklen_t salen, char *?node,
@@ -96,14 +96,16 @@ UTEST(netdb, an_answer_that_is_not_a_code_still_names_something) {
 }
 
 UTEST(netdb, nothing_resolves) {
-  struct addrinfo *?owned(freeaddrinfo) found = nullptr;
+  struct addrinfo *?owned(sut_freeaddrinfo) found = nullptr;
+  defer sut_freeaddrinfo(found); /* the asserts return early: release on every path */
   ASSERT_EQ(EAI_NONAME, sut_getaddrinfo("127.0.0.1", nullptr, nullptr, &found));
   ASSERT_TRUE(found == nullptr); /* no list was handed back */
 }
 
 UTEST(netdb, the_hints_are_ignored) {
   struct addrinfo hints = {0};
-  struct addrinfo *?owned(freeaddrinfo) found = nullptr;
+  struct addrinfo *?owned(sut_freeaddrinfo) found = nullptr;
+  defer sut_freeaddrinfo(found); /* the asserts return early: release on every path */
   ASSERT_EQ(EAI_NONAME, sut_getaddrinfo("any.node", "service", &hints, &found));
   ASSERT_TRUE(found == nullptr);
 }

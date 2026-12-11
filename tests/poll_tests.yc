@@ -40,12 +40,8 @@
 
 extern int sut_errno;
 
-/* sys_poll's arguments as the kernel reads them; poll.yc keeps its copy private. */
-typedef struct poll_context {
-  struct pollfd *?fds;
-  nfds_t nfds;
-  int timeout;
-} poll_context;
+/* sys_poll's arguments, poll_context, come with syscalls_stub.h
+ * (internal.syscall.io). */
 
 int sut_poll(inout struct pollfd *ufds, unsigned int nfds, int timeout);
 int sut_ppoll(inout struct pollfd *?ufds, unsigned int nfds,

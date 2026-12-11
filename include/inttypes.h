@@ -444,22 +444,22 @@ typedef struct {
 __yasc_unimplemented("imaxabs is not written yet: use llabs") intmax_t imaxabs(intmax_t j);
 __yasc_unimplemented("imaxdiv is not written yet: use lldiv") imaxdiv_t imaxdiv(intmax_t numer, intmax_t denom);
 __yasc_unimplemented("strtoimax is not written yet: use strtoll") intmax_t strtoimax(char const * nptr, char * * endptr, int base) __attribute__((__nonnull__(1)));
-#if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
+#if __STDC_VERSION__ > 201710L && !defined(__cplusplus)
 __yasc_unimplemented("strtoimax is not written yet: use strtoll") intmax_t __yasc_cg_strtoimax(char const * nptr, const char * * endptr, int base) __asm__("strtoimax");
 #define strtoimax(nptr, endptr, base) _Generic((endptr), const char * *: __yasc_cg_strtoimax, default: strtoimax)(nptr, endptr, base)
 #endif
 __yasc_unimplemented("strtoumax is not written yet: use strtoull") uintmax_t strtoumax(char const * nptr, char * * endptr, int base) __attribute__((__nonnull__(1)));
-#if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
+#if __STDC_VERSION__ > 201710L && !defined(__cplusplus)
 __yasc_unimplemented("strtoumax is not written yet: use strtoull") uintmax_t __yasc_cg_strtoumax(char const * nptr, const char * * endptr, int base) __asm__("strtoumax");
 #define strtoumax(nptr, endptr, base) _Generic((endptr), const char * *: __yasc_cg_strtoumax, default: strtoumax)(nptr, endptr, base)
 #endif
 __yasc_unimplemented("wide-string conversions are not written yet") intmax_t wcstoimax(wchar_t const * nptr, wchar_t * * endptr, int base) __attribute__((__nonnull__(1)));
-#if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
+#if __STDC_VERSION__ > 201710L && !defined(__cplusplus)
 __yasc_unimplemented("wide-string conversions are not written yet") intmax_t __yasc_cg_wcstoimax(wchar_t const * nptr, const wchar_t * * endptr, int base) __asm__("wcstoimax");
 #define wcstoimax(nptr, endptr, base) _Generic((endptr), const wchar_t * *: __yasc_cg_wcstoimax, default: wcstoimax)(nptr, endptr, base)
 #endif
 __yasc_unimplemented("wide-string conversions are not written yet") uintmax_t wcstoumax(wchar_t const * nptr, wchar_t * * endptr, int base) __attribute__((__nonnull__(1)));
-#if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
+#if __STDC_VERSION__ > 201710L && !defined(__cplusplus)
 __yasc_unimplemented("wide-string conversions are not written yet") uintmax_t __yasc_cg_wcstoumax(wchar_t const * nptr, const wchar_t * * endptr, int base) __asm__("wcstoumax");
 #define wcstoumax(nptr, endptr, base) _Generic((endptr), const wchar_t * *: __yasc_cg_wcstoumax, default: wcstoumax)(nptr, endptr, base)
 #endif

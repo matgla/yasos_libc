@@ -24,19 +24,10 @@
 #define YASC_MODULE_INTERNAL_SYSCALL_IO_H
 #include <private/internal/syscall/__core.h>
 
-
 #ifdef __YASC__
 #pragma yasc import internal.syscall.io
 #else
-#ifndef __yasc_def_poll_pollfd
-#define __yasc_def_poll_pollfd
-struct pollfd {
-  int fd;
-  short events;
-  short revents;
-};
-#endif
-typedef unsigned int nfds_t;
+struct pollfd;
 #ifndef __yasc_def_internal_syscall_io_read_context
 #define __yasc_def_internal_syscall_io_read_context
 typedef struct read_context {
@@ -106,7 +97,7 @@ typedef struct ftruncate_context {
 #define __yasc_def_internal_syscall_io_poll_context
 typedef struct poll_context {
   struct pollfd * fds;
-  nfds_t nfds;
+  unsigned int nfds;
   int timeout;
 } poll_context;
 #endif

@@ -217,37 +217,37 @@ int wcwidth(wchar_t wc);
 __yasc_unimplemented("wide strings are not written yet") int wcswidth(wchar_t const s[], size_t n);
 __yasc_unimplemented("use strftime and convert the result") size_t wcsftime(wchar_t s[], size_t n, wchar_t const * format, struct tm const * timeptr) __attribute__((__nonnull__(1, 3, 4)));
 __yasc_unimplemented("wide-string conversions are not written yet") long wcstol(wchar_t const * nptr, wchar_t * * endptr, int base) __attribute__((__nonnull__(1)));
-#if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
+#if __STDC_VERSION__ > 201710L && !defined(__cplusplus)
 __yasc_unimplemented("wide-string conversions are not written yet") long __yasc_cg_wcstol(wchar_t const * nptr, const wchar_t * * endptr, int base) __asm__("wcstol");
 #define wcstol(nptr, endptr, base) _Generic((endptr), const wchar_t * *: __yasc_cg_wcstol, default: wcstol)(nptr, endptr, base)
 #endif
 __yasc_unimplemented("wide-string conversions are not written yet") long long wcstoll(wchar_t const * nptr, wchar_t * * endptr, int base) __attribute__((__nonnull__(1)));
-#if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
+#if __STDC_VERSION__ > 201710L && !defined(__cplusplus)
 __yasc_unimplemented("wide-string conversions are not written yet") long long __yasc_cg_wcstoll(wchar_t const * nptr, const wchar_t * * endptr, int base) __asm__("wcstoll");
 #define wcstoll(nptr, endptr, base) _Generic((endptr), const wchar_t * *: __yasc_cg_wcstoll, default: wcstoll)(nptr, endptr, base)
 #endif
 __yasc_unimplemented("wide-string conversions are not written yet") unsigned long wcstoul(wchar_t const * nptr, wchar_t * * endptr, int base) __attribute__((__nonnull__(1)));
-#if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
+#if __STDC_VERSION__ > 201710L && !defined(__cplusplus)
 __yasc_unimplemented("wide-string conversions are not written yet") unsigned long __yasc_cg_wcstoul(wchar_t const * nptr, const wchar_t * * endptr, int base) __asm__("wcstoul");
 #define wcstoul(nptr, endptr, base) _Generic((endptr), const wchar_t * *: __yasc_cg_wcstoul, default: wcstoul)(nptr, endptr, base)
 #endif
 __yasc_unimplemented("wide-string conversions are not written yet") unsigned long long wcstoull(wchar_t const * nptr, wchar_t * * endptr, int base) __attribute__((__nonnull__(1)));
-#if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
+#if __STDC_VERSION__ > 201710L && !defined(__cplusplus)
 __yasc_unimplemented("wide-string conversions are not written yet") unsigned long long __yasc_cg_wcstoull(wchar_t const * nptr, const wchar_t * * endptr, int base) __asm__("wcstoull");
 #define wcstoull(nptr, endptr, base) _Generic((endptr), const wchar_t * *: __yasc_cg_wcstoull, default: wcstoull)(nptr, endptr, base)
 #endif
 __yasc_unimplemented("wide-string conversions are not written yet") double wcstod(wchar_t const * nptr, wchar_t * * endptr) __attribute__((__nonnull__(1)));
-#if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
+#if __STDC_VERSION__ > 201710L && !defined(__cplusplus)
 __yasc_unimplemented("wide-string conversions are not written yet") double __yasc_cg_wcstod(wchar_t const * nptr, const wchar_t * * endptr) __asm__("wcstod");
 #define wcstod(nptr, endptr) _Generic((endptr), const wchar_t * *: __yasc_cg_wcstod, default: wcstod)(nptr, endptr)
 #endif
 __yasc_unimplemented("wide-string conversions are not written yet") float wcstof(wchar_t const * nptr, wchar_t * * endptr) __attribute__((__nonnull__(1)));
-#if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
+#if __STDC_VERSION__ > 201710L && !defined(__cplusplus)
 __yasc_unimplemented("wide-string conversions are not written yet") float __yasc_cg_wcstof(wchar_t const * nptr, const wchar_t * * endptr) __asm__("wcstof");
 #define wcstof(nptr, endptr) _Generic((endptr), const wchar_t * *: __yasc_cg_wcstof, default: wcstof)(nptr, endptr)
 #endif
 __yasc_unimplemented("wide-string conversions are not written yet") long double wcstold(wchar_t const * nptr, wchar_t * * endptr) __attribute__((__nonnull__(1)));
-#if __STDC_VERSION__ >= 202311L && !defined(__cplusplus)
+#if __STDC_VERSION__ > 201710L && !defined(__cplusplus)
 __yasc_unimplemented("wide-string conversions are not written yet") long double __yasc_cg_wcstold(wchar_t const * nptr, const wchar_t * * endptr) __asm__("wcstold");
 #define wcstold(nptr, endptr) _Generic((endptr), const wchar_t * *: __yasc_cg_wcstold, default: wcstold)(nptr, endptr)
 #endif

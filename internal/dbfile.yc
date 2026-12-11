@@ -123,11 +123,11 @@ int __db_next_line(inout struct db_file *db) {
     const char c = db->chunk[db->pos++];
     if (c == '\n')
       break;
-    if (!room(db, len))
+    if (!room(db, len) || db->line == nullptr)
       return -ENOMEM;
     db->line[len++] = c;
   }
-  if (!room(db, len))
+  if (!room(db, len) || db->line == nullptr)
     return -ENOMEM;
   db->line[len] = '\0';
   return 1;

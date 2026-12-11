@@ -353,8 +353,11 @@ UTEST(stdlib, other_stubs) {
 }
 
 /* system() reaches vfork(): syscalls_stub.c's stand-in, which fails unless a
- * test says otherwise */
+ * test says otherwise -- spawn_tests.yc, run before, leaves it on the child
+ * path, so a test here sets it back */
 extern int test_vfork_calls;
+extern int test_vfork_result;
+extern int test_vfork_errno;
 
 static int order;
 
@@ -411,6 +414,8 @@ UTEST(stdlib, _Exit_runs_nothing) {
 UTEST(stdlib, system_null_says_there_is_a_shell) {
   reset();
   test_vfork_calls = 0;
+  test_vfork_result = -1;
+  test_vfork_errno = 0;
   ASSERT_NE(0, sut_system(nullptr));
   ASSERT_EQ(0, test_vfork_calls);
   ASSERT_EQ(0, calls);
