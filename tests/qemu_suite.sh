@@ -165,7 +165,11 @@ for t in "$here"/*_tests.yc; do
       threads_tests.yc | uchar_tests.yc | utmpx_tests.yc | utime_tests.yc | time_tests.yc | \
       netinet_in_tests.yc | arpa_inet_tests.yc | sys_*_tests.yc) inc="-I$libc/include" ;;
   esac
-  compile "$b (yasc)" $inc $yasc_cflags -fmodule-dir="$out/modules" -c "$t" -o "$out/${b%.yc}.o"
+  # setjmp_tests.yc names s16-s31 and FPSCR in its asm: built for the FPU that
+  # arm/setjmp.yc above saves
+  fpu=
+  case $b in setjmp_tests.yc) fpu="-mfloat-abi=softfp -mfpu=fpv5-sp-d16" ;; esac
+  compile "$b (yasc)" $inc $yasc_cflags $fpu -fmodule-dir="$out/modules" -c "$t" -o "$out/${b%.yc}.o"
   own="$own $out/${b%.yc}.o"
 done
 for t in "$here"/*_tests.c; do
