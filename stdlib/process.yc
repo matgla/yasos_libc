@@ -170,11 +170,11 @@ void __libc_finalize_and_exit(int status) {
       unsigned int *tbl = cast<ptr(unsigned int *)>(ft);
       unsigned int init_count = tbl[0];
       unsigned int fini_count = tbl[1];
+      auto fini_funcs =
+          cast<ptr(void (**view)(void))>(&tbl[2 + init_count]);
       for (unsigned int i = fini_count; i > 0;) {
         --i;
-        void (*fn)(void) =
-            unsafe_cast<fn(void (*)(void))>(&tbl[2 + init_count + i]);
-        __call_with_got(fn, __yasos_fini_got);
+        __call_with_got(fini_funcs[i], __yasos_fini_got);
       }
     }
   }
