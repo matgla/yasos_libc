@@ -1,0 +1,49 @@
+# <netinet/in.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/netinet_in.h.html
+in_port_t
+in_addr_t
+sa_family_t
+uint8_t
+uint32_t
+struct in_addr
+struct sockaddr_in
+struct in6_addr                 # [IP6]
+struct sockaddr_in6             # [IP6]
+struct ipv6_mreq                # [IP6]
+IPPROTO_IP
+IPPROTO_IPV6
+IPPROTO_ICMP
+IPPROTO_RAW
+IPPROTO_TCP
+IPPROTO_UDP
+INADDR_ANY
+INADDR_BROADCAST
+INET_ADDRSTRLEN
+INET6_ADDRSTRLEN                # [IP6]
+IPV6_JOIN_GROUP                 # [IP6]
+IPV6_LEAVE_GROUP                # [IP6]
+IPV6_MULTICAST_HOPS             # [IP6]
+IPV6_MULTICAST_IF               # [IP6]
+IPV6_MULTICAST_LOOP             # [IP6]
+IPV6_UNICAST_HOPS               # [IP6]
+IPV6_V6ONLY                     # [IP6]
+IN6_IS_ADDR_UNSPECIFIED         # [IP6]
+IN6_IS_ADDR_LOOPBACK            # [IP6]
+IN6_IS_ADDR_MULTICAST           # [IP6]
+IN6_IS_ADDR_LINKLOCAL           # [IP6]
+IN6_IS_ADDR_SITELOCAL           # [IP6]
+IN6_IS_ADDR_V4MAPPED            # [IP6]
+IN6_IS_ADDR_V4COMPAT            # [IP6]
+IN6_IS_ADDR_MC_NODELOCAL        # [IP6]
+IN6_IS_ADDR_MC_LINKLOCAL        # [IP6]
+IN6_IS_ADDR_MC_SITELOCAL        # [IP6]
+IN6_IS_ADDR_MC_ORGLOCAL         # [IP6]
+IN6_IS_ADDR_MC_GLOBAL           # [IP6]
+in6addr_any
+in6addr_loopback
+IN6ADDR_ANY_INIT                # [IP6]
+IN6ADDR_LOOPBACK_INIT           # [IP6]
+htonl
+htons
+ntohl
+ntohs

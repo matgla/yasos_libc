@@ -1,0 +1,95 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module threads.thread;
+
+/* Threads of <threads.h> (C17 7.26, POSIX.1-2024), and the results every
+ * <threads.h> function returns.  There is one thread, the process's:
+ * thrd_current, thrd_equal, thrd_yield and thrd_exit work, the rest are stubs
+ * returning thrd_error (thrd_sleep: -2).
+ * A part of the `threads` umbrella (threads.yc), whose C header holds it. */
+export public {
+  import sys.types: pthread_t;
+  import sys._time: timespec;
+
+  typedef pthread_t thrd_t;
+  typedef int (*thrd_start_t)(inout void *?arg);
+
+  /* results */
+  constexpr int thrd_success = 0;
+  constexpr int thrd_busy = 1;
+  constexpr int thrd_error = 2;
+  constexpr int thrd_nomem = 3;
+  constexpr int thrd_timedout = 4;
+
+  /* --- threads --- */
+  @unimplemented("threads are not written yet")
+  int thrd_create(?out thrd_t *thr, thrd_start_t func, inout void *?arg);
+  thrd_t thrd_current(void);
+  @unimplemented("threads are not written yet")
+  int thrd_detach(thrd_t thr);
+  int thrd_equal(thrd_t thr0, thrd_t thr1);
+  @noreturn void thrd_exit(int res);
+  @unimplemented("threads are not written yet")
+  int thrd_join(thrd_t thr, ?out int *?res);
+  @unimplemented("threads are not written yet")
+  int thrd_sleep(struct timespec *duration,
+                 ?out struct timespec *?remaining);
+  void thrd_yield(void);
+}
+
+import stdlib.process: exit;
+
+int thrd_create(?out thrd_t *thr, thrd_start_t func, inout void *?arg) {
+  unused(thr, func, arg);
+  return thrd_error;
+}
+
+thrd_t thrd_current(void) {
+  return 1; /* the one thread there is, as pthread_self() */
+}
+
+int thrd_detach(thrd_t thr) {
+  unused(thr);
+  return thrd_error;
+}
+
+int thrd_equal(thrd_t thr0, thrd_t thr1) {
+  return thr0 == thr1;
+}
+
+@noreturn void thrd_exit(int res) {
+  unused(res);
+  exit(0); /* the last thread ends the process with EXIT_SUCCESS */
+}
+
+int thrd_join(thrd_t thr, ?out int *?res) {
+  unused(thr, res);
+  return thrd_error;
+}
+
+int thrd_sleep(struct timespec *duration,
+               ?out struct timespec *?remaining) {
+  unused(duration, remaining);
+  return -2;
+}
+
+void thrd_yield(void) {
+}

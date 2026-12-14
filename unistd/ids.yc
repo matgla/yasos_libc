@@ -1,0 +1,181 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module unistd.ids;
+
+/* Users and groups of <unistd.h> (POSIX.1-2024): the real and effective ids,
+ * supplementary groups, the login name.  A part of the `unistd` umbrella
+ * (unistd.yc), whose C header holds it.  The kernel keeps no saved ids: the
+ * calls that set them are stubs marked @unimplemented. */
+
+export public {
+  import stddef: size_t;
+  import sys.types: gid_t, uid_t;
+
+  uid_t getuid(void);
+  uid_t geteuid(void);
+  gid_t getgid(void);
+  gid_t getegid(void);
+  /* the saved id is the effective one: the kernel keeps no third */
+  int getresuid(out uid_t *ruid, out uid_t *euid, out uid_t *suid);
+  int getresgid(out gid_t *rgid, out gid_t *egid, out gid_t *sgid);
+  int setuid(uid_t uid);
+  int seteuid(uid_t uid);
+  int setgid(gid_t gid);
+  int setegid(gid_t gid);
+  @unimplemented("the kernel keeps no saved ids") int setreuid(uid_t ruid,
+                                                               uid_t euid);
+  @unimplemented("the kernel keeps no saved ids") int setregid(gid_t rgid,
+                                                               gid_t egid);
+  @unimplemented("the kernel keeps no saved ids")
+  int setresuid(uid_t ruid, uid_t euid, uid_t suid);
+  @unimplemented("the kernel keeps no saved ids")
+  int setresgid(gid_t rgid, gid_t egid, gid_t sgid);
+  int getgroups(int size, ?out gid_t *?list);
+  char *?borrows(static) getlogin(void);
+  /* ERANGE: SIZE does not hold the name and its NUL */
+  int getlogin_r(?out char name[size], size_t size);
+}
+
+import string.mem: memcpy;
+import string.str: strlen;
+import internal.syscall *;
+
+import errno *;
+
+uid_t geteuid(void) {
+  return cast<trunc(unsigned short)>(trigger_syscall(sys_geteuid, nullptr));
+}
+
+uid_t getuid(void) {
+  return cast<trunc(unsigned short)>(trigger_syscall(sys_getuid, nullptr));
+}
+
+int set_user_id(int number, uid_t uid) {
+  const uid_t none = cast<trunc(unsigned short)>(-1);
+  if (uid == none) {
+    errno = EINVAL;
+    return -1;
+  }
+  const setuid_context context = {.uid = uid};
+  return trigger_syscall(number, &context);
+}
+
+int setuid(uid_t uid) {
+  return set_user_id(sys_setuid, uid);
+}
+
+int seteuid(uid_t uid) {
+  return set_user_id(sys_seteuid, uid);
+}
+
+/* POSIX: getgid/getegid cannot fail -- 0 while the kernel has no ids */
+gid_t group_id(int number) {
+  const int saved = errno;
+  errno = 0;
+  const int gid = trigger_syscall(number, nullptr);
+  const int failed = errno != 0;
+  errno = saved;
+  const gid_t answer = cast<trunc(unsigned short)>(gid);
+  return failed ? 0 : answer;
+}
+
+gid_t getgid(void) {
+  return group_id(sys_getgid);
+}
+
+gid_t getegid(void) {
+  return group_id(sys_getegid);
+}
+
+int set_group_id(int number, gid_t gid) {
+  const gid_t none = cast<trunc(unsigned short)>(-1);
+  if (gid == none) {
+    errno = EINVAL;
+    return -1;
+  }
+  const setgid_context context = {.gid = gid};
+  return trigger_syscall(number, &context);
+}
+
+int setgid(gid_t gid) {
+  return set_group_id(sys_setgid, gid);
+}
+
+int setegid(gid_t gid) {
+  return set_group_id(sys_setegid, gid);
+}
+
+int getresuid(out uid_t *ruid, out uid_t *euid, out uid_t *suid) {
+  *ruid = getuid();
+  *euid = geteuid();
+  *suid = geteuid();
+  return 0;
+}
+
+int getresgid(out gid_t *rgid, out gid_t *egid, out gid_t *sgid) {
+  *rgid = getgid();
+  *egid = getegid();
+  *sgid = getegid();
+  return 0;
+}
+
+int setreuid(uid_t ruid, uid_t euid) {
+  unused(ruid, euid);
+  errno = ENOSYS;
+  return -1;
+}
+
+int setregid(gid_t rgid, gid_t egid) {
+  unused(rgid, egid);
+  errno = ENOSYS;
+  return -1;
+}
+
+int setresuid(uid_t ruid, uid_t euid, uid_t suid) {
+  unused(ruid, euid, suid);
+  errno = ENOSYS;
+  return -1;
+}
+
+int setresgid(gid_t rgid, gid_t egid, gid_t sgid) {
+  unused(rgid, egid, sgid);
+  errno = ENOSYS;
+  return -1;
+}
+
+int getgroups(int size, ?out gid_t *?list) {
+  if (size < 0 || (size > 0 && list == nullptr)) {
+    errno = EINVAL;
+    return -1;
+  }
+  const getgroups_context context =
+      {.size = size, .list = size ? list : nullptr};
+  const int saved = errno;
+  errno = 0;
+  const int n = trigger_syscall(sys_getgroups, &context);
+  if (errno == ENOSYS) {
+    errno = saved;
+    return 0;
+  }
+  if (errno == 0)
+    errno = saved;
+  return n;
+}
+
+char login_[8] = {'r', 'o', 'o', 't', '\0'};
+
+char *?borrows(static) getlogin(void) {
+  return login_;
+}
+
+/* POSIX: the error number is the result, errno is left alone */
+int getlogin_r(?out char name[size], size_t size) {
+  const size_t need = strlen(login_) + 1;
+  if (size < need)
+    return ERANGE;
+  @discard(memcpy(name, login_, need));
+  return 0;
+}

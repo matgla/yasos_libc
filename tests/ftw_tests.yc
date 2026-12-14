@@ -1,0 +1,73 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* <ftw.h> (POSIX.1-2024, XSI): ftw.yc, run by
+ * `make qemu` on QEMU.  nftw is not written yet: the @unimplemented stub
+ * answers -1 with ENOSYS, never calls its callback and makes no supervisor
+ * call.  Built against libc's headers, for its struct stat. */
+
+#include "utest.h"
+#include "syscalls_stub.h"
+
+#include <ftw.h>
+
+extern int sut_errno;
+
+/* ftw.yc's declarations with the symbols the suite links against, without
+ * @unimplemented: the suite builds with -Werror */
+int sut_nftw(char *path,
+             int (*fn)(char *path, struct stat *sb, int typeflag,
+                       inout struct FTW *ftwbuf),
+             int fd_limit, int flags);
+
+#define LIBC_ENOSYS 38
+
+static int visits;
+
+static int count_nftw(char *path, struct stat *sb, int typeflag,
+                      inout struct FTW *ftwbuf) {
+  unused(path, sb, typeflag, ftwbuf);
+  ++visits;
+  return 0;
+}
+
+static void reset(void) {
+  RESET_FAKE(trigger_supervisor_call);
+  sut_errno = 0;
+  visits = 0;
+}
+
+UTEST(ftw, nftw_is_not_written) {
+  reset();
+  ASSERT_EQ(-1, sut_nftw("/", count_nftw, 4, 0));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(0, visits);
+  ASSERT_EQ(0, (int)trigger_supervisor_call_fake.call_count);
+}
+
+UTEST(ftw, nftw_refuses_every_flag) {
+  reset();
+  ASSERT_EQ(-1, sut_nftw("", count_nftw, 0,
+                         FTW_PHYS | FTW_MOUNT | FTW_CHDIR | FTW_DEPTH |
+                         FTW_XDEV));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(0, visits);
+  ASSERT_EQ(0, (int)trigger_supervisor_call_fake.call_count);
+}

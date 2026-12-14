@@ -1,0 +1,87 @@
+/* <strings.h> comparisons without regard to case. The expected magnitudes are
+ * glibc's exact differences, checked one call at a time; callers are only
+ * promised the sign. */
+
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+#include "utest.h"
+
+int sut_strcasecmp(char *s1, char *s2);
+int sut_strncasecmp(char *s1, char *s2, size_t n);
+
+/* libc's locale_t (locale.yc), named by hand: this test builds
+ * against newlib's headers. */
+typedef unsigned char sut_locale_t;
+int sut_strcasecmp_l(char *s1, char *s2, sut_locale_t locale);
+int sut_strncasecmp_l(char *s1, char *s2, size_t n, sut_locale_t locale);
+
+UTEST(strings, case_alone_never_decides) {
+  ASSERT_EQ(0, sut_strcasecmp("abc", "abc"));
+  ASSERT_EQ(0, sut_strcasecmp("aBc", "AbC"));
+  ASSERT_EQ(0, sut_strcasecmp("", ""));
+  ASSERT_EQ(0, sut_strncasecmp("Get", "get", 3));
+}
+
+UTEST(strings, the_difference_at_the_first_character_that_differs) {
+  ASSERT_EQ(-1, sut_strcasecmp("abc", "abd"));
+  ASSERT_EQ(1, sut_strcasecmp("ABD", "abc"));
+  ASSERT_EQ(-1, sut_strncasecmp("abc", "abd", 3));
+  ASSERT_EQ(-97, sut_strcasecmp("", "a"));
+  ASSERT_EQ(97, sut_strcasecmp("a", ""));
+}
+
+UTEST(strings, a_prefix_is_the_smaller_string) {
+  ASSERT_EQ(-99, sut_strcasecmp("ab", "abc"));
+  ASSERT_EQ(99, sut_strcasecmp("abc", "ab"));
+  ASSERT_EQ(-97, sut_strcasecmp("Get", "getAll"));
+  ASSERT_EQ(-99, sut_strncasecmp("ab", "abc", 3));
+  ASSERT_EQ(-97, sut_strncasecmp("Get", "getAll", 4));
+}
+
+UTEST(strings, a_bound_stops_before_the_difference) {
+  ASSERT_EQ(0, sut_strncasecmp("abc", "abd", 2));
+  ASSERT_EQ(0, sut_strncasecmp("ab", "abc", 2));
+  ASSERT_EQ(0, sut_strncasecmp("Get", "getAll", 3));
+  ASSERT_EQ(0, sut_strncasecmp("something", "anything", 0));
+  ASSERT_EQ(-99, sut_strncasecmp("ab", "abc", 1000));
+}
+
+UTEST(strings, high_bytes_are_unsigned_and_never_folded) {
+  ASSERT_EQ(158, sut_strncasecmp("\xff", "a", 2));
+  ASSERT_EQ(-158, sut_strncasecmp("a", "\xff", 2));
+  /* no byte above 0x7f is a letter here: its value decides as it stands */
+  ASSERT_EQ(-2, sut_strcasecmp("\xc8", "\xca"));
+  ASSERT_EQ(-32, sut_strcasecmp("\xc4", "\xe4"));
+  /* an ASCII letter folds, the high byte beside it does not: 0xff - 0xfe */
+  ASSERT_EQ(1, sut_strncasecmp("A\xff", "a\xfe", 2));
+}
+
+UTEST(strings, the_locale_forms_answer_as_the_plain_ones) {
+  ASSERT_EQ(0, sut_strcasecmp_l("aBc", "AbC", 0));
+  ASSERT_EQ(-1, sut_strcasecmp_l("abc", "abd", 0));
+  ASSERT_EQ(-99, sut_strcasecmp_l("ab", "abc", 0));
+  ASSERT_EQ(99, sut_strcasecmp_l("abc", "ab", 0));
+  ASSERT_EQ(158, sut_strcasecmp_l("\xff", "a", 0));
+  ASSERT_EQ(0, sut_strncasecmp_l("ABC", "abc", 3, 0));
+  ASSERT_EQ(-99, sut_strncasecmp_l("ab", "abc", 3, 0));
+  ASSERT_EQ(0, sut_strncasecmp_l("abc", "abd", 2, 0));
+  ASSERT_EQ(158, sut_strncasecmp_l("\xff", "a", 2, 0));
+}

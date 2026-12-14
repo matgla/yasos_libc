@@ -1,0 +1,135 @@
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module wchar.conv;
+
+/* Multibyte and wide character conversion of <wchar.h> (POSIX.1-2024).  The
+ * only locale is the single-byte C locale.  A part of the `wchar` umbrella
+ * (wchar.yc), whose C header holds it. */
+
+export public {
+  import stddef: size_t, wchar_t, wint_t;
+  import wchar.types: mbstate_t;
+
+  /* --- single characters --- */
+  @unimplemented("only wcrtomb of the multibyte conversions is written")
+  wint_t btowc(int c);
+  @unimplemented("only wcrtomb of the multibyte conversions is written")
+  int wctob(wint_t c);
+  @unimplemented("only wcrtomb of the multibyte conversions is written")
+  int mbsinit(mbstate_t *?ps);
+  @unimplemented("only wcrtomb of the multibyte conversions is written")
+  size_t mbrlen(char *?s, size_t n, inout mbstate_t *?ps);
+  @unimplemented("only wcrtomb of the multibyte conversions is written")
+  size_t mbrtowc(?out wchar_t *?pwc, char *?s, size_t n,
+                 inout mbstate_t *?ps);
+
+  /* the bytes of WC at S (1), or -1 (EILSEQ) when it is no byte; S null: 1 */
+  size_t wcrtomb(?out char *?s, wchar_t wc, inout mbstate_t *?ps);
+
+  /* --- strings --- */
+  @unimplemented("only wcrtomb of the multibyte conversions is written")
+  size_t mbsrtowcs(?out wchar_t dst[?len], inout const char *?view *src,
+                   size_t len, inout mbstate_t *?ps);
+  @unimplemented("only wcrtomb of the multibyte conversions is written")
+  size_t mbsnrtowcs(?out wchar_t dst[?len], inout const char *?view *src,
+                    size_t nmc, size_t len, inout mbstate_t *?ps);
+  @unimplemented("only wcrtomb of the multibyte conversions is written")
+  size_t wcsrtombs(?out char dst[?len], inout const wchar_t *?view *src,
+                   size_t len, inout mbstate_t *?ps);
+  @unimplemented("only wcrtomb of the multibyte conversions is written")
+  size_t wcsnrtombs(?out char dst[?len], inout const wchar_t *?view *src,
+                    size_t nwc, size_t len, inout mbstate_t *?ps);
+}
+
+import errno: errno, EILSEQ, ENOSYS;
+import stdint: SIZE_MAX;
+import wchar.types: WEOF;
+
+size_t wcrtomb(?out char *?s, wchar_t wc, inout mbstate_t *?ps) {
+  unused(ps); /* no shift states */
+  if (!s)
+    return 1;
+  if (wc < 0 || wc > 0xff) {
+    errno = EILSEQ;
+    return SIZE_MAX; /* (size_t)-1 */
+  }
+  *s = cast<trunc(char)>(wc);
+  return 1;
+}
+
+wint_t btowc(int c) {
+  unused(c);
+  errno = ENOSYS;
+  return WEOF;
+}
+
+int wctob(wint_t c) {
+  unused(c);
+  errno = ENOSYS;
+  return -1 /* EOF */;
+}
+
+int mbsinit(mbstate_t *?ps) {
+  unused(ps);
+  errno = ENOSYS;
+  return 0;
+}
+
+size_t mbrlen(char *?s, size_t n, inout mbstate_t *?ps) {
+  unused(s, n, ps);
+  errno = ENOSYS;
+  return SIZE_MAX;
+}
+
+size_t mbrtowc(?out wchar_t *?pwc, char *?s, size_t n,
+               inout mbstate_t *?ps) {
+  unused(pwc, s, n, ps);
+  errno = ENOSYS;
+  return SIZE_MAX;
+}
+
+size_t mbsrtowcs(?out wchar_t dst[?len], inout const char *?view *src,
+                 size_t len, inout mbstate_t *?ps) {
+  unused(dst, src, len, ps);
+  errno = ENOSYS;
+  return SIZE_MAX;
+}
+
+size_t mbsnrtowcs(?out wchar_t dst[?len], inout const char *?view *src,
+                  size_t nmc, size_t len, inout mbstate_t *?ps) {
+  unused(dst, src, nmc, len, ps);
+  errno = ENOSYS;
+  return SIZE_MAX;
+}
+
+size_t wcsrtombs(?out char dst[?len], inout const wchar_t *?view *src,
+                 size_t len, inout mbstate_t *?ps) {
+  unused(dst, src, len, ps);
+  errno = ENOSYS;
+  return SIZE_MAX;
+}
+
+size_t wcsnrtombs(?out char dst[?len], inout const wchar_t *?view *src,
+                  size_t nwc, size_t len, inout mbstate_t *?ps) {
+  unused(dst, src, nwc, len, ps);
+  errno = ENOSYS;
+  return SIZE_MAX;
+}

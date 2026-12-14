@@ -1,0 +1,18 @@
+# <sys/sem.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/sys_sem.h.html
+SEM_UNDO
+GETNCNT
+GETPID
+GETVAL
+GETALL
+GETZCNT
+SETVAL
+SETALL
+struct semid_ds
+pid_t
+size_t
+time_t
+struct sembuf
+semctl
+semget
+semop

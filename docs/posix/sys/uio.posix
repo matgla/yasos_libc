@@ -1,0 +1,7 @@
+# <sys/uio.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/sys_uio.h.html
+struct iovec
+ssize_t
+size_t
+readv
+writev

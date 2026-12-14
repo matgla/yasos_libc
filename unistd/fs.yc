@@ -1,0 +1,285 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module unistd.fs;
+
+/* The file-system calls of <unistd.h> (POSIX.1-2024): access, links and
+ * symbolic links, unlink and rmdir, owners, truncate, sync, chroot.  A part of
+ * the `unistd` umbrella (unistd.yc), whose C header holds it.  The working
+ * directory and fsync are here too. */
+
+export public {
+  import stddef: size_t;
+  import sys.types: gid_t, off_t, ssize_t, uid_t;
+
+  /* access() */
+  constexpr int R_OK = 4;
+  constexpr int W_OK = 2;
+  constexpr int X_OK = 1;
+  constexpr int F_OK = 0;
+
+  int access(char *name, int mode);
+  /* BUF chooses the answer: a buffer gets the path and itself back, null a
+     block of SIZE bytes (PATH_MAX for 0) malloc'd here that the caller frees */
+  char *?@(buf ? borrows(buf) : owned(free)) getcwd(?out char buf[?size],
+                                                    size_t size);
+  int chdir(char *path);
+  int fchdir(int view fd);
+  int fsync(int view fd);
+  int fdatasync(int view fd);
+  int faccessat(int dirfd, char *pathname, int mode, int flags);
+  int truncate(char *path, off_t length);
+  int link(char *oldpath, char *newpath);
+  int linkat(int olddirfd, char *oldpath, int newdirfd, char *newpath,
+             int flags);
+  int symlink(char *target, char *linkpath);
+  int symlinkat(char *target, int newdirfd, char *linkpath);
+  ssize_t readlink(char *pathname, ?out char buf[bufsiz], size_t bufsiz);
+  ssize_t readlinkat(int dirfd, char *pathname, ?out char buf[bufsiz],
+                     size_t bufsiz);
+  int unlink(char *pathname);
+  int unlinkat(int dirfd, char *pathname, int flags);
+  int rmdir(char *pathname);
+  int chown(char *path, uid_t owner, gid_t group);
+  int fchown(int fd, uid_t owner, gid_t group);
+  int lchown(char *path, uid_t owner, gid_t group);
+  int fchownat(int dirfd, char *?pathname, uid_t owner, gid_t group,
+               int flags);
+  /* sys/reboot.c */
+  void sync(void);
+  @unimplemented("no change of root directory") int chroot(char *path);
+}
+
+import internal.syscall *;
+
+import errno *;
+import fcntl: open, O_WRONLY, AT_FDCWD, AT_REMOVEDIR, AT_SYMLINK_NOFOLLOW;
+import limits: PATH_MAX;
+import stdlib.malloc: malloc, free;
+import unistd.io: close, ftruncate;
+
+int access(char *name, int mode) {
+  access_context context = {
+      .pathname = name,
+      .mode = mode,
+      .dirfd = AT_FDCWD,
+      .flags = 0,
+  };
+
+  int rc = trigger_syscall(sys_access, &context);
+  return rc;
+}
+
+int faccessat(int dirfd, char *pathname, int mode, int flags) {
+  access_context context = {
+      .pathname = pathname,
+      .mode = mode,
+      .dirfd = dirfd,
+      .flags = flags,
+  };
+  return trigger_syscall(sys_access, &context);
+}
+
+int truncate(char *path, off_t length) {
+  int ?owned(close) fd = 0;
+  if ((fd = open(path, O_WRONLY)) < 0)
+    return -1;
+  const int rc = ftruncate(cast<as(int)>(fd), length);
+  const int saved = errno;
+  @discard(close(fd));
+  errno = saved;
+  return rc;
+}
+
+int link(char *oldpath, char *newpath) {
+  link_context context = {
+      .olddirfd = AT_FDCWD,
+      .oldpath = oldpath,
+      .newdirfd = AT_FDCWD,
+      .newpath = newpath,
+      .flags = 0,
+  };
+  return trigger_syscall(sys_link, &context);
+}
+
+int linkat(int olddirfd, char *oldpath, int newdirfd, char *newpath,
+           int flags) {
+  link_context context = {
+      .olddirfd = olddirfd,
+      .oldpath = oldpath,
+      .newdirfd = newdirfd,
+      .newpath = newpath,
+      .flags = flags,
+  };
+  return trigger_syscall(sys_link, &context);
+}
+
+/* No yasos filesystem stores symbolic links: the kernel answers EPERM, which
+   autoconf's AC_PROG_LN_S and friends probe for. */
+int symlinkat(char *target, int newdirfd, char *linkpath) {
+  const symlink_context context = {
+      .target = target,
+      .dirfd = newdirfd,
+      .linkpath = linkpath,
+  };
+  return trigger_syscall(sys_symlink, &context);
+}
+
+int symlink(char *target, char *linkpath) {
+  return symlinkat(target, AT_FDCWD, linkpath);
+}
+
+ssize_t readlinkat(int dirfd, char *pathname, ?out char buf[bufsiz],
+                   size_t bufsiz) {
+  if (pathname == nullptr || buf == nullptr) {
+    errno = EFAULT;
+    return -1;
+  }
+
+  readlink_context context = {
+      .pathname = pathname,
+      .buf = buf,
+      .bufsiz = bufsiz,
+      .fd = dirfd,
+  };
+
+  return trigger_syscall(sys_readlink, &context);
+}
+
+ssize_t readlink(char *pathname, ?out char buf[bufsiz], size_t bufsiz) {
+  return readlinkat(AT_FDCWD, pathname, buf, bufsiz);
+}
+
+int unlinkat(int dirfd, char *pathname, int flags) {
+  unlink_context context = {
+      .dirfd = dirfd,
+      .pathname = pathname,
+      .flags = flags,
+  };
+
+  return trigger_syscall(sys_unlink, &context);
+}
+
+int unlink(char *pathname) {
+  unlink_context context = {
+      .dirfd = AT_FDCWD,
+      .pathname = pathname,
+      .flags = 0,
+  };
+  return trigger_syscall(sys_unlink, &context);
+}
+
+/* rmdir(2): unlinkat with AT_REMOVEDIR; the kernel refuses anything that is
+   not a directory (ENOTDIR) and a directory that is not empty (ENOTEMPTY). */
+int rmdir(char *pathname) {
+  unlink_context context = {
+      .dirfd = AT_FDCWD,
+      .pathname = pathname,
+      .flags = AT_REMOVEDIR,
+  };
+  return trigger_syscall(sys_unlink, &context);
+}
+
+/* chown(2) family. ext4 records owners; FAT and ramfs accept and ignore (tar
+   restoring 1000:1000 must not fail there). */
+int fchownat(int dirfd, char *?pathname, uid_t owner, gid_t group,
+             int flags) {
+  const chown_context context = {
+      .path = pathname,
+      .fd = dirfd,
+      .uid = owner,
+      .gid = group,
+      .flags = flags,
+  };
+  return trigger_syscall(sys_chown, &context);
+}
+
+int fchown(int fd, uid_t owner, gid_t group) {
+  return fchownat(fd, nullptr, owner, group, 0);
+}
+
+int chown(char *path, uid_t owner, gid_t group) {
+  return fchownat(AT_FDCWD, path, owner, group, 0);
+}
+
+int lchown(char *path, uid_t owner, gid_t group) {
+  return fchownat(AT_FDCWD, path, owner, group, AT_SYMLINK_NOFOLLOW);
+}
+
+int chroot(char *path) {
+  unused(path);
+  errno = ENOSYS;
+  return -1;
+}
+
+/* The kernel writes the path into DST (SIZE bytes): 0, or -1 with errno. */
+int getcwd_into(out char dst[size], size_t size) {
+  char *?result = nullptr;
+  const getcwd_context context = {
+      .buf = dst,
+      .size = size,
+      .result = &result,
+  };
+  if (trigger_syscall(sys_getcwd, &context) < 0 || result == nullptr)
+    return -1;
+  return 0;
+}
+
+/* BUF chooses the answer (yasc checks every return against it): a buffer
+ * gets the path and itself back, null a block malloc'd here that the
+ * caller frees. */
+char *?@(buf ? borrows(buf) : owned(free)) getcwd(?out char buf[?size],
+                                                  size_t size) {
+  if (buf) {
+    if (size == 0) {
+      errno = EINVAL;
+      return nullptr;
+    }
+    if (getcwd_into(buf, size) < 0)
+      return nullptr;
+    return buf;
+  }
+  if (size == 0)
+    size = PATH_MAX;
+  char *?owned block = malloc(size);
+  if (!block) {
+    errno = ENOMEM;
+    return nullptr;
+  }
+  if (getcwd_into(block, size) < 0) {
+    free(block);
+    return nullptr;
+  }
+  return block;
+}
+
+int chdir(char *path) {
+  const chdir_context context = {
+      .path = path,
+  };
+  return trigger_syscall(sys_chdir, &context);
+}
+
+int fchdir(int view fd) {
+  const fchdir_context context = {
+      .fd = cast<int(int)>(fd),
+  };
+  return trigger_syscall(sys_fchdir, &context);
+}
+
+/* The card this kernel writes to is memory-backed: there is no device queue or
+ * page-cache of its own to flush, so what a caller asks fsync for is already
+ * true when the write returned. Kept as a function rather than a macro because
+ * a caller's error check is part of its code. */
+int fsync(int view fd) {
+  unused(fd);
+  return 0;
+}
+
+/* The same, without the metadata: nothing is deferred here either. */
+int fdatasync(int view fd) {
+  unused(fd);
+  return 0;
+}

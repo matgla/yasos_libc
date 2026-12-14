@@ -1,0 +1,141 @@
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module dlfcn;
+
+/* <dlfcn.h> (POSIX.1-2024): dynamic loading -- dlopen, dlsym, dlclose,
+ * dlerror, dladdr and Dl_info_t, and the RTLD_* modes. dladdr is stubbed
+ * (@unimplemented). Beyond POSIX, kept because programs here use it:
+ * RTLD_DEFAULT (apps/dltest). */
+
+export public {
+  constexpr int RTLD_GLOBAL = 0x00100;
+  constexpr int RTLD_LOCAL = 0;
+  constexpr int RTLD_LAZY = 0x00001;
+  constexpr int RTLD_NOW = 0x00002;
+
+  /* dladdr(): what Dl_info_t reports about the object and symbol at an
+     address. dli_sname and dli_saddr are null where no symbol covers it. */
+  typedef struct {
+    const char *c_api(char *) dli_fname;
+    void *dli_fbase;
+    const char *?c_api(char *) dli_sname;
+    void *?dli_saddr;
+  } Dl_info_t;
+
+  /* dlclose first: dlopen names it as its deallocator; every handle dlopen
+     returns is given back with one dlclose. */
+  int dlclose(drop void *owned handle);
+  void *?owned(dlclose) dlopen(char *?path, int mode);
+
+  /* null when the symbol is not found; HANDLE may be RTLD_DEFAULT (null) */
+  inout void *?borrows(static, handle) dlsym(void *?handle, char *name);
+  /* 0 when ADDR is in no object: errno is ENOSYS here, not the answer */
+  @unimplemented("no address lookup: dladdr has no symbol table to search")
+  int dladdr(void *?addr, ?out Dl_info_t *?info);
+  /* null when no error happened since the last call; the text is libc's: C
+     sees POSIX's `char *`, which it must not write through either */
+  const char *?@(borrows(static), c_api(char *)) dlerror(void);
+  constexpr void *RTLD_DEFAULT = nullptr;
+}
+
+import errno *;
+import stdio: snprintf;
+import string.error: strerror;
+import internal.syscall.dl *;
+
+/* dlerror()'s message: the last failure of dlopen, dlsym or dlclose, kept
+   until dlerror() reads it (a call that works leaves it as it is). */
+char dl_message[192];
+bool dl_pending;
+
+/* a dl call failed with errno: the message is "WHAT: NAME: cause" */
+void dl_failed(char *what, char *?name) {
+  const char *cause = errno ? strerror(errno) : "failed";
+  if (name)
+    @discard(snprintf(dl_message, sizeof dl_message, "%s: %s: %s", what, name, cause));
+  else
+    @discard(snprintf(dl_message, sizeof dl_message, "%s: %s", what, cause));
+  dl_pending = true;
+}
+
+/* the system call NUMBER with CONTEXT: errno is the kernel's on a failure,
+   and as it was when the call works */
+int dl_call(int number, void *context) {
+  const int saved = errno;
+  errno = 0;
+  const int rc = trigger_syscall(number, context);
+  if (rc == 0)
+    errno = saved;
+  return rc;
+}
+
+void *?owned(dlclose) dlopen(char *?path, int mode) {
+  void *?result = nullptr;
+  const dlopen_context context = {
+      .path = path,
+      .flags = mode,
+      .result = &result,
+  };
+
+  if (dl_call(sys_dlopen, &context) != 0) {
+    dl_failed("dlopen", path);
+    return nullptr;
+  }
+  return unsafe(result);
+}
+
+inout void *?borrows(static, handle) dlsym(void *?handle, char *symbol_name) {
+  void *?borrows(static) result = nullptr;
+  const dlsym_context context = {
+      .handle = handle,
+      .symbol = symbol_name,
+      .result = &result,
+  };
+  if (dl_call(sys_dlsym, &context) != 0) {
+    dl_failed("dlsym", symbol_name);
+    return nullptr;
+  }
+  return result;
+}
+
+int dlclose(drop void *owned handle) {
+  /* the kernel takes the handle back, whatever it answers */
+  const dlclose_context context = {
+      .handle = move(handle),
+  };
+  const int rc = dl_call(sys_dlclose, &context);
+  if (rc != 0)
+    dl_failed("dlclose", nullptr);
+  return rc;
+}
+
+int dladdr(void *?addr, ?out Dl_info_t *?info) {
+  unused(addr, info);
+  errno = ENOSYS;
+  return 0;
+}
+
+const char *?borrows(static) dlerror(void) {
+  if (!dl_pending)
+    return nullptr;
+  dl_pending = false;
+  return dl_message;
+}

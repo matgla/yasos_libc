@@ -1,0 +1,18 @@
+# <poll.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/poll.h.html
+struct pollfd
+nfds_t
+sigset_t
+struct timespec
+POLLIN
+POLLRDNORM
+POLLRDBAND
+POLLPRI
+POLLOUT
+POLLWRNORM
+POLLWRBAND
+POLLERR
+POLLHUP
+POLLNVAL
+poll
+ppoll

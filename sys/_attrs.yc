@@ -1,0 +1,157 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* What the libc's declarations say about pointers, as GCC attributes.
+ *
+ * tcc's yasc dialect reads them: a pointer from regular C is unchecked, but
+ * one these name is believed -- a malloc result is `*?owned`, the
+ * deallocator's argument `drop *?owned` (tinycc docs/yasc_modules.md,
+ * "Legacy C").  gcc and clang use them too: -Wnonnull, and gcc's analyzer
+ * pairs allocators with deallocators (-Wmismatched-dealloc).  Other compilers
+ * see nothing.  Its own names (__yl_*), so it never clashes with the
+ * <sys/cdefs.h> of a host libc.
+ *
+ * What GCC attributes cannot say -- a result that may be null, where a
+ * result points (`borrows`) -- is said once, in the libc's yasc modules; tcc
+ * writes their C headers (`make headers`) with these attributes, and derives
+ * C's nonnull from yasc's `?`.  Declarations kept as regular C
+ * (`#pragma tcc c_begin` / `c_end`) write them by hand. */
+
+module sys._attrs;
+
+/* Each an attribute alias: importers and the C header get the macro, where
+ * the compiler has the attribute; elsewhere it says nothing. */
+export public {
+  constexpr if (defined(__GNUC__) || defined(__TINYC__)) {
+    /* a fresh block: nothing else points to it */
+    alias __yl_malloc = __attribute__((__malloc__));
+    /* these arguments (from 1) must not be null: only where null is undefined */
+    alias __yl_nonnull(...) = __attribute__((__nonnull__(__VA_ARGS__)));
+    alias __yl_returns_nonnull = __attribute__((__returns_nonnull__));
+    /* the result points to an object of the size argument N (from 1) gives,
+       or of the product of N and M: what __builtin_object_size and tcc's
+       -ffortify read of a block from it.  tcc knows malloc, calloc,
+       realloc, aligned_alloc and memalign by name as well; gcc and clang
+       need it */
+    alias __yl_alloc_size(...) = __attribute__((__alloc_size__(__VA_ARGS__)));
+    /* never returns (C11 _Noreturn, for C99 and the declarations' own place) */
+    alias __yl_noreturn = __attribute__((__noreturn__));
+  } else {
+    alias __yl_malloc = ;
+    alias __yl_nonnull(...) = ;
+    alias __yl_returns_nonnull = ;
+    alias __yl_alloc_size(...) = ;
+    alias __yl_noreturn = ;
+  }
+
+  /* An allocator whose result DEALLOC's argument ARG releases (GCC 11's
+   * malloc(dealloc, arg)); DEALLOC is declared before it.  clang has no such
+   * form. */
+  constexpr if (defined(__TINYC__) ||
+                (defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 11)) {
+    alias __yl_dealloc(dealloc, arg) =
+        __attribute__((__malloc__(dealloc, arg)));
+  } else {
+    alias __yl_dealloc(dealloc, arg) = ;
+  }
+
+  /* Argument N (from 1) is a C string, read up to its NUL.  tcc checks every
+   * call (-ffortify, on by default; -ccompat with _FORTIFY_SOURCE): the NUL
+   * has to be inside the buffer the caller names, or the program ends
+   * (__chk_fail) -- no macro, no _chk entry, the plain function is called.
+   * gcc 14 warns with it (-Wstringop-overread). */
+  constexpr if (defined(__TINYC__) ||
+                (defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 14)) {
+    alias __yl_cstr(n) = __attribute__((__null_terminated_string_arg__(n)));
+  } else {
+    alias __yl_cstr(n) = ;
+  }
+
+  /* Argument REF (from 1) points to at least argument SIZE's count of its
+   * elements (bytes for void), which the function reads (read_only), writes
+   * (write_only) or both (read_write) -- what a yasc parameter `T p[n]` says.
+   * tcc checks every call where the caller names the buffer (-ffortify, as
+   * __yl_cstr): a size past the buffer traps, a constant one warns too.  gcc
+   * 10 warns with it (-Wstringop-overflow); clang has no such attribute. */
+  constexpr if (defined(__TINYC__) ||
+                (defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 10)) {
+    alias __yl_access(mode, ref, size) =
+        __attribute__((__access__(mode, ref, size)));
+  } else {
+    alias __yl_access(mode, ref, size) = ;
+  }
+
+  /* A function nothing bounds: what it writes has no size argument (strcpy,
+   * sprintf).  yasc code calls it inside unsafe { } only, else tcc's
+   * -Wyasc-unsafe-call says why (WHY) and names the bounded call (strlcpy,
+   * snprintf); regular C is not told.  An older tcc, gcc and clang see
+   * nothing. */
+  constexpr if (defined(__TINYC__) && __has_attribute(__yasc_unsafe__)) {
+    alias __yl_unsafe(why) = __attribute__((__yasc_unsafe__(why)));
+  } else {
+    alias __yl_unsafe(why) = ;
+  }
+
+  /* A stub that only answers with an error (ENOSYS): the kernel has no such
+   * feature yet.  tcc's -Wunimplemented-call says so at every call, in C and
+   * yasc alike, and names why; an older tcc, gcc and clang see nothing. */
+  constexpr if (defined(__TINYC__) && __has_attribute(__yasc_unimplemented__)) {
+    alias __yl_unimplemented(why) =
+        __attribute__((__yasc_unimplemented__(why)));
+  } else {
+    alias __yl_unimplemented(why) = ;
+  }
+
+  /* A function whose result may be dropped (printf's count): yasc asks for
+   * every other result to be used or written @discard(...).  Never on an
+   * owned result.  Regular C, an older tcc, gcc and clang see nothing. */
+  constexpr if (defined(__TINYC__) && __has_attribute(__yasc_discard__)) {
+    alias __yl_discard = __attribute__((__yasc_discard__));
+  } else {
+    alias __yl_discard = ;
+  }
+
+  /* A struct member's pointer, after its declarator (`ssize_t *result
+   * __yl_view;`): yasc code reads it as `view` -- borrowed, never freed
+   * through the struct, not null -- or with __yl_view_maybe `*?view`,
+   * instead of a pointer from regular C, which it dereferences only inside
+   * `unsafe`.  A struct defined in a yasc header says `view` itself, and its
+   * C header gets these.  Only a tcc that knows the attributes: an older
+   * one, gcc and clang see nothing. */
+  constexpr if (defined(__TINYC__) && __has_attribute(__yasc_view__)) {
+    alias __yl_view = __attribute__((__yasc_view__));
+    alias __yl_view_maybe = __attribute__((__yasc_view__, __yasc_maybe__));
+  } else {
+    alias __yl_view = ;
+    alias __yl_view_maybe = ;
+  }
+
+  /* After a prototype a yasc header's c_api(T) gave (`char *dlerror(void)
+   * __yl_c_api(0, const char *);`): what the yasc declaration says of the
+   * result (n 0) or of parameter n.  tcc's -Wyasc-c-api reports C code that
+   * writes through such a pointer (tinycc docs/yasc_c_api.md); an older tcc,
+   * gcc and clang see nothing. */
+  constexpr if (defined(__TINYC__) && __has_attribute(__yasc_c_api__)) {
+    alias __yl_c_api(auto n, ...) =
+        __attribute__((__yasc_c_api__(n, __VA_ARGS__)));
+  } else {
+    alias __yl_c_api(auto n, ...) = ;
+  }
+}

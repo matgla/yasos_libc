@@ -1,0 +1,340 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* mkstemp() and mkdtemp() (mkstemp.yc) against a faked kernel: the template's
+ * last six X's become a name, open (O_RDWR | O_CREAT | O_EXCL, 0600) or mkdir
+ * (0700) is tried with it, a taken name (EEXIST) is replaced by the next one,
+ * any other failure ends the search, and a failure puts the X's back. */
+
+#include "utest.h"
+
+#include <errno.h>
+#include <string.h>
+
+#include "syscalls_stub.h"
+
+/* libc's own <fcntl.h>, not the toolchain's: newlib numbers O_CREAT and the
+ * rest apart, and the kernel reads libc's numbers. */
+#include "../include/fcntl.h"
+
+/* Declared without stdlib.h's owned(close): the fds here are the fake's
+ * numbers, nothing to close. */
+int sut_mkstemp(inout char *t);
+char *?borrows(t) sut_mkdtemp(inout char *t);
+int sut_umask(int mask);
+
+/* The library under test carries its own errno (the QEMU suite renames every
+ * libc symbol): `errno` here would never see what it set. */
+extern int sut_errno;
+
+#define FAKE_PID 4242
+#define KEPT_PATHS 8
+/* mkstemp.yc's TMP_ATTEMPTS */
+#define ATTEMPTS 1000
+
+static struct {
+  int creates; /* open and mkdir calls */
+  int opens;
+  int mkdirs;
+  int others; /* any syscall but getpid, open and mkdir */
+  char path[KEPT_PATHS][64]; /* the first KEPT_PATHS paths tried */
+  char last[64];             /* the last one */
+  int flags;
+  int mode;
+  int fd;
+} seen;
+
+/* what the fake answers: `taken` creates fail with EEXIST, the next one gives
+ * result / err */
+static int taken;
+static int answer_result;
+static int answer_err;
+
+static void keep(char *?path) {
+  if (path == nullptr)
+    return;
+  if (seen.creates < KEPT_PATHS)
+    @discard(strncpy(seen.path[seen.creates], path, sizeof(seen.last) - 1));
+  @discard(strncpy(seen.last, path, sizeof(seen.last) - 1));
+}
+
+static void fake_syscall(int number, void *args, inout syscall_result *result) {
+  if (number == sys_getpid) {
+    result->result = FAKE_PID;
+    result->err = 0;
+    return;
+  }
+  if (number == sys_open) {
+    const auto ctx = cast<ptr(const open_context *)>(args);
+    keep(ctx->path);
+    seen.flags = ctx->flags;
+    seen.mode = ctx->mode;
+    seen.fd = ctx->fd;
+    seen.opens++;
+  } else if (number == sys_mkdir) {
+    const auto ctx = cast<ptr(const mkdir_context *)>(args);
+    keep(ctx->path);
+    seen.mode = cast<int(int)>(ctx->mode);
+    seen.fd = ctx->fd;
+    seen.mkdirs++;
+  } else {
+    seen.others++;
+    result->result = -1;
+    result->err = ENOSYS;
+    return;
+  }
+  seen.creates++;
+  if (seen.creates <= taken) {
+    result->result = -1;
+    result->err = EEXIST;
+    return;
+  }
+  result->result = answer_result;
+  result->err = answer_err;
+}
+
+/* libc's default creation mask (sys/stat.c), put back for the other suites */
+#define DEFAULT_UMASK 022
+
+static void reset(int already_taken, int result, int err) {
+  @discard(memset(&seen, 0, sizeof(seen)));
+  seen.mode = -1;
+  taken = already_taken;
+  answer_result = result;
+  answer_err = err;
+  @discard(sut_umask(DEFAULT_UMASK));
+  sut_errno = 0;
+  RESET_FAKE(trigger_supervisor_call);
+  trigger_supervisor_call_fake.custom_fake = fake_syscall;
+}
+
+/* the name part: six of [0-9a-z] */
+static int is_name(char *s) {
+  int i;
+  for (i = 0; i < 6; i++) {
+    const char c = s[i];
+    if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z')))
+      return 0;
+  }
+  return s[6] == '\0';
+}
+
+UTEST(mkstemp, creates_the_file_with_the_template_name) {
+  char t[] = "/tmp/fooXXXXXX";
+
+  reset(0, 7, 0);
+  ASSERT_EQ(7, sut_mkstemp(t));
+  ASSERT_EQ(1, seen.opens);
+  ASSERT_EQ(0, seen.mkdirs);
+  ASSERT_EQ(0, seen.others);
+  ASSERT_EQ(0, strncmp(t, "/tmp/foo", 8));
+  ASSERT_TRUE(is_name(t + 8));
+  ASSERT_STREQ(t, seen.path[0]);
+  ASSERT_EQ(O_RDWR | O_CREAT | O_EXCL, seen.flags);
+  ASSERT_EQ(0600, seen.mode);
+  ASSERT_EQ(AT_FDCWD, seen.fd);
+  ASSERT_EQ(0, sut_errno);
+}
+
+/* 0600 is already inside the default mask; a wider mask narrows it */
+UTEST(mkstemp, mode_follows_umask) {
+  char t[] = "aXXXXXX";
+
+  reset(0, 3, 0);
+  @discard(sut_umask(0077));
+  ASSERT_EQ(3, sut_mkstemp(t));
+  ASSERT_EQ(0600, seen.mode);
+
+  reset(0, 3, 0);
+  @discard(sut_umask(0277));
+  @discard(memcpy(t + 1, "XXXXXX", 6));
+  ASSERT_EQ(3, sut_mkstemp(t));
+  ASSERT_EQ(0400, seen.mode);
+  @discard(sut_umask(DEFAULT_UMASK));
+}
+
+UTEST(mkstemp, only_the_last_six_x_are_replaced) {
+  char t[] = "XXXXXXXX";
+  char bare[] = "XXXXXX";
+
+  reset(0, 3, 0);
+  ASSERT_EQ(3, sut_mkstemp(t));
+  ASSERT_EQ(0, strncmp(t, "XX", 2));
+  ASSERT_TRUE(is_name(t + 2));
+
+  /* nothing but the six X's: a name in the current directory */
+  reset(0, 4, 0);
+  ASSERT_EQ(4, sut_mkstemp(bare));
+  ASSERT_TRUE(is_name(bare));
+}
+
+UTEST(mkstemp, successive_calls_give_different_names) {
+  char a[] = "fXXXXXX";
+  char b[] = "fXXXXXX";
+
+  reset(0, 3, 0);
+  ASSERT_EQ(3, sut_mkstemp(a));
+  reset(0, 4, 0);
+  ASSERT_EQ(4, sut_mkstemp(b));
+  ASSERT_TRUE(strcmp(a, b) != 0);
+}
+
+/* Not six X's at the end: EINVAL, the kernel is not asked, the template is
+ * left as it was. */
+UTEST(mkstemp, bad_template_is_einval) {
+  char empty[] = "";
+  char short_[] = "XXXXX";
+  char five[] = "fileXXXXX";
+  char trailing[] = "fileXXXXXXy";
+  char lower[] = "filexxxxxx";
+
+  reset(0, 3, 0);
+  ASSERT_EQ(-1, sut_mkstemp(empty));
+  ASSERT_EQ(EINVAL, sut_errno);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_mkstemp(short_));
+  ASSERT_EQ(EINVAL, sut_errno);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_mkstemp(five));
+  ASSERT_EQ(EINVAL, sut_errno);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_mkstemp(trailing));
+  ASSERT_EQ(EINVAL, sut_errno);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_mkstemp(lower));
+  ASSERT_EQ(EINVAL, sut_errno);
+
+  ASSERT_EQ(0, seen.creates);
+  ASSERT_STREQ("XXXXX", short_);
+  ASSERT_STREQ("fileXXXXX", five);
+  ASSERT_STREQ("fileXXXXXXy", trailing);
+  ASSERT_STREQ("filexxxxxx", lower);
+}
+
+/* a taken name is replaced by another; the template keeps the one created */
+UTEST(mkstemp, taken_names_are_retried) {
+  char t[] = "/tmp/rXXXXXX";
+  int i, j;
+
+  reset(3, 9, 0);
+  ASSERT_EQ(9, sut_mkstemp(t));
+  ASSERT_EQ(4, seen.opens);
+  ASSERT_STREQ(t, seen.path[3]);
+  for (i = 0; i < 4; i++) {
+    ASSERT_EQ(0, strncmp(seen.path[i], "/tmp/r", 6));
+    ASSERT_TRUE(is_name(seen.path[i] + 6));
+    for (j = 0; j < i; j++)
+      ASSERT_TRUE(strcmp(seen.path[i], seen.path[j]) != 0);
+  }
+}
+
+/* any failure but EEXIST ends the search at once: the X's are back */
+UTEST(mkstemp, other_errors_stop_at_once) {
+  char t[] = "/ro/fXXXXXX";
+
+  reset(0, -1, EACCES);
+  ASSERT_EQ(-1, sut_mkstemp(t));
+  ASSERT_EQ(1, seen.opens);
+  ASSERT_EQ(EACCES, sut_errno);
+  ASSERT_STREQ("/ro/fXXXXXX", t);
+
+  /* the same after some taken names */
+  reset(2, -1, ENOSPC);
+  ASSERT_EQ(-1, sut_mkstemp(t));
+  ASSERT_EQ(3, seen.opens);
+  ASSERT_EQ(ENOSPC, sut_errno);
+  ASSERT_STREQ("/ro/fXXXXXX", t);
+}
+
+/* every name taken: it gives up after ATTEMPTS, EEXIST, the X's back */
+UTEST(mkstemp, gives_up_when_every_name_is_taken) {
+  char t[] = "fullXXXXXX";
+
+  reset(ATTEMPTS + 10, 3, 0);
+  ASSERT_EQ(-1, sut_mkstemp(t));
+  ASSERT_EQ(ATTEMPTS, seen.opens);
+  ASSERT_EQ(EEXIST, sut_errno);
+  ASSERT_STREQ("fullXXXXXX", t);
+  /* the names it tried did not repeat at the start */
+  ASSERT_TRUE(strcmp(seen.path[0], seen.path[1]) != 0);
+  ASSERT_TRUE(strcmp(seen.path[1], seen.last) != 0);
+}
+
+/* the last try is the one that succeeds */
+UTEST(mkstemp, succeeds_on_the_last_attempt) {
+  char t[] = "edgeXXXXXX";
+
+  reset(ATTEMPTS - 1, 5, 0);
+  ASSERT_EQ(5, sut_mkstemp(t));
+  ASSERT_EQ(ATTEMPTS, seen.opens);
+  ASSERT_STREQ(t, seen.last);
+}
+
+UTEST(mkdtemp, creates_the_directory_and_returns_the_template) {
+  char t[] = "/tmp/dXXXXXX";
+
+  reset(0, 0, 0);
+  ASSERT_TRUE(sut_mkdtemp(t) == t);
+  ASSERT_EQ(1, seen.mkdirs);
+  ASSERT_EQ(0, seen.opens);
+  ASSERT_EQ(0, seen.others);
+  ASSERT_EQ(0, strncmp(t, "/tmp/d", 6));
+  ASSERT_TRUE(is_name(t + 6));
+  ASSERT_STREQ(t, seen.path[0]);
+  ASSERT_EQ(0700, seen.mode);
+  ASSERT_EQ(AT_FDCWD, seen.fd);
+  ASSERT_EQ(0, sut_errno);
+}
+
+UTEST(mkdtemp, bad_template_is_einval) {
+  char t[] = "dirXXXXX";
+
+  reset(0, 0, 0);
+  ASSERT_TRUE(sut_mkdtemp(t) == nullptr);
+  ASSERT_EQ(EINVAL, sut_errno);
+  ASSERT_EQ(0, seen.creates);
+  ASSERT_STREQ("dirXXXXX", t);
+}
+
+UTEST(mkdtemp, taken_names_are_retried) {
+  char t[] = "dXXXXXX";
+
+  reset(5, 0, 0);
+  ASSERT_TRUE(sut_mkdtemp(t) == t);
+  ASSERT_EQ(6, seen.mkdirs);
+  ASSERT_STREQ(t, seen.path[5]);
+  ASSERT_TRUE(strcmp(seen.path[4], seen.path[5]) != 0);
+}
+
+UTEST(mkdtemp, failures_put_the_x_back) {
+  char t[] = "dXXXXXX";
+
+  reset(1, -1, ENOENT);
+  ASSERT_TRUE(sut_mkdtemp(t) == nullptr);
+  ASSERT_EQ(2, seen.mkdirs);
+  ASSERT_EQ(ENOENT, sut_errno);
+  ASSERT_STREQ("dXXXXXX", t);
+
+  reset(ATTEMPTS + 1, 0, 0);
+  ASSERT_TRUE(sut_mkdtemp(t) == nullptr);
+  ASSERT_EQ(ATTEMPTS, seen.mkdirs);
+  ASSERT_EQ(EEXIST, sut_errno);
+  ASSERT_STREQ("dXXXXXX", t);
+}

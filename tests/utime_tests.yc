@@ -1,0 +1,134 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* utime() (utime.yc: `make qemu` runs this on QEMU), checked against POSIX.1-2017's utime() page: a null times means
+ * now, otherwise both times are set in whole seconds, and a failure is -1 with
+ * errno.  libc hands the work to the kernel as one utimensat call relative to
+ * the working directory. */
+
+#include <string.h>
+
+/* libc's <utime.h> (utime.yc): struct utimbuf over libc's time_t; struct
+ * timespec is what utime hands the kernel. */
+#include "../include/sys/_time.h"
+#include "../include/utime.h"
+
+#include "syscalls_stub.h"
+
+#include "utest.h"
+
+extern int sut_errno;
+
+int sut_utime(char *path, struct utimbuf *?times);
+
+#define LIBC_AT_FDCWD (-100)
+#define LIBC_ENOENT 2
+
+/* what the fake saw: the times are libc's local array, copied during the call */
+static int calls;
+static int seen_number;
+static int seen_fd;
+static int seen_flags;
+static char seen_path[32];
+static bool seen_times;
+static struct timespec seen_spec[2];
+static int answer_result;
+static int answer_err;
+
+static void fake_syscall(int number, void *args, inout syscall_result *result) {
+  calls++;
+  seen_number = number;
+  if (number == sys_utimensat) {
+    const auto ctx = cast<ptr(const utimensat_context *)>(args);
+    if (ctx->pathname != nullptr)
+      @discard(strncpy(seen_path, ctx->pathname, sizeof(seen_path) - 1));
+    seen_fd = ctx->fd;
+    seen_flags = ctx->flags;
+    seen_times = ctx->times != nullptr;
+    if (ctx->times != nullptr) {
+      seen_spec[0] = ctx->times[0];
+      seen_spec[1] = ctx->times[1];
+    }
+  }
+  result->result = answer_result;
+  result->err = answer_err;
+}
+
+static void reset(int result, int err) {
+  calls = 0;
+  seen_number = -1;
+  seen_fd = 0;
+  seen_flags = -1;
+  @discard(memset(seen_path, 0, sizeof(seen_path)));
+  seen_times = false;
+  @discard(memset(seen_spec, 0xff, sizeof(seen_spec)));
+  answer_result = result;
+  answer_err = err;
+  sut_errno = 0;
+  RESET_FAKE(trigger_supervisor_call);
+  trigger_supervisor_call_fake.custom_fake = fake_syscall;
+}
+
+UTEST(utime, null_times_asks_the_kernel_for_now) {
+  reset(0, 0);
+  ASSERT_EQ(0, sut_utime("file", nullptr));
+  ASSERT_EQ(1, calls);
+  ASSERT_EQ(sys_utimensat, seen_number);
+  ASSERT_STREQ("file", seen_path);
+  ASSERT_EQ(LIBC_AT_FDCWD, seen_fd);
+  ASSERT_EQ(0, seen_flags); /* a symbolic link is followed */
+  ASSERT_FALSE(seen_times);
+}
+
+UTEST(utime, both_times_are_set_in_whole_seconds) {
+  reset(0, 0);
+  struct utimbuf times = {1000, 2000};
+  ASSERT_EQ(0, sut_utime("dir/file", &times));
+  ASSERT_STREQ("dir/file", seen_path);
+  ASSERT_EQ(LIBC_AT_FDCWD, seen_fd);
+  ASSERT_EQ(0, seen_flags);
+  ASSERT_TRUE(seen_times);
+  ASSERT_EQ(1000, seen_spec[0].tv_sec); /* access */
+  ASSERT_EQ(0, seen_spec[0].tv_nsec);
+  ASSERT_EQ(2000, seen_spec[1].tv_sec); /* modification */
+  ASSERT_EQ(0, seen_spec[1].tv_nsec);
+}
+
+UTEST(utime, the_epoch_is_a_time_not_now) {
+  reset(0, 0);
+  struct utimbuf times = {0, 0};
+  ASSERT_EQ(0, sut_utime("file", &times));
+  ASSERT_TRUE(seen_times);
+  ASSERT_EQ(0, seen_spec[0].tv_sec);
+  ASSERT_EQ(0, seen_spec[1].tv_sec);
+}
+
+UTEST(utime, the_kernels_failure_is_reported) {
+  reset(-1, LIBC_ENOENT);
+  struct utimbuf times = {1, 2};
+  ASSERT_EQ(-1, sut_utime("missing", &times));
+  ASSERT_EQ(LIBC_ENOENT, sut_errno);
+}
+
+UTEST(utime, a_failure_with_null_times_is_reported) {
+  reset(-1, LIBC_ENOENT);
+  ASSERT_EQ(-1, sut_utime("", nullptr));
+  ASSERT_EQ(LIBC_ENOENT, sut_errno);
+}

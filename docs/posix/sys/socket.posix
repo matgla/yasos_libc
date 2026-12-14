@@ -1,0 +1,81 @@
+# <sys/socket.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/sys_socket.h.html
+socklen_t
+sa_family_t
+struct sockaddr
+struct sockaddr_storage
+struct msghdr
+struct iovec
+struct cmsghdr
+SCM_RIGHTS
+CMSG_DATA
+CMSG_FIRSTHDR
+CMSG_NXTHDR
+CMSG_SPACE
+CMSG_LEN
+struct linger
+SOCK_DGRAM
+SOCK_RAW
+SOCK_SEQPACKET
+SOCK_STREAM
+SOCK_NONBLOCK
+SOCK_CLOEXEC
+SOCK_CLOFORK
+SOL_SOCKET
+SO_ACCEPTCONN
+SO_BROADCAST
+SO_DEBUG
+SO_DOMAIN
+SO_DONTROUTE
+SO_ERROR
+SO_KEEPALIVE
+SO_LINGER
+SO_OOBINLINE
+SO_PROTOCOL
+SO_RCVBUF
+SO_RCVLOWAT
+SO_RCVTIMEO
+SO_REUSEADDR
+SO_SNDBUF
+SO_SNDLOWAT
+SO_SNDTIMEO
+SO_TYPE
+SOMAXCONN
+MSG_CMSG_CLOEXEC
+MSG_CMSG_CLOFORK
+MSG_CTRUNC
+MSG_DONTROUTE
+MSG_EOR
+MSG_OOB
+MSG_NOSIGNAL
+MSG_PEEK
+MSG_TRUNC
+MSG_WAITALL
+AF_INET
+AF_INET6
+AF_UNIX
+AF_UNSPEC
+SHUT_RD
+SHUT_RDWR
+SHUT_WR
+size_t
+ssize_t
+accept
+accept4
+bind
+connect
+getpeername
+getsockname
+getsockopt
+listen
+recv
+recvfrom
+recvmsg
+send
+sendmsg
+sendto
+setsockopt
+shutdown
+sockatmark
+socket
+socketpair

@@ -1,0 +1,19 @@
+# <semaphore.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/semaphore.h.html
+sem_t
+struct timespec
+sem_clockwait
+sem_close
+sem_destroy
+sem_getvalue
+sem_init
+sem_open
+sem_post
+sem_timedwait
+sem_trywait
+sem_unlink
+sem_wait
+O_CREAT
+O_EXCL
+SEM_FAILED
+# check: OPEN_MAX

@@ -20,7 +20,7 @@
 
 #include <sys/statvfs.h>
 
-#include "sys/syscall.h"
+#include <private/internal/__syscall.h>
 
 int statvfs(const char *path, struct statvfs *buf) {
   const statvfs_context context = {

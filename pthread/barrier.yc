@@ -1,0 +1,92 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module pthread.barrier;
+
+/* Barriers of <pthread.h> (POSIX.1-2024).  Stubs returning ENOSYS.
+ * A part of the `pthread` umbrella (pthread.yc), whose C header holds it. */
+
+export public {
+  import sys.types: pthread_barrier_t, pthread_barrierattr_t;
+
+  /* pthread_barrier_wait() in one of the threads */
+  constexpr int PTHREAD_BARRIER_SERIAL_THREAD = -1;
+
+  /* --- barriers --- */
+  @unimplemented("threads are not written yet")
+  int pthread_barrier_init(?out pthread_barrier_t *barrier,
+                           pthread_barrierattr_t *?attr, unsigned count);
+  @unimplemented("threads are not written yet")
+  int pthread_barrier_destroy(inout pthread_barrier_t *barrier);
+  @unimplemented("threads are not written yet")
+  int pthread_barrier_wait(inout pthread_barrier_t *barrier);
+
+  /* --- barrier attributes --- */
+  @unimplemented("threads are not written yet")
+  int pthread_barrierattr_init(?out pthread_barrierattr_t *attr);
+  @unimplemented("threads are not written yet")
+  int pthread_barrierattr_destroy(inout pthread_barrierattr_t *attr);
+  @unimplemented("threads are not written yet")
+  int pthread_barrierattr_getpshared(pthread_barrierattr_t *attr,
+                                     ?out int *pshared);
+  @unimplemented("threads are not written yet")
+  int pthread_barrierattr_setpshared(inout pthread_barrierattr_t *attr,
+                                     int pshared);
+}
+
+import errno: ENOSYS;
+
+int pthread_barrier_init(?out pthread_barrier_t *barrier,
+                         pthread_barrierattr_t *?attr, unsigned count) {
+  unused(barrier, attr, count);
+  return ENOSYS;
+}
+
+int pthread_barrier_destroy(inout pthread_barrier_t *barrier) {
+  unused(barrier);
+  return ENOSYS;
+}
+
+int pthread_barrier_wait(inout pthread_barrier_t *barrier) {
+  unused(barrier);
+  return ENOSYS;
+}
+
+int pthread_barrierattr_init(?out pthread_barrierattr_t *attr) {
+  unused(attr);
+  return ENOSYS;
+}
+
+int pthread_barrierattr_destroy(inout pthread_barrierattr_t *attr) {
+  unused(attr);
+  return ENOSYS;
+}
+
+int pthread_barrierattr_getpshared(pthread_barrierattr_t *attr,
+                                   ?out int *pshared) {
+  unused(attr, pshared);
+  return ENOSYS;
+}
+
+int pthread_barrierattr_setpshared(inout pthread_barrierattr_t *attr,
+                                   int pshared) {
+  unused(attr, pshared);
+  return ENOSYS;
+}

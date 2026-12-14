@@ -1,0 +1,827 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* <stdio.h> (stdio.yc and stdio/) against POSIX.1-2024: files and streams
+ * over a faked kernel, memory streams, positioning, both printf and scanf
+ * directions, and the answer of every stub.  exit() flushing every stream
+ * (fflush(NULL)) is not run here: it ends the test program.  tmpfile() and popen() are stubs;
+ * stdio_tests.c has freopen(), feof() and tmpnam()'s older cases. */
+
+#include "utest.h"
+
+#include <sys/mman.h>
+
+#include "syscalls_stub.h"
+
+/* libc's FILE and its numbers: newlib's differ */
+struct stream;
+#define LIBC_EOF (-1)
+#define LIBC_ENOENT 2
+#define LIBC_EBADF 9
+#define LIBC_EINVAL 22
+#define LIBC_EISDIR 21
+#define LIBC_ENOSYS 38
+#define LIBC_EIO 5
+/* <stdio.h>'s C23 _PRINTF_NAN_LEN_MAX: newlib has none */
+#define LIBC_PRINTF_NAN_LEN_MAX 4
+
+/* libc's allocator: what getline() hands out goes back to it */
+void sut_free(drop void *?owned ptr);
+
+extern int sut_errno;
+extern struct stream *sut_stdin;
+extern struct stream *sut_stdout;
+extern struct stream *sut_stderr;
+
+struct stream *?owned(sut_fclose) sut_fopen(char *path, char *mode);
+int sut_fclose(drop struct stream *?owned fp);
+struct stream *?owned(sut_fclose) sut_fdopen(int fd, char *mode);
+struct stream *?borrows(fp) sut_freopen(char *?path, char *mode,
+                                        struct stream *fp);
+struct stream *?owned(sut_fclose) sut_fmemopen(inout void *?buf, unsigned size,
+                                               char *mode);
+struct stream *?owned(sut_fclose) sut_popen(char *command, char *mode);
+struct stream *?owned(sut_fclose) sut_tmpfile(void);
+struct stream *?owned(sut_fclose) sut_open_memstream(?out char *?*bufp,
+                                                     ?out unsigned *sizep);
+int sut_pclose(drop struct stream *?owned fp);
+int sut_fflush(inout struct stream *?fp);
+int sut_setvbuf(inout struct stream *fp, char *?buf, int mode, unsigned size);
+void sut_setbuf(inout struct stream *fp, char *?buf);
+int sut_fseek(inout struct stream *fp, long offset, int whence);
+long sut_ftell(inout struct stream *fp);
+void sut_rewind(inout struct stream *fp);
+int sut_fgetpos(inout struct stream *fp, out long *pos);
+int sut_fsetpos(inout struct stream *fp, long *pos);
+int sut_fseeko(inout struct stream *fp, long offset, int whence);
+long sut_ftello(inout struct stream *fp);
+int sut_ferror(inout struct stream *fp);
+int sut_feof(inout struct stream *fp);
+void sut_clearerr(inout struct stream *fp);
+int sut_fileno(inout struct stream *fp);
+
+int sut_fgetc(inout struct stream *fp);
+int sut_getchar(void);
+int sut_ungetc(int c, inout struct stream *fp);
+char *?borrows(s) sut_fgets(inout char *s, int sz, inout struct stream *fp);
+unsigned sut_fread(inout void *v, unsigned sz, unsigned n,
+                   inout struct stream *fp);
+int sut_getdelim(inout char *?owned(sut_free) *?lineptr, inout unsigned *n,
+                 int delimiter, inout struct stream *fp);
+int sut_getline(inout char *?owned(sut_free) *?lineptr, inout unsigned *n,
+                inout struct stream *fp);
+int sut_scanf(char *fmt, ...);
+int sut_fscanf(inout struct stream *fp, char *fmt, ...);
+int sut_vfscanf(inout struct stream *fp, char *fmt, va_list ap);
+int sut_vscanf(char *fmt, va_list ap);
+int sut_vsscanf(char *s, char *fmt, va_list ap);
+
+int sut_fputc(int c, inout struct stream *fp);
+int sut_putchar(int c);
+int sut_fputs(char *s, inout struct stream *fp);
+unsigned sut_fwrite(void *s, unsigned sz, unsigned n, inout struct stream *fp);
+void sut_perror(char *?s);
+int sut_printf(char *fmt, ...);
+int sut_vprintf(char *fmt, va_list ap);
+int sut_fprintf(inout struct stream *fp, char *fmt, ...);
+int sut_vfprintf(inout struct stream *fp, char *fmt, va_list ap);
+int sut_sprintf(inout char *dst, char *fmt, ...);
+int sut_vsprintf(inout char *dst, char *fmt, va_list ap);
+int sut_vsnprintf(inout char *?dst, unsigned sz, char *fmt, va_list ap);
+int sut_dprintf(int fd, char *fmt, ...);
+int sut_vdprintf(int fd, char *fmt, va_list ap);
+int sut_asprintf(?out char *?*strp, char *fmt, ...);
+int sut_vasprintf(?out char *?*strp, char *fmt, va_list ap);
+
+void sut_flockfile(inout struct stream *fp);
+int sut_ftrylockfile(inout struct stream *fp);
+void sut_funlockfile(inout struct stream *fp);
+int sut_getc_unlocked(inout struct stream *fp);
+int sut_getchar_unlocked(void);
+int sut_putc_unlocked(int c, inout struct stream *fp);
+int sut_putchar_unlocked(int c);
+
+int sut_remove(char *path);
+int sut_rename(char *from, char *to);
+int sut_renameat(int fromfd, char *from, int tofd, char *to);
+int sut_renameat2(int fromfd, char *from, int tofd, char *to, unsigned flags);
+char *borrows(static) sut_ctermid(?out char *?buffer);
+
+/* One file the fake kernel keeps, whatever its name; fd 7 */
+static char disk[1024];
+static int disk_len;
+static int disk_pos;
+static char console[512];
+static int console_len;
+static int calls;
+static int closed_fd;
+static int open_error;
+static int write_error;
+static int unlink_error;
+static int rmdirs;
+static int rename_flags;
+static int rename_olddirfd;
+static int rename_newdirfd;
+static int mapped;
+static int no_memory;
+static int endless;
+
+static void fake_syscall(int number, void *args, inout syscall_result *result) {
+  result->result = 0;
+  result->err = 0;
+  if (number == sys_mmap) {
+    const mmap_context *c = args;
+    if (no_memory) {
+      result->err = 12;
+      result->result = -1;
+      return;
+    }
+    mapped += c->length;
+    *c->result = unsafe(mmap(nullptr, c->length, PROT_READ | PROT_WRITE,
+                             MAP_PRIVATE | MAP_ANONYMOUS, -1, 0));
+    return;
+  }
+  if (number == sys_munmap) {
+    const munmap_context *c = args;
+    mapped -= c->length;
+    unsafe(@discard(munmap(c->addr, c->length)));
+    return;
+  }
+  calls++;
+  if (number == sys_open) {
+    if (open_error) {
+      result->err = open_error;
+      result->result = -1;
+      return;
+    }
+    disk_pos = 0;
+    result->result = 7;
+  } else if (number == sys_close) {
+    closed_fd = *cast<ptr(const int *), align>(args);
+  } else if (number == sys_read) {
+    const read_context *c = args;
+    if (endless) {
+      @discard(memset(c->buf, 'a', c->count));
+      *c->result = cast<int(int)>(c->count);
+      return;
+    }
+    int n = disk_len - disk_pos;
+    if (n > cast<int(int)>(c->count))
+      n = cast<int(int)>(c->count);
+    @discard(memcpy(c->buf, disk + disk_pos, cast<int(size_t)>(n)));
+    disk_pos += n;
+    *c->result = n;
+  } else if (number == sys_write) {
+    const write_context *c = args;
+    if (write_error) {
+      result->err = write_error;
+      result->result = -1;
+      return;
+    }
+    if (c->fd < 3) {
+      @discard(memcpy(console + console_len, c->buf, c->count));
+      console_len += cast<int(int)>(c->count);
+    } else {
+      @discard(memcpy(disk + disk_pos, c->buf, c->count));
+      disk_pos += cast<int(int)>(c->count);
+      if (disk_pos > disk_len)
+        disk_len = disk_pos;
+    }
+    *c->result = cast<int(int)>(c->count);
+  } else if (number == sys_lseek) {
+    const lseek_context *c = args;
+    if (c->whence == 0)
+      disk_pos = c->offset;
+    else if (c->whence == 1)
+      disk_pos += c->offset;
+    else
+      disk_pos = disk_len + c->offset;
+    *c->result = disk_pos;
+  } else if (number == sys_unlink) {
+    if (unlink_error && calls == 1) {
+      result->err = unlink_error;
+      result->result = -1;
+    } else {
+      rmdirs++;
+    }
+  } else if (number == sys_renameat2) {
+    const rename_context *c = args;
+    rename_flags = cast<int(int)>(c->flags);
+    rename_olddirfd = c->olddirfd;
+    rename_newdirfd = c->newdirfd;
+  }
+}
+
+static void reset(char *contents) {
+  RESET_FAKE(trigger_supervisor_call);
+  trigger_supervisor_call_fake.custom_fake = fake_syscall;
+  disk_len = cast<int(int)>(strlen(contents));
+  @discard(memcpy(disk, contents, strlen(contents) + 1));
+  disk_pos = 0;
+  @discard(memset(console, 0, sizeof console));
+  console_len = 0;
+  calls = 0;
+  closed_fd = -1;
+  open_error = 0;
+  write_error = 0;
+  unlink_error = 0;
+  rmdirs = 0;
+  no_memory = 0;
+  endless = 0;
+  sut_errno = 0;
+}
+
+UTEST(stdio_api, fopen_reports_a_bad_mode_and_the_kernels_error) {
+  reset("");
+  EXPECT_TRUE(sut_fopen("f", "q") == nullptr);
+  EXPECT_EQ(LIBC_EINVAL, sut_errno);
+  EXPECT_EQ(0, calls);
+  open_error = LIBC_ENOENT;
+  EXPECT_TRUE(sut_fopen("f", "r") == nullptr);
+  EXPECT_EQ(LIBC_ENOENT, sut_errno);
+}
+
+UTEST(stdio_api, file_written_sought_and_read_back) {
+  reset("");
+  struct stream *?owned(sut_fclose) fp = sut_fopen("f", "w+");
+  EXPECT_TRUE(fp != nullptr);
+  if (!fp)
+    return;
+  EXPECT_EQ(7, sut_fileno(fp));
+  EXPECT_EQ(3u, sut_fwrite("abc", 1, 3, fp));
+  EXPECT_EQ(0u, sut_fwrite("abc", 0, 3, fp));
+  EXPECT_EQ('d', sut_fputc('d', fp));
+  EXPECT_EQ(4l, sut_ftell(fp));
+  long mark = -1;
+  EXPECT_EQ(0, sut_fgetpos(fp, &mark));
+  EXPECT_EQ(4l, mark);
+  sut_rewind(fp);
+  EXPECT_EQ('a', sut_fgetc(fp));
+  EXPECT_EQ(0, sut_fseek(fp, 2, 0));
+  EXPECT_EQ('c', sut_fgetc(fp));
+  EXPECT_EQ(0, sut_fsetpos(fp, &mark));
+  EXPECT_EQ(LIBC_EOF, sut_fgetc(fp));
+  EXPECT_TRUE(sut_feof(fp));
+  sut_clearerr(fp);
+  EXPECT_FALSE(sut_feof(fp));
+  int closed1 = sut_fclose(fp);
+  EXPECT_EQ(0, closed1);
+  EXPECT_EQ(7, closed_fd);
+}
+
+UTEST(stdio_api, fclose_answers_eof_when_the_flush_fails) {
+  reset("");
+  struct stream *?owned(sut_fclose) fp = sut_fopen("f", "w");
+  EXPECT_TRUE(fp != nullptr);
+  if (!fp)
+    return;
+  @discard(sut_fputs("late", fp));
+  write_error = LIBC_EIO;
+  int closed2 = sut_fclose(fp);
+  EXPECT_EQ(LIBC_EOF, closed2);
+  EXPECT_EQ(7, closed_fd);
+}
+
+UTEST(stdio_api, freopen_without_a_path_is_not_permitted) {
+  reset("");
+  EXPECT_TRUE(sut_freopen(nullptr, "r", sut_stdin) == nullptr);
+  EXPECT_EQ(LIBC_EBADF, sut_errno);
+}
+
+UTEST(stdio_api, fdopen_rejects_a_bad_mode) {
+  reset("");
+  EXPECT_TRUE(sut_fdopen(7, "?") == nullptr);
+  EXPECT_EQ(LIBC_EINVAL, sut_errno);
+}
+
+UTEST(stdio_api, memory_stream_lines_and_blocks) {
+  reset("");
+  char text[] = "one\ntwo\n12 34";
+  struct stream *?owned(sut_fclose) fp =
+      sut_fmemopen(text, sizeof text - 1, "r");
+  EXPECT_TRUE(fp != nullptr);
+  if (!fp)
+    return;
+  char small[3] = {};
+  EXPECT_TRUE(sut_fgets(small, sizeof small, fp) != nullptr);
+  EXPECT_STREQ("on", small);
+  EXPECT_EQ('e', sut_fgetc(fp));
+  EXPECT_EQ('e', sut_ungetc('e', fp));
+  EXPECT_EQ(LIBC_EOF, sut_ungetc('x', fp));
+  char two[2] = {};
+  EXPECT_EQ(1u, sut_fread(two, 2, 1, fp));
+  char *?owned(sut_free) line = nullptr;
+  unsigned size = 0;
+  EXPECT_EQ(4, sut_getline(&line, &size, fp));
+  int same_two = line ? strcmp(borrow(line), "two\n") : -1;
+  EXPECT_EQ(0, same_two);
+  EXPECT_EQ(3, sut_getdelim(&line, &size, ' ', fp));
+  int same_num = line ? strcmp(borrow(line), "12 ") : -1;
+  EXPECT_EQ(0, same_num);
+  int n = 0;
+  EXPECT_EQ(1, sut_fscanf(fp, "%d", &n));
+  EXPECT_EQ(34, n);
+  EXPECT_EQ(-1, sut_getline(&line, &size, fp));
+  sut_free(move(line));
+  int closed3 = sut_fclose(fp);
+  EXPECT_EQ(0, closed3);
+}
+
+static int call_vsscanf(char *s, char *fmt, ...) {
+  va_list ap;
+  va_start(ap, fmt);
+  int r = sut_vsscanf(s, fmt, ap);
+  va_end(ap);
+  return r;
+}
+
+static int call_vfscanf(inout struct stream *fp, char *fmt, ...) {
+  va_list ap;
+  va_start(ap, fmt);
+  int r = sut_vfscanf(fp, fmt, ap);
+  va_end(ap);
+  return r;
+}
+
+static int call_vscanf(char *fmt, ...) {
+  va_list ap;
+  va_start(ap, fmt);
+  int r = sut_vscanf(fmt, ap);
+  va_end(ap);
+  return r;
+}
+
+UTEST(stdio_api, scanf_variants) {
+  reset("");
+  int a = 0, b = 0;
+  EXPECT_EQ(2, call_vsscanf("5 6", "%d %d", &a, &b));
+  EXPECT_EQ(11, a + b);
+  EXPECT_EQ(LIBC_EOF, call_vsscanf("", "%d", &a));
+  char text[] = "7";
+  struct stream *?owned(sut_fclose) fp = sut_fmemopen(text, 1, "r");
+  EXPECT_TRUE(fp != nullptr);
+  if (!fp)
+    return;
+  EXPECT_EQ(1, call_vfscanf(fp, "%d", &a));
+  EXPECT_EQ(7, a);
+  @discard(sut_fclose(fp));
+  /* stdin: fd 0 reads the fake's file */
+  reset("8 9 x");
+  EXPECT_EQ(1, sut_scanf("%d", &a));
+  EXPECT_EQ(8, a);
+  EXPECT_EQ(1, call_vscanf("%d", &b));
+  EXPECT_EQ(9, b);
+  EXPECT_EQ(' ', sut_getchar());
+  EXPECT_EQ('x', sut_getchar());
+  EXPECT_EQ(LIBC_EOF, sut_getchar());
+  sut_clearerr(sut_stdin);
+}
+
+static int call_vsprintf(inout char *dst, char *fmt, ...) {
+  va_list ap;
+  va_start(ap, fmt);
+  int r = sut_vsprintf(dst, fmt, ap);
+  va_end(ap);
+  return r;
+}
+
+static int call_vsnprintf(inout char *?dst, unsigned sz, char *fmt, ...) {
+  va_list ap;
+  va_start(ap, fmt);
+  int r = sut_vsnprintf(dst, sz, fmt, ap);
+  va_end(ap);
+  return r;
+}
+
+static int call_vfprintf(inout struct stream *fp, char *fmt, ...) {
+  va_list ap;
+  va_start(ap, fmt);
+  int r = sut_vfprintf(fp, fmt, ap);
+  va_end(ap);
+  return r;
+}
+
+static int call_vprintf(char *fmt, ...) {
+  va_list ap;
+  va_start(ap, fmt);
+  int r = sut_vprintf(fmt, ap);
+  va_end(ap);
+  return r;
+}
+
+static int call_vdprintf(int fd, char *fmt, ...) {
+  va_list ap;
+  va_start(ap, fmt);
+  int r = sut_vdprintf(fd, fmt, ap);
+  va_end(ap);
+  return r;
+}
+
+UTEST(stdio_api, string_formatting) {
+  reset("");
+  char out[16] = {};
+  EXPECT_EQ(4, sut_sprintf(out, "%d-%s", 12, "a"));
+  EXPECT_STREQ("12-a", out);
+  EXPECT_EQ(2, call_vsprintf(out, "%x", 255));
+  EXPECT_STREQ("ff", out);
+  EXPECT_EQ(5, call_vsnprintf(out, 3, "%s", "hello"));
+  EXPECT_STREQ("he", out);
+  EXPECT_EQ(5, call_vsnprintf(nullptr, 0, "%s", "hello"));
+}
+
+UTEST(stdio_api, nan_is_no_longer_than_its_macro) {
+  reset("");
+  /* the longest NaN: a sign and three letters */
+  char out[16] = {};
+  union {
+    unsigned long long bits;
+    double value;
+  } nan = {.bits = 0xfff8000000000000ull};
+  EXPECT_EQ(LIBC_PRINTF_NAN_LEN_MAX, sut_sprintf(out, "%+F", nan.value));
+  EXPECT_STREQ("-NAN", out);
+  EXPECT_EQ(3, sut_sprintf(out, "%f", nan.value));
+}
+
+UTEST(stdio_api, console_output) {
+  reset("");
+  EXPECT_EQ(3, sut_printf("a%d\n", 10) - 1);
+  EXPECT_EQ(2, call_vprintf("%c\n", 'b'));
+  EXPECT_EQ('c', sut_putchar('c'));
+  EXPECT_EQ(2, sut_fprintf(sut_stdout, "%s\n", "d"));
+  EXPECT_EQ(0, sut_fflush(sut_stdout));
+  EXPECT_STREQ("a10\nb\ncd\n", console);
+  reset("");
+  EXPECT_EQ(2, call_vfprintf(sut_stderr, "%s\n", "e"));
+  sut_errno = LIBC_ENOENT;
+  sut_perror("p");
+  EXPECT_TRUE(strncmp(console, "e\np: ", 5) == 0);
+}
+
+UTEST(stdio_api, descriptor_output) {
+  reset("");
+  EXPECT_EQ(3, sut_dprintf(2, "%d", 123));
+  EXPECT_EQ(2, call_vdprintf(2, "%d", 45));
+  EXPECT_STREQ("12345", console);
+  write_error = LIBC_EIO;
+  EXPECT_EQ(-1, sut_dprintf(2, "x"));
+}
+
+UTEST(stdio_api, buffering) {
+  reset("");
+  struct stream *?owned(sut_fclose) fp = sut_fopen("f", "w");
+  EXPECT_TRUE(fp != nullptr);
+  if (!fp)
+    return;
+  static char own[256];
+  sut_setbuf(fp, own);
+  EXPECT_EQ(0, sut_setvbuf(fp, own, 0, sizeof own));
+  @discard(sut_fputs("1234", fp));
+  EXPECT_EQ(0, disk_len);
+  EXPECT_EQ(0, sut_fflush(fp));
+  EXPECT_EQ(4, disk_len);
+  EXPECT_FALSE(sut_ferror(fp));
+  write_error = LIBC_EIO;
+  @discard(sut_fputs("5", fp));
+  EXPECT_EQ(LIBC_EOF, sut_fflush(fp));
+  EXPECT_TRUE(sut_ferror(fp));
+  @discard(sut_fclose(fp));
+}
+
+UTEST(stdio_api, remove_a_file_then_a_directory) {
+  reset("");
+  EXPECT_EQ(0, sut_remove("f"));
+  EXPECT_EQ(1, calls);
+  reset("");
+  unlink_error = LIBC_EISDIR;
+  EXPECT_EQ(0, sut_remove("d"));
+  EXPECT_EQ(1, rmdirs);
+  reset("");
+  unlink_error = LIBC_ENOENT;
+  EXPECT_EQ(-1, sut_remove("none"));
+  EXPECT_EQ(LIBC_ENOENT, sut_errno);
+  EXPECT_EQ(1, calls);
+}
+
+UTEST(stdio_api, renames_reach_the_kernel) {
+  reset("");
+  EXPECT_EQ(0, sut_rename("a", "b"));
+  EXPECT_EQ(-100 /* libc's AT_FDCWD */, rename_olddirfd);
+  EXPECT_EQ(0, sut_renameat(4, "a", 5, "b"));
+  EXPECT_EQ(4, rename_olddirfd);
+  EXPECT_EQ(5, rename_newdirfd);
+  EXPECT_EQ(0, rename_flags);
+  EXPECT_EQ(0, sut_renameat2(4, "a", 5, "b", 1));
+  EXPECT_EQ(1, rename_flags);
+}
+
+/* --- stubs: they fail, write nothing and ask the kernel nothing --- */
+
+UTEST(stdio_api, stream_stubs) {
+  reset("");
+  EXPECT_TRUE(sut_popen("ls", "r") == nullptr);
+  EXPECT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  EXPECT_TRUE(sut_tmpfile() == nullptr);
+  EXPECT_EQ(LIBC_ENOSYS, sut_errno);
+  char *?buf = nullptr;
+  unsigned size = 99;
+  sut_errno = 0;
+  EXPECT_TRUE(sut_open_memstream(&buf, &size) == nullptr);
+  EXPECT_EQ(LIBC_ENOSYS, sut_errno);
+  EXPECT_TRUE(buf == nullptr);
+  EXPECT_EQ(99u, size);
+  sut_errno = 0;
+  EXPECT_EQ(-1, sut_fseeko(sut_stdin, 0, 0));
+  EXPECT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  EXPECT_EQ(-1l, sut_ftello(sut_stdin));
+  EXPECT_EQ(LIBC_ENOSYS, sut_errno);
+  EXPECT_EQ(0, calls);
+}
+
+static int call_vasprintf(?out char *?*strp, char *fmt, ...) {
+  va_list ap;
+  va_start(ap, fmt);
+  int r = sut_vasprintf(strp, fmt, ap);
+  va_end(ap);
+  return r;
+}
+
+UTEST(stdio_api, format_stubs) {
+  reset("");
+  char *?str = nullptr;
+  EXPECT_EQ(-1, sut_asprintf(&str, "%d", 1));
+  EXPECT_EQ(LIBC_ENOSYS, sut_errno);
+  EXPECT_TRUE(str == nullptr);
+  sut_errno = 0;
+  EXPECT_EQ(-1, call_vasprintf(&str, "x"));
+  EXPECT_EQ(LIBC_ENOSYS, sut_errno);
+  EXPECT_TRUE(str == nullptr);
+  EXPECT_EQ(0, calls);
+}
+
+UTEST(stdio_api, lock_stubs) {
+  reset("");
+  sut_flockfile(sut_stdout);
+  EXPECT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  sut_funlockfile(sut_stdout);
+  EXPECT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  EXPECT_EQ(-1, sut_ftrylockfile(sut_stdout));
+  EXPECT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  EXPECT_EQ(LIBC_EOF, sut_getc_unlocked(sut_stdin));
+  EXPECT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  EXPECT_EQ(LIBC_EOF, sut_getchar_unlocked());
+  EXPECT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  EXPECT_EQ(LIBC_EOF, sut_putc_unlocked('a', sut_stdout));
+  EXPECT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  EXPECT_EQ(LIBC_EOF, sut_putchar_unlocked('a'));
+  EXPECT_EQ(LIBC_ENOSYS, sut_errno);
+  EXPECT_EQ(0, calls);
+}
+
+UTEST(stdio_api, ctermid_stub_names_nothing) {
+  reset("");
+  char name[32] = "kept";
+  EXPECT_STREQ("", sut_ctermid(name));
+  EXPECT_EQ(LIBC_ENOSYS, sut_errno);
+  EXPECT_STREQ("kept", name);
+}
+
+/* --- memory streams --- */
+
+UTEST(stdio_api, fmemopen_allocates_the_buffer_it_is_not_given) {
+  reset("");
+  struct stream *?owned(sut_fclose) fp = sut_fmemopen(nullptr, 16, "w+");
+  EXPECT_TRUE(fp != nullptr);
+  if (!fp)
+    return;
+  @discard(sut_fputs("hello", fp));
+  sut_rewind(fp);
+  EXPECT_EQ('h', sut_fgetc(fp));
+  int closed = sut_fclose(fp);
+  EXPECT_EQ(0, closed);
+  EXPECT_TRUE(sut_fmemopen(nullptr, 0, "w+") == nullptr);
+  EXPECT_EQ(LIBC_EINVAL, sut_errno);
+}
+
+UTEST(stdio_api, memory_stream_seeks_and_tells) {
+  reset("");
+  char text[] = "0123456789";
+  struct stream *?owned(sut_fclose) fp =
+      sut_fmemopen(text, sizeof text - 1, "r+");
+  EXPECT_TRUE(fp != nullptr);
+  if (!fp)
+    return;
+  EXPECT_EQ(0l, sut_ftell(fp));
+  EXPECT_EQ(0, sut_fseek(fp, 4, 0));
+  EXPECT_EQ(4l, sut_ftell(fp));
+  EXPECT_EQ('4', sut_fgetc(fp));
+  EXPECT_EQ(0, sut_fseek(fp, 2, 1));
+  EXPECT_EQ('7', sut_fgetc(fp));
+  EXPECT_EQ('7', sut_ungetc('7', fp));
+  EXPECT_EQ(7l, sut_ftell(fp));
+  EXPECT_EQ(0, sut_fseek(fp, -1, 2));
+  EXPECT_EQ('9', sut_fgetc(fp));
+  EXPECT_EQ(LIBC_EOF, sut_fgetc(fp));
+  EXPECT_EQ(0, sut_fseek(fp, 2, 0));
+  EXPECT_FALSE(sut_feof(fp));
+  EXPECT_EQ('X', sut_fputc('X', fp));
+  EXPECT_EQ(3l, sut_ftell(fp));
+  EXPECT_EQ('3', sut_fgetc(fp));
+  EXPECT_STREQ("01X3456789", text);
+  EXPECT_EQ(-1, sut_fseek(fp, -1, 0));
+  EXPECT_EQ(LIBC_EINVAL, sut_errno);
+  EXPECT_EQ(-1, sut_fseek(fp, 11, 0));
+  EXPECT_EQ(-1, sut_fseek(fp, 0, 9));
+  EXPECT_EQ(4l, sut_ftell(fp));
+  int closed = sut_fclose(fp);
+  EXPECT_EQ(0, closed);
+}
+
+UTEST(stdio_api, memory_stream_write_and_append_modes) {
+  reset("");
+  char text[8] = "old";
+  struct stream *?owned(sut_fclose) w = sut_fmemopen(text, sizeof text, "w");
+  EXPECT_TRUE(w != nullptr);
+  if (w) {
+    EXPECT_EQ(0l, sut_ftell(w));
+    @discard(sut_fputs("ab", w));
+    EXPECT_STREQ("ab", text);
+    @discard(sut_fclose(w));
+  }
+  struct stream *?owned(sut_fclose) a = sut_fmemopen(text, sizeof text, "a");
+  EXPECT_TRUE(a != nullptr);
+  if (!a)
+    return;
+  EXPECT_EQ(2l, sut_ftell(a));
+  EXPECT_EQ(0, sut_fseek(a, 0, 0));
+  @discard(sut_fputs("cd", a));
+  EXPECT_STREQ("abcd", text);
+  @discard(sut_fclose(a));
+}
+
+UTEST(stdio_api, seeking_a_closed_stream_is_an_error) {
+  reset("");
+  struct stream *?owned(sut_fclose) fp = sut_fopen("f", "w");
+  EXPECT_TRUE(fp != nullptr);
+  if (!fp)
+    return;
+  EXPECT_TRUE(sut_freopen(nullptr, "r", fp) == nullptr);
+  @discard(sut_fclose(fp));
+  char out[4] = {};
+  struct stream *?owned(sut_fclose) m = sut_fmemopen(out, sizeof out, "r");
+  EXPECT_TRUE(m != nullptr);
+  if (!m)
+    return;
+  EXPECT_EQ(0, sut_fseek(m, 0, 2));
+  @discard(sut_fclose(m));
+}
+
+/* --- setvbuf --- */
+
+UTEST(stdio_api, setvbuf_modes) {
+  reset("");
+  struct stream *?owned(sut_fclose) fp = sut_fopen("f", "w");
+  EXPECT_TRUE(fp != nullptr);
+  if (!fp)
+    return;
+  sut_errno = 0;
+  EXPECT_NE(0, sut_setvbuf(fp, nullptr, 7, 16));
+  EXPECT_EQ(LIBC_EINVAL, sut_errno);
+  /* full: a newline waits */
+  EXPECT_EQ(0, sut_setvbuf(fp, nullptr, 0, 16));
+  @discard(sut_fputs("a\n", fp));
+  EXPECT_EQ(0, disk_len);
+  /* what was buffered is written before the buffer changes */
+  EXPECT_EQ(0, sut_setvbuf(fp, nullptr, 2, 16));
+  EXPECT_EQ(2, disk_len);
+  @discard(sut_fputs("b\n", fp));
+  EXPECT_EQ(4, disk_len);
+  EXPECT_EQ(0, sut_setvbuf(fp, nullptr, 1, 0));
+  @discard(sut_fputc('c', fp));
+  EXPECT_EQ(5, disk_len);
+  @discard(sut_fclose(fp));
+}
+
+UTEST(stdio_api, setvbuf_frees_the_buffer_it_replaces) {
+  reset("");
+  struct stream *?owned(sut_fclose) fp = sut_fopen("f", "w");
+  EXPECT_TRUE(fp != nullptr);
+  if (!fp)
+    return;
+  mapped = 0;
+  for (int i = 0; i < 20; i++)
+    EXPECT_EQ(0, sut_setvbuf(fp, nullptr, 0, 100000));
+  /* twenty kept buffers would be 2 MB */
+  EXPECT_LT(mapped, 700000);
+  @discard(sut_fclose(fp));
+}
+
+/* --- fflush(NULL) and getdelim --- */
+
+UTEST(stdio_api, fflush_null_flushes_every_open_stream) {
+  reset("");
+  struct stream *?owned(sut_fclose) one = sut_fopen("f", "w");
+  struct stream *?owned(sut_fclose) two = sut_fopen("g", "w");
+  EXPECT_TRUE(one != nullptr);
+  EXPECT_TRUE(two != nullptr);
+  if (one && two) {
+    @discard(sut_fputs("12", one));
+    @discard(sut_fputs("34", two));
+    EXPECT_EQ(0, disk_len);
+    EXPECT_EQ(0, sut_fflush(nullptr));
+    EXPECT_EQ(4, disk_len);
+    @discard(sut_fputs("5", one));
+    write_error = LIBC_EIO;
+    EXPECT_EQ(LIBC_EOF, sut_fflush(nullptr));
+    write_error = 0;
+  }
+  if (one)
+    @discard(sut_fclose(one));
+  if (two)
+    @discard(sut_fclose(two));
+  /* closed streams are gone from the list */
+  reset("");
+  EXPECT_EQ(0, sut_fflush(nullptr));
+  EXPECT_EQ(0, calls);
+}
+
+UTEST(stdio_api, getdelim_out_of_memory_sets_the_error_indicator) {
+  reset("");
+  struct stream *?owned(sut_fclose) fp = sut_fopen("f", "r");
+  EXPECT_TRUE(fp != nullptr);
+  if (!fp)
+    return;
+  char *?owned(sut_free) line = nullptr;
+  unsigned size = 0;
+  /* a line without an end, and no more pages for it */
+  endless = 1;
+  no_memory = 1;
+  int got = sut_getline(&line, &size, fp);
+  no_memory = 0;
+  endless = 0;
+  EXPECT_EQ(-1, got);
+  EXPECT_EQ(12 /* libc's ENOMEM */, sut_errno);
+  EXPECT_TRUE(sut_ferror(fp));
+  sut_free(move(line));
+  @discard(sut_fclose(fp));
+}
+
+UTEST(stdio_api, setbuf_buffers_fully_or_not_at_all) {
+  reset("");
+  struct stream *?owned(sut_fclose) fp = sut_fopen("f", "w");
+  EXPECT_TRUE(fp != nullptr);
+  if (!fp)
+    return;
+  static char own[256]; /* BUFSIZ */
+  sut_setbuf(fp, own);
+  @discard(sut_fputs("a\n", fp));
+  EXPECT_EQ(0, disk_len);
+  EXPECT_TRUE(own[0] == 'a');
+  /* null: unbuffered, what was waiting goes first */
+  sut_setbuf(fp, nullptr);
+  EXPECT_EQ(2, disk_len);
+  @discard(sut_fputc('b', fp));
+  EXPECT_EQ(3, disk_len);
+  @discard(sut_fclose(fp));
+}
+
+UTEST(stdio_api, read_mode_data_is_the_whole_buffer) {
+  reset("");
+  char bytes[4] = {'a', 0, 'b', 0};
+  struct stream *?owned(sut_fclose) fp = sut_fmemopen(bytes, sizeof bytes, "r");
+  EXPECT_TRUE(fp != nullptr);
+  if (!fp)
+    return;
+  EXPECT_EQ('a', sut_fgetc(fp));
+  EXPECT_EQ(0, sut_fgetc(fp));
+  EXPECT_EQ('b', sut_fgetc(fp));
+  EXPECT_EQ(0, sut_fgetc(fp));
+  EXPECT_EQ(LIBC_EOF, sut_fgetc(fp));
+  EXPECT_EQ(0, sut_fseek(fp, 0, 2));
+  EXPECT_EQ(4l, sut_ftell(fp));
+  @discard(sut_fclose(fp));
+}

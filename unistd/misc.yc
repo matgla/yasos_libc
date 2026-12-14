@@ -1,0 +1,116 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module unistd.misc;
+
+/* The rest of <unistd.h> (POSIX.1-2024): terminal names, the host name and
+ * id, entropy, and XSI's swab, crypt and encrypt.  A part of the `unistd`
+ * umbrella (unistd.yc), whose C header holds it. */
+
+export public {
+  import stddef: size_t;
+  import sys.types: ssize_t;
+
+  /* --- terminals --- */
+  int isatty(int view fd);
+  @unimplemented("the kernel keeps no terminal names")
+  char *?borrows(static) ttyname(int fd);
+  @unimplemented("the kernel keeps no terminal names")
+  int ttyname_r(int fd, ?out char buf[?size], size_t size);
+
+  /* --- the system --- */
+  int gethostname(?out char name[size], size_t size);
+  @unimplemented("the host name is fixed") int sethostname(char *name,
+                                                           size_t size);
+  @unimplemented("there is no host id") long gethostid(void);
+  /* LENGTH up to GETENTROPY_MAX (<limits.h>) bytes from the kernel */
+  @unimplemented("the kernel has no entropy source yet")
+  int getentropy(out void buffer[?length], size_t length);
+
+  /* --- XSI --- */
+  /* NBYTES (rounded down to even) bytes of SRC into DEST, each pair swapped */
+  void swab(void *src, out void *dest, ssize_t nbytes);
+  @unimplemented("there is no DES encryption") char *?borrows(static) crypt(
+      char *key, char *salt);
+  @unimplemented("there is no DES encryption") void encrypt(
+      inout char block[64], int edflag);
+}
+
+import string.mem: memcpy;
+import string.str: strlen;
+import internal.syscall *;
+
+import errno *;
+import limits: GETENTROPY_MAX;
+
+int isatty(int view fd) {
+  int number = cast<as(int)>(fd);
+  return trigger_syscall(sys_isatty, &number);
+}
+
+char *?borrows(static) ttyname(int fd) {
+  errno = isatty(fd) ? ENOSYS : ENOTTY;
+  return nullptr;
+}
+
+int ttyname_r(int fd, ?out char buf[?size], size_t size) {
+  unused(buf, size);
+  return isatty(fd) ? ENOSYS : ENOTTY;
+}
+
+/* "localhost": there is no network to name it otherwise.  POSIX leaves a
+   name that does not fit unterminated; this one says so (-1). */
+int gethostname(?out char name[size], size_t size) {
+  const char *default_hostname = "localhost";
+  const size_t hostname_size = strlen(default_hostname) + 1;
+  if (size >= hostname_size) {
+    @discard(memcpy(name, default_hostname, hostname_size));
+    return 0;
+  }
+  if (size)
+    name[0] = 0;
+  errno = ENAMETOOLONG;
+  return -1;
+}
+
+int sethostname(char *name, size_t size) {
+  unused(name, size);
+  errno = ENOSYS;
+  return -1;
+}
+
+long gethostid(void) {
+  return 0;
+}
+
+int getentropy(out void buffer[?length], size_t length) {
+  const getentropy_context context = {.buffer = buffer, .length = length};
+  if (length > GETENTROPY_MAX) {
+    errno = EINVAL;
+    return -1;
+  }
+  return trigger_syscall(sys_getentropy, &context) < 0 ? -1 : 0;
+}
+
+void swab(void *src, out void *dest, ssize_t nbytes) {
+  char *from = src;
+  char *to = dest;
+  for (ssize_t i = 0; i + 1 < nbytes; i += 2) {
+    const char first = from[i];
+    to[i] = from[i + 1];
+    to[i + 1] = first;
+  }
+}
+
+char *?borrows(static) crypt(char *key, char *salt) {
+  unused(key, salt);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+void encrypt(inout char block[64], int edflag) {
+  unused(block, edflag);
+  errno = ENOSYS;
+}

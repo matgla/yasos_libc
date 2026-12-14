@@ -1,0 +1,698 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* <time.h> (time.yc and its parts) against POSIX.1-2024: the three clock
+ * syscalls with a fake kernel, the CPU-time clocks, asctime/ctime/gmtime in UTC,
+ * strftime (never past its n bytes), local time under POSIX TZ strings (no
+ * zone files), mktime, timegm, strptime, and every @unimplemented stub.  TZif
+ * files and the comparison with glibc are tz_tests.c's and
+ * strptime_tests.c's, which do not run here.  The types are libc's: newlib's struct tm and CLOCK_*
+ * differ. */
+
+#include "../include/time.h"
+
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "syscalls_stub.h"
+
+#include "utest.h"
+
+/* libc's numbers, which newlib's <errno.h> may not share */
+#define LIBC_ENOENT 2
+#define LIBC_ENOMEM 12
+#define LIBC_EINVAL 22
+#define LIBC_ENOSYS 38
+#define LIBC_EOVERFLOW 75
+
+extern int sut_errno;
+extern int sut_getdate_err;
+
+extern char *?*sut_environ;
+extern long sut_timezone;
+extern int sut_daylight;
+extern const char *sut_tzname[2];
+
+clock_t sut_clock(void);
+int sut_clock_gettime(clockid_t clockid, ?out struct timespec *res);
+int sut_clock_getres(clockid_t clockid, ?out struct timespec *?res);
+int sut_clock_settime(clockid_t clockid, struct timespec *tp);
+int sut_clock_getcpuclockid(pid_t pid, ?out clockid_t *clock_id);
+int sut_clock_nanosleep(clockid_t clockid, int flags, struct timespec *rqtp,
+                        ?out struct timespec *?rmtp);
+time_t sut_time(out time_t *?timep);
+int sut_timespec_get(?out struct timespec *ts, int base);
+double sut_difftime(time_t time1, time_t time0);
+int sut_nanosleep(struct timespec *req, out struct timespec *?rem);
+int sut_timer_create(clockid_t clockid, inout struct sigevent *?evp,
+                     ?out timer_t *timerid);
+int sut_timer_delete(timer_t timerid);
+int sut_timer_getoverrun(timer_t timerid);
+int sut_timer_gettime(timer_t timerid, ?out struct itimerspec *value);
+int sut_timer_settime(timer_t timerid, int flags, struct itimerspec *value,
+                      ?out struct itimerspec *?ovalue);
+struct tm *?borrows(static) sut_gmtime(time_t *timep);
+struct tm *?borrows(result) sut_gmtime_r(time_t *timer, out struct tm *result);
+void sut_tzset(void);
+struct tm *?borrows(static) sut_localtime(time_t *timep);
+struct tm *?borrows(result) sut_localtime_r(time_t *timer,
+                                            out struct tm *result);
+time_t sut_mktime(inout struct tm *tm);
+time_t sut_timegm(inout struct tm *tm);
+char *borrows(buf) sut_asctime_r(struct tm *tm, out char *buf);
+char *?borrows(s) sut_strptime(char *s, char *fmt, inout struct tm *tm);
+char *borrows(static) sut_asctime(struct tm *tm);
+char *?borrows(static) sut_ctime(time_t *timep);
+char *?borrows(buf) sut_ctime_r(time_t *timep, out char *buf);
+size_t sut_strftime(out char s[n], size_t n, char *f, struct tm *tm);
+size_t sut_strftime_l(?out char s[?maxsize], size_t maxsize, char *format,
+                      struct tm *timeptr, locale_t locale);
+struct tm *?borrows(static) sut_getdate(char *string);
+
+/* the syscalls' arguments as the kernel reads them */
+typedef struct gettimeofday_args {
+  struct timeval *?tv;
+  struct timezone *?tz;
+} gettimeofday_args;
+typedef struct nanosleep_args {
+  const struct timespec *?req;
+  struct timespec *?rem;
+} nanosleep_args;
+typedef struct time_args {
+  time_t *?timep;
+  time_t *result;
+} time_args;
+
+static int calls;
+static int answer_result;
+static int answer_err;
+static long now_sec;
+static long now_usec;
+static long seen_sec; /* of the request nanosleep handed over */
+
+static void fake_syscall(int number, void *args, inout syscall_result *result) {
+  calls++;
+  if (number == sys_gettimeofday && answer_result == 0) {
+    const auto ctx = cast<ptr(const gettimeofday_args *)>(args);
+    struct timeval *?tv = ctx->tv;
+    if (tv) {
+      tv->tv_sec = now_sec;
+      tv->tv_usec = now_usec;
+    }
+  } else if (number == sys_time && answer_result == 0) {
+    const auto ctx = cast<ptr(const time_args *)>(args);
+    *ctx->result = now_sec;
+    time_t *?timep = ctx->timep;
+    if (timep)
+      *timep = now_sec;
+  } else if (number == sys_nanosleep) {
+    const auto ctx = cast<ptr(const nanosleep_args *)>(args);
+    const struct timespec *?req = ctx->req;
+    if (req)
+      seen_sec = req->tv_sec;
+  }
+  result->result = answer_result;
+  result->err = answer_err;
+  /* no files here: a zone is its TZ string, or UTC */
+  if (number == sys_open) {
+    result->result = -1;
+    result->err = LIBC_ENOENT;
+  }
+  /* no memory here: tzset only loses its cached copy of TZ */
+  if (number == sys_mmap) {
+    result->result = -1;
+    result->err = LIBC_ENOMEM;
+  }
+}
+
+static void reset(int result, int err) {
+  calls = 0;
+  answer_result = result;
+  answer_err = err;
+  now_sec = 1000;
+  now_usec = 250;
+  seen_sec = 0;
+  sut_errno = 0;
+  trigger_supervisor_call_fake.custom_fake = fake_syscall;
+}
+
+UTEST(time, clock_gettime_is_the_kernels_time_of_day) {
+  reset(0, 0);
+  struct timespec ts = {0, 0};
+  ASSERT_EQ(0, sut_clock_gettime(CLOCK_REALTIME, &ts));
+  ASSERT_EQ(1000, ts.tv_sec);
+  ASSERT_EQ(250000, ts.tv_nsec);
+  ASSERT_EQ(0, sut_clock_gettime(CLOCK_MONOTONIC, &ts));
+}
+
+UTEST(time, clock_gettime_has_no_cpu_time_clocks) {
+  reset(0, 0);
+  struct timespec ts = {7, 8};
+  ASSERT_EQ(-1, sut_clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &ts));
+  ASSERT_EQ(LIBC_EINVAL, sut_errno);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts));
+  ASSERT_EQ(LIBC_EINVAL, sut_errno);
+  ASSERT_EQ(7, ts.tv_sec);
+  ASSERT_EQ(8, ts.tv_nsec);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(time, clock_gettime_rejects_an_unknown_clock) {
+  reset(0, 0);
+  struct timespec ts = {7, 8};
+  static const int ids[] = {0, 5, 99, -1};
+  for (size_t i = 0; i < sizeof(ids) / sizeof(ids[0]); i++) {
+    sut_errno = 0;
+    ASSERT_EQ(-1, sut_clock_gettime(ids[i], &ts));
+    ASSERT_EQ(LIBC_EINVAL, sut_errno);
+  }
+  ASSERT_EQ(7, ts.tv_sec);
+  ASSERT_EQ(8, ts.tv_nsec);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(time, clock_gettime_passes_a_failure_on) {
+  reset(-1, LIBC_EINVAL);
+  struct timespec ts = {7, 8};
+  ASSERT_EQ(-1, sut_clock_gettime(CLOCK_REALTIME, &ts));
+  ASSERT_EQ(LIBC_EINVAL, sut_errno);
+  ASSERT_EQ(7, ts.tv_sec);
+}
+
+UTEST(time, clock_counts_from_its_first_call) {
+  reset(0, 0);
+  ASSERT_EQ(0, sut_clock());
+  now_sec = 1002;
+  now_usec = 750;
+  ASSERT_EQ(2 * CLOCKS_PER_SEC + 500, sut_clock());
+  reset(-1, LIBC_EINVAL);
+  ASSERT_EQ(-1, sut_clock());
+}
+
+UTEST(time, time_returns_and_stores_the_seconds) {
+  reset(0, 0);
+  time_t t = 0;
+  ASSERT_EQ(1000, sut_time(&t));
+  ASSERT_EQ(1000, t);
+  ASSERT_EQ(1000, sut_time(nullptr));
+  reset(-1, LIBC_EINVAL);
+  ASSERT_EQ(-1, sut_time(nullptr));
+}
+
+UTEST(time, nanosleep_hands_the_kernel_the_request) {
+  reset(0, 0);
+  struct timespec req = {1, 5};
+  struct timespec rem = {0, 0};
+  ASSERT_EQ(0, sut_nanosleep(&req, &rem));
+  ASSERT_EQ(1, seen_sec);
+  reset(-1, LIBC_EINVAL);
+  ASSERT_EQ(-1, sut_nanosleep(&req, nullptr));
+  ASSERT_EQ(LIBC_EINVAL, sut_errno);
+}
+
+UTEST(time, gmtime_and_asctime) {
+  time_t epoch = 0;
+  struct tm *?tm = sut_gmtime(&epoch);
+  ASSERT_TRUE(tm != nullptr);
+  if (tm) {
+    ASSERT_EQ(70, tm->tm_year);
+    ASSERT_EQ(4, tm->tm_wday);
+    ASSERT_STREQ("Thu Jan  1 00:00:00 1970\n", sut_asctime(tm));
+  }
+}
+
+UTEST(time, ctime_in_utc) {
+  reset(0, 0);
+  /* TZ="" is UTC and opens no file; an environment of our own, so that setting
+     it allocates nothing */
+  static char tz_utc[] = "TZ=";
+  static char *?utc_env[2] = {tz_utc, nullptr};
+  char *?*inherited = sut_environ;
+  sut_environ = utc_env;
+  time_t t = 86400 + 3661;
+  char buf[26] = {0};
+  ASSERT_TRUE(sut_ctime_r(&t, buf) != nullptr);
+  ASSERT_STREQ("Fri Jan  2 01:01:01 1970\n", buf);
+  const char *?s = sut_ctime(&t);
+  ASSERT_TRUE(s != nullptr);
+  if (s)
+    ASSERT_STREQ("Fri Jan  2 01:01:01 1970\n", s);
+  sut_environ = inherited;
+}
+
+/* --- strftime --- */
+
+/* Wednesday 2026-07-01 14:05:09, two hours east */
+static void sample(out struct tm *tm) {
+  *tm = (struct tm){0};
+  tm->tm_year = 126;
+  tm->tm_mon = 6;
+  tm->tm_mday = 1;
+  tm->tm_hour = 14;
+  tm->tm_min = 5;
+  tm->tm_sec = 9;
+  tm->tm_wday = 3;
+  tm->tm_yday = 181;
+  tm->tm_gmtoff = 7200;
+  tm->tm_zone = "CEST";
+}
+
+UTEST(time, strftime_conversions) {
+  static const char *const cases[][2] = {
+      {"%a %A %b %h %B", "Wed Wednesday Jul Jul July"},
+      {"%C %y %Y %m %d %e %j", "20 26 2026 07 01  1 182"},
+      {"%H %I %k %M %S %p %P", "14 02 14 05 09 PM pm"},
+      {"%u %w %%|%n|%t|", "3 3 %|\n|\t|"},
+      {"%D %F %x", "07/01/26 2026-07-01 07/01/26"},
+      {"%T %R %r", "14:05:09 14:05 02:05:09 PM"},
+      {"%z %Z", "+0200 CEST"},
+      {"plain text", "plain text"},
+      {"a%Qb", "ab"}, /* no such conversion: nothing */
+  };
+  struct tm tm = undefined;
+  sample(&tm);
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    char buf[64] = {0};
+    const size_t len = sut_strftime(buf, sizeof(buf), cases[i][0], &tm);
+    ASSERT_STREQ(cases[i][1], buf);
+    ASSERT_EQ(strlen(cases[i][1]), len);
+  }
+}
+
+UTEST(time, strftime_into_no_room_writes_nothing) {
+  struct tm tm = undefined;
+  sample(&tm);
+  char buf[2] = {'a', 'b'};
+  ASSERT_EQ(0u, sut_strftime(buf, 0u, "%H", &tm));
+  ASSERT_EQ(0u, sut_strftime(buf, 0u, "", &tm));
+  ASSERT_EQ('a', buf[0]);
+  ASSERT_EQ('b', buf[1]);
+}
+
+UTEST(time, strftime_that_does_not_fit_is_0_and_stays_inside) {
+  static const char *const formats[] = {"%A", "%B", "%Y", "%j",
+                                        "%D", "%F", "%r", "%z",
+                                        "%Z", "x%%y", "%s", "ab %T cd"};
+  struct tm tm = undefined;
+  sample(&tm);
+  for (size_t i = 0; i < sizeof(formats) / sizeof(formats[0]); i++) {
+    char whole[64] = {0};
+    const size_t len = sut_strftime(whole, sizeof(whole), formats[i], &tm);
+    ASSERT_GT(len, 0u);
+    /* every size too small for the text and its NUL, then the exact one */
+    for (size_t n = 1; n <= len + 1 && n < 32; n++) {
+      char buf[48] = undefined;
+      @discard(memset(buf, '#', sizeof(buf)));
+      const size_t got = sut_strftime(buf, n, formats[i], &tm);
+      ASSERT_EQ(n > len ? len : 0u, got);
+      for (size_t k = n; k < sizeof(buf); k++)
+        ASSERT_EQ('#', buf[k]);
+      if (n > len)
+        ASSERT_STREQ(whole, buf);
+    }
+  }
+}
+
+UTEST(time, strftime_names_out_of_range) {
+  struct tm tm = undefined;
+  sample(&tm);
+  tm.tm_wday = 7;
+  tm.tm_mon = -1;
+  char buf[32] = {0};
+  ASSERT_EQ(7u, sut_strftime(buf, sizeof(buf), "%a %A %b %B", &tm));
+  ASSERT_STREQ("? ? ? ?", buf);
+}
+
+UTEST(time, strftime_stops_at_a_lone_percent) {
+  struct tm tm = undefined;
+  sample(&tm);
+  /* what is past the format's NUL is not the format's */
+  static const char format[] = {'o', 'k', '%', '\0', 'X', '\0'};
+  char buf[16] = {0};
+  ASSERT_EQ(2u, sut_strftime(buf, sizeof(buf), format, &tm));
+  ASSERT_STREQ("ok", buf);
+}
+
+/* --- zones and local time --- */
+
+/* 2026 in UTC: January 1st, and the instants around central Europe's changes */
+#define NEW_YEAR_2026 1767225600L
+#define SPRING_2026 1774746000L /* March 29th, 01:00 UTC */
+#define AUTUMN_2026 1792890000L /* October 25th, 01:00 UTC */
+#define NOON_JULY_2026 1782907200L /* July 1st, 12:00 UTC */
+
+static char zone_entry[48];
+static char *?zone_env[2];
+static char *?*zone_inherited;
+
+/* TZ as ENTRY ("TZ=..."), or unset where it is null; leave_zone() after */
+static void enter_zone(char *?entry) {
+  reset(0, 0);
+  zone_env[0] = nullptr;
+  if (entry) {
+    @discard(snprintf(zone_entry, sizeof(zone_entry), "%s", entry));
+    zone_env[0] = zone_entry;
+  }
+  zone_inherited = sut_environ;
+  sut_environ = zone_env;
+}
+
+static void leave_zone(void) {
+  sut_environ = zone_inherited;
+}
+
+static const char central_europe[] = "TZ=CET-1CEST,M3.5.0,M10.5.0/3";
+
+/* the fields of a local time, for mktime() */
+static void local(out struct tm *tm, int mon, int mday, int hour, int min,
+                  int isdst) {
+  *tm = (struct tm){0};
+  tm->tm_year = 126;
+  tm->tm_mon = mon;
+  tm->tm_mday = mday;
+  tm->tm_hour = hour;
+  tm->tm_min = min;
+  tm->tm_isdst = isdst;
+}
+
+UTEST(time, tzset_reads_a_posix_zone) {
+  enter_zone(central_europe);
+  sut_tzset();
+  ASSERT_EQ(-3600, sut_timezone);
+  ASSERT_EQ(1, sut_daylight);
+  ASSERT_STREQ("CET", sut_tzname[0]);
+  ASSERT_STREQ("CEST", sut_tzname[1]);
+  leave_zone();
+}
+
+UTEST(time, tzset_west_of_greenwich_and_half_hours) {
+  static const char eastern[] = "TZ=EST5EDT,M3.2.0,M11.1.0";
+  enter_zone(eastern);
+  sut_tzset();
+  ASSERT_EQ(18000, sut_timezone);
+  ASSERT_EQ(1, sut_daylight);
+  leave_zone();
+  static const char india[] = "TZ=IST-5:30";
+  enter_zone(india);
+  sut_tzset();
+  ASSERT_EQ(-19800, sut_timezone);
+  ASSERT_EQ(0, sut_daylight);
+  ASSERT_STREQ("IST", sut_tzname[0]);
+  leave_zone();
+}
+
+UTEST(time, tzset_falls_back_to_utc) {
+  static const char nonsense[] = "TZ=!,";
+  const char *?const entries[] = {nonsense, nullptr};
+  for (size_t i = 0; i < 2; i++) {
+    enter_zone(entries[i]);
+    sut_tzset();
+    ASSERT_EQ(0, sut_timezone);
+    ASSERT_EQ(0, sut_daylight);
+    ASSERT_STREQ("UTC", sut_tzname[0]);
+    ASSERT_STREQ("UTC", sut_tzname[1]);
+    leave_zone();
+  }
+}
+
+UTEST(time, localtime_r_changes_with_daylight_time) {
+  static const struct {
+    long t;
+    int hour, min, isdst;
+    long gmtoff;
+    const char *name;
+  } cases[] = {
+      {SPRING_2026 - 1, 1, 59, 0, 3600, "CET"},
+      {SPRING_2026, 3, 0, 1, 7200, "CEST"},
+      {AUTUMN_2026 - 1, 2, 59, 1, 7200, "CEST"},
+      {AUTUMN_2026, 2, 0, 0, 3600, "CET"},
+  };
+  enter_zone(central_europe);
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    time_t t = cases[i].t;
+    struct tm tm = {0};
+    ASSERT_TRUE(sut_localtime_r(&t, &tm) != nullptr);
+    ASSERT_EQ(cases[i].hour, tm.tm_hour);
+    ASSERT_EQ(cases[i].min, tm.tm_min);
+    ASSERT_EQ(cases[i].isdst, tm.tm_isdst);
+    ASSERT_EQ(cases[i].gmtoff, tm.tm_gmtoff);
+    ASSERT_TRUE(tm.tm_zone != nullptr);
+    if (tm.tm_zone)
+      ASSERT_STREQ(cases[i].name, tm.tm_zone);
+  }
+  leave_zone();
+}
+
+UTEST(time, localtime_is_localtime_r_in_its_own_buffer) {
+  enter_zone(central_europe);
+  time_t t = NOON_JULY_2026;
+  struct tm *?tm = sut_localtime(&t);
+  ASSERT_TRUE(tm != nullptr);
+  if (tm) {
+    ASSERT_EQ(126, tm->tm_year);
+    ASSERT_EQ(6, tm->tm_mon);
+    ASSERT_EQ(1, tm->tm_mday);
+    ASSERT_EQ(14, tm->tm_hour);
+    ASSERT_EQ(3, tm->tm_wday);
+    ASSERT_EQ(181, tm->tm_yday);
+  }
+  leave_zone();
+}
+
+UTEST(time, gmtime_r_before_the_epoch) {
+  time_t t = -1;
+  struct tm tm = {0};
+  ASSERT_TRUE(sut_gmtime_r(&t, &tm) != nullptr);
+  ASSERT_EQ(69, tm.tm_year);
+  ASSERT_EQ(11, tm.tm_mon);
+  ASSERT_EQ(31, tm.tm_mday);
+  ASSERT_EQ(59, tm.tm_sec);
+  ASSERT_EQ(3, tm.tm_wday);
+  ASSERT_EQ(364, tm.tm_yday);
+  char buf[26] = {0};
+  ASSERT_STREQ("Wed Dec 31 23:59:59 1969\n", sut_asctime_r(&tm, buf));
+}
+
+UTEST(time, mktime_reads_local_time_and_fills_the_rest) {
+  enter_zone(central_europe);
+  struct tm tm = undefined;
+  local(&tm, 6, 1, 14, 0, -1);
+  ASSERT_EQ(NOON_JULY_2026, sut_mktime(&tm));
+  ASSERT_EQ(1, tm.tm_isdst);
+  ASSERT_EQ(3, tm.tm_wday);
+  ASSERT_EQ(181, tm.tm_yday);
+  leave_zone();
+}
+
+UTEST(time, mktime_normalises_fields_out_of_range) {
+  enter_zone(central_europe);
+  struct tm tm = undefined;
+  /* month 12 of 2026, day 1, hour 25: January 2nd 2027, 01:00 */
+  local(&tm, 12, 1, 25, 0, -1);
+  ASSERT_NE(-1, sut_mktime(&tm));
+  ASSERT_EQ(127, tm.tm_year);
+  ASSERT_EQ(0, tm.tm_mon);
+  ASSERT_EQ(2, tm.tm_mday);
+  ASSERT_EQ(1, tm.tm_hour);
+  leave_zone();
+}
+
+UTEST(time, mktime_in_the_gap_and_the_overlap) {
+  enter_zone(central_europe);
+  struct tm tm = undefined;
+  /* 02:30 on March 29th does not exist */
+  local(&tm, 2, 29, 2, 30, -1);
+  ASSERT_EQ(SPRING_2026 + 1800, sut_mktime(&tm));
+  ASSERT_EQ(3, tm.tm_hour);
+  /* 02:30 on October 25th happens twice: tm_isdst says which */
+  local(&tm, 9, 25, 2, 30, 1);
+  ASSERT_EQ(AUTUMN_2026 - 1800, sut_mktime(&tm));
+  local(&tm, 9, 25, 2, 30, 0);
+  ASSERT_EQ(AUTUMN_2026 + 1800, sut_mktime(&tm));
+  leave_zone();
+}
+
+UTEST(time, timegm_ignores_the_zone) {
+  enter_zone(central_europe);
+  struct tm tm = undefined;
+  local(&tm, 6, 1, 12, 0, 1);
+  ASSERT_EQ(NOON_JULY_2026, sut_timegm(&tm));
+  ASSERT_EQ(0, tm.tm_isdst);
+  ASSERT_EQ(3, tm.tm_wday);
+  local(&tm, 0, 1, 0, 0, 0);
+  ASSERT_EQ(NEW_YEAR_2026, sut_timegm(&tm));
+  leave_zone();
+}
+
+UTEST(time, mktime_and_timegm_overflow) {
+  enter_zone(central_europe);
+  struct tm tm = undefined;
+  local(&tm, 0, 1, 0, 0, 0);
+  tm.tm_year = 200;
+  ASSERT_EQ(-1, sut_timegm(&tm));
+  ASSERT_EQ(LIBC_EOVERFLOW, sut_errno);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_mktime(&tm));
+  ASSERT_EQ(LIBC_EOVERFLOW, sut_errno);
+  leave_zone();
+}
+
+/* --- strptime --- */
+
+UTEST(time, strptime_reads_a_date_and_time) {
+  struct tm tm = {0};
+  const char text[] = "2026-07-01 14:05:09 rest";
+  const char *?end = sut_strptime(text, "%F %T", &tm);
+  ASSERT_TRUE(end != nullptr);
+  if (end)
+    ASSERT_STREQ(" rest", end);
+  ASSERT_EQ(126, tm.tm_year);
+  ASSERT_EQ(6, tm.tm_mon);
+  ASSERT_EQ(1, tm.tm_mday);
+  ASSERT_EQ(14, tm.tm_hour);
+  ASSERT_EQ(5, tm.tm_min);
+  ASSERT_EQ(9, tm.tm_sec);
+  ASSERT_EQ(3, tm.tm_wday);
+  ASSERT_EQ(181, tm.tm_yday);
+}
+
+UTEST(time, strptime_names_and_the_half_of_the_day) {
+  struct tm tm = {0};
+  ASSERT_TRUE(sut_strptime("wednesday JUL 1 2026 02:05 pm",
+                           "%a %b %d %Y %I:%M %p", &tm) != nullptr);
+  ASSERT_EQ(3, tm.tm_wday);
+  ASSERT_EQ(6, tm.tm_mon);
+  ASSERT_EQ(14, tm.tm_hour);
+  ASSERT_TRUE(sut_strptime("12 am", "%I %p", &tm) != nullptr);
+  ASSERT_EQ(0, tm.tm_hour);
+}
+
+UTEST(time, strptime_two_digit_years) {
+  struct tm tm = {0};
+  ASSERT_TRUE(sut_strptime("69", "%y", &tm) != nullptr);
+  ASSERT_EQ(69, tm.tm_year);
+  ASSERT_TRUE(sut_strptime("68", "%y", &tm) != nullptr);
+  ASSERT_EQ(168, tm.tm_year);
+  ASSERT_TRUE(sut_strptime("07/01/26", "%x", &tm) != nullptr);
+  ASSERT_EQ(126, tm.tm_year);
+  ASSERT_EQ(6, tm.tm_mon);
+}
+
+UTEST(time, strptime_day_of_the_year_and_offset) {
+  struct tm tm = {0};
+  ASSERT_TRUE(sut_strptime("2026 182 +02:30", "%Y %j %z", &tm) != nullptr);
+  ASSERT_EQ(6, tm.tm_mon);
+  ASSERT_EQ(1, tm.tm_mday);
+  ASSERT_EQ(9000, tm.tm_gmtoff);
+}
+
+UTEST(time, strptime_seconds_are_local_time) {
+  enter_zone(central_europe);
+  struct tm tm = {0};
+  ASSERT_TRUE(sut_strptime("1782907200", "%s", &tm) != nullptr);
+  ASSERT_EQ(14, tm.tm_hour);
+  leave_zone();
+}
+
+UTEST(time, strptime_rejects_what_does_not_match) {
+  static const char *const cases[][2] = {
+      {"13", "%m"}, {"24", "%H"}, {"x", "%d"},
+      {"Foo", "%b"}, {"12:00", "%H-%M"}, {"1", "%Q"},
+      {"", "%Y"}, {"noon", "%p"}, {"2", "+%z"},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    struct tm tm = {0};
+    ASSERT_TRUE(sut_strptime(cases[i][0], cases[i][1], &tm) == nullptr);
+  }
+}
+
+/* --- stubs --- */
+
+UTEST(time, clock_stubs_fail_and_touch_nothing) {
+  reset(0, 0);
+  struct timespec ts = {7, 8};
+  clockid_t id = 55;
+  ASSERT_EQ(-1, sut_clock_getres(CLOCK_REALTIME, &ts));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_clock_settime(CLOCK_REALTIME, &ts));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(LIBC_ENOSYS, sut_clock_getcpuclockid(0, &id));
+  ASSERT_EQ(LIBC_ENOSYS,
+            sut_clock_nanosleep(CLOCK_REALTIME, TIMER_ABSTIME, &ts, nullptr));
+  ASSERT_EQ(55, id);
+  ASSERT_EQ(7, ts.tv_sec);
+  ASSERT_EQ(8, ts.tv_nsec);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(time, timespec_get_and_difftime_are_not_written) {
+  reset(0, 0);
+  struct timespec ts = {7, 8};
+  ASSERT_EQ(0, sut_timespec_get(&ts, TIME_UTC));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(7, ts.tv_sec);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_difftime(9, 4) == 0.0);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(time, timers_are_not_written) {
+  reset(0, 0);
+  timer_t id = 55;
+  struct itimerspec value = {{1, 2}, {3, 4}};
+  struct itimerspec old = {{5, 6}, {7, 8}};
+  ASSERT_EQ(-1, sut_timer_create(CLOCK_REALTIME, nullptr, &id));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_timer_delete(0));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_timer_getoverrun(0));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_timer_gettime(0, &old));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_timer_settime(0, 0, &value, &old));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(55, id);
+  ASSERT_EQ(5, old.it_interval.tv_sec);
+  ASSERT_EQ(8, old.it_value.tv_nsec);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(time, strftime_l_and_getdate_are_not_written) {
+  reset(0, 0);
+  struct tm tm = {0};
+  char buf[4] = {'a', 'b', 'c', 'd'};
+  ASSERT_EQ(0u, sut_strftime_l(buf, sizeof(buf), "%H", &tm, 255));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ('a', buf[0]);
+  sut_errno = 0;
+  sut_getdate_err = 3;
+  ASSERT_TRUE(sut_getdate("now") == nullptr);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(3, sut_getdate_err);
+  ASSERT_EQ(0, calls);
+}

@@ -1,0 +1,312 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module unistd.proc;
+
+/* Processes of <unistd.h> (POSIX.1-2024): environ, vfork and exec, _exit,
+ * process ids, groups and sessions, sleeping.  A part of the `unistd` umbrella
+ * (unistd.yc), whose C header holds it.  No MMU means no fork, and the kernel
+ * keeps no process groups or sessions: those are stubs marked @unimplemented
+ * (each call warns, -Wunimplemented-call). */
+
+export public {
+  import sys.types: pid_t;
+
+  /* what the start code handed over (arm/crt1.yc); setenv and friends
+     (stdlib/env.yc) keep it */
+  char **environ;
+
+  /* arm/vfork.yc: the child borrows the parent's stack until it execs or
+     _exits (not POSIX since 2008, but the only way to start one here) */
+  pid_t vfork(void);
+  /* No MMU, so no copy of the address space to give a child: vfork() it is. */
+  @unimplemented("no MMU: use vfork() and exec") pid_t fork(void);
+  @unimplemented("no MMU: use vfork() and exec") pid_t _Fork(void);
+  int execve(char *pathname, char *?@(c_api(char *const)) argv[],
+             char *?@(c_api(char *const)) envp[]);
+  int execv(char *path, char *?@(c_api(char *const)) argv[]);
+  int execvp(char *cmd, char *?@(c_api(char *const)) argv[]);
+  /* the argument lists end with a null pointer; execle's envp follows it */
+  int execl(char *path, char *?arg0, ...);
+  int execle(char *path, ...);
+  int execlp(char *file, char *?arg0, ...);
+  @unimplemented("there is no exec of an open descriptor")
+  int fexecve(int fd, char *?@(c_api(char *const)) argv[],
+              char *?@(c_api(char *const)) envp[]);
+  @noreturn void _exit(int status);
+  pid_t getpid(void);
+  pid_t getppid(void);
+  /* no process groups or sessions: every process is alone in its own */
+  @unimplemented("no process groups") pid_t getpgrp(void);
+  @unimplemented("no process groups") pid_t getpgid(pid_t pid);
+  @unimplemented("no process groups") int setpgid(pid_t pid, pid_t pgid);
+  @unimplemented("no sessions") pid_t setsid(void);
+  @unimplemented("no sessions") pid_t getsid(pid_t pid);
+  @unimplemented("no process groups") pid_t tcgetpgrp(int fd);
+  @unimplemented("no process groups") int tcsetpgrp(int fd, pid_t pgrp);
+  @unimplemented("no scheduler priorities") int nice(int incr);
+  @unimplemented("no timer signals") unsigned alarm(unsigned seconds);
+  /* until a signal ends the process: no handler ever runs (signal.yc) */
+  int pause(void);
+  /* the seconds left when a signal cut the sleep short, else 0 */
+  unsigned sleep(unsigned seconds);
+  /* removed from POSIX in 2008; nanosleep() is the standard one */
+  int usleep(unsigned usec);
+}
+
+export private {
+  import stdint: uint32_t;
+
+  /* arm/vfork.yc's: the syscall around the parent's saved registers */
+  pid_t _vfork_process(inout void *lr, inout void *r9, inout void *sp,
+                       uint32_t is_fpu_used);
+}
+
+import stdarg: va_list;
+import string.str: strchr, strcpy, strlen;
+import internal.syscall *;
+import sys._time: timespec;
+
+import errno *;
+/* execvp reads PATH: the environment part alone, not <stdlib.h> (whose
+   bodies import <unistd.h>) */
+import stdlib.env: getenv;
+/* sleep and usleep: the clock part, not <time.h>, which is above <unistd.h> */
+import time.clock: nanosleep;
+/* _vfork_process winds the child's allocations and streams back in the
+   parent */
+import stdlib.malloc: __malloc_vfork_save, __malloc_vfork_restore;
+extern void __stdio_vfork_prepare(void);
+extern void __stdio_vfork_restore(void);
+
+#define EXECARGS (1 << 7)
+
+/* argv and envp are read-only lists of read-only strings: c_api keeps the C
+ * header's `char *const []` while yasc sees the const one
+ * (docs/yasc_c_api.md, and execve_context in <sys/syscall/proc.h> now says the
+ * same). */
+int execve(char *pathname, char *?@(c_api(char *const)) argv[],
+           char *?@(c_api(char *const)) envp[]) {
+  const execve_context context = {
+      .filename = pathname,
+      .argv = argv,
+      .envp = envp,
+  };
+  return trigger_syscall(sys_execve, &context);
+}
+
+int execle(char *path, ...) {
+  va_list ap;
+  char *?argv[EXECARGS] = {};
+  char *?*envp;
+  int argc = 0;
+  va_start(ap, path);
+  unsafe {
+    while (argc + 1 < EXECARGS && (argv[argc] = va_arg(ap, char *)))
+      argc++;
+    envp = va_arg(ap, char **);
+    va_end(ap);
+    argv[argc] = nullptr;
+    @discard(execve(path, argv, envp));
+  }
+  return -1;
+}
+
+int execvp(char *cmd, char *?@(c_api(char *const)) argv[]) {
+  char path[512] = {};
+  char *?p = getenv("PATH");
+  if (strchr(cmd, '/'))
+    return unsafe(execve(cmd, argv, environ));
+  if (!p)
+    p = "/bin";
+  const size_t name_size = strlen(cmd) + 1;
+  while (*p) {
+    char *const start = p;
+    while (*p && *p != ':')
+      p++;
+    const size_t dir = cast<int(size_t)>(p - start);
+    if (*p == ':')
+      p++;
+    /* the directory, '/', the name and its NUL */
+    if (dir + 1 + name_size > sizeof path) {
+      errno = ENAMETOOLONG;
+      continue;
+    }
+    size_t at = 0;
+    for (; at < dir; at++)
+      path[at] = start[at];
+    if (dir)
+      path[at++] = '/';
+    unsafe(@discard(strcpy(path + at, cmd)));
+    unsafe(@discard(execve(path, argv, environ)));
+  }
+  return -1;
+}
+
+int execv(char *path, char *?@(c_api(char *const)) argv[]) {
+  return unsafe(execve(path, argv, environ));
+}
+
+int execl(char *path, char *?arg0, ...) {
+  va_list ap;
+  const char *?argv[EXECARGS] = {};
+  int argc = 0;
+  va_start(ap, arg0);
+  unsafe {
+    argv[0] = arg0;
+    while (argv[argc] && argc + 1 < EXECARGS)
+      argv[++argc] = va_arg(ap, char *);
+    va_end(ap);
+    argv[argc] = nullptr;
+    @discard(execv(path, argv));
+  }
+  return -1;
+}
+
+int execlp(char *file, char *?arg0, ...) {
+  va_list ap;
+  const char *?argv[EXECARGS] = {};
+  int argc = 0;
+  va_start(ap, arg0);
+  unsafe {
+    argv[0] = arg0;
+    while (argv[argc] && argc + 1 < EXECARGS)
+      argv[++argc] = va_arg(ap, char *);
+    va_end(ap);
+    argv[argc] = nullptr;
+    @discard(execvp(file, argv));
+  }
+  return -1;
+}
+
+int fexecve(int fd, char *?@(c_api(char *const)) argv[],
+            char *?@(c_api(char *const)) envp[]) {
+  unused(fd, argv, envp);
+  errno = ENOSYS;
+  return -1;
+}
+
+pid_t fork(void) {
+  errno = ENOSYS;
+  return -1;
+}
+
+pid_t _Fork(void) {
+  errno = ENOSYS;
+  return -1;
+}
+
+@noreturn void _exit(int status) {
+  @discard(trigger_syscall(sys_exit, &status));
+  while (true) {
+  }
+}
+
+pid_t getpid(void) {
+  bool parent = false;
+  return trigger_syscall(sys_getpid, &parent);
+}
+
+pid_t getppid(void) {
+  bool parent = true;
+  return trigger_syscall(sys_getpid, &parent);
+}
+
+/* POSIX has getpgrp() succeed: alone in its group, the group is the process */
+pid_t getpgrp(void) {
+  return getpid();
+}
+
+pid_t getpgid(pid_t pid) {
+  unused(pid);
+  errno = ENOSYS;
+  return -1;
+}
+
+int setpgid(pid_t pid, pid_t pgid) {
+  unused(pid, pgid);
+  errno = ENOSYS;
+  return -1;
+}
+
+pid_t setsid(void) {
+  errno = ENOSYS;
+  return -1;
+}
+
+pid_t getsid(pid_t pid) {
+  unused(pid);
+  errno = ENOSYS;
+  return -1;
+}
+
+pid_t tcgetpgrp(int fd) {
+  unused(fd);
+  errno = ENOSYS;
+  return -1;
+}
+
+int tcsetpgrp(int fd, pid_t pgrp) {
+  unused(fd, pgrp);
+  errno = ENOSYS;
+  return -1;
+}
+
+int nice(int incr) {
+  unused(incr);
+  errno = ENOSYS;
+  return -1;
+}
+
+unsigned alarm(unsigned seconds) {
+  unused(seconds);
+  return 0;
+}
+
+int pause(void) {
+  struct timespec forever = {1 << 30, 0};
+  /* returns only when a signal interrupts the sleep (EINTR) */
+  while (nanosleep(&forever, nullptr) == 0) {
+  }
+  return -1;
+}
+
+unsigned sleep(unsigned seconds) {
+  /* tv_sec is a signed long: the longest sleep it holds */
+  struct timespec req = {cast<int(long)>(@min(seconds, 0x7fffffffu)), 0};
+  struct timespec rem = {};
+  if (nanosleep(&req, &rem))
+    return cast<int(unsigned)>(rem.tv_sec);
+  return 0;
+}
+
+int usleep(unsigned usec) {
+  struct timespec req = {cast<int(long)>(usec / 1000000),
+                         cast<int(long)>((usec % 1000000) * 1000)};
+  return nanosleep(&req, nullptr);
+}
+
+/* Called from arm/vfork.yc with the caller's saved registers, so this stays as
+ * the asm and the kernel both read it: raw words, not objects. */
+pid_t _vfork_process(inout void *lr, inout void *r9, inout void *sp,
+                     uint32_t is_fpu_used) {
+  pid_t pid = 0;
+  vfork_context context = {
+      .pid = &pid,
+      .lr = lr,
+      .r9 = r9,
+      .sp = sp,
+      .is_fpu_used = is_fpu_used,
+  };
+  /* Save malloc pool state before child runs on shared address space.
+     The child may allocate/free, corrupting the bump-allocator position.
+     Restore after the syscall returns (always in the parent). */
+  __stdio_vfork_prepare();
+  __malloc_vfork_save();
+  pid_t result = trigger_syscall(sys_vfork, &context);
+  __malloc_vfork_restore();
+  __stdio_vfork_restore();
+  return result;
+}

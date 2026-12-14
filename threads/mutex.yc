@@ -1,0 +1,80 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module threads.mutex;
+
+/* Mutexes of <threads.h>.  Stubs: no mutex can be made.
+ * A part of the `threads` umbrella (threads.yc), whose C header holds it. */
+export public {
+  import sys.types: pthread_mutex_t;
+  import sys._time: timespec;
+
+  typedef pthread_mutex_t mtx_t;
+
+  /* mtx_init() types */
+  constexpr int mtx_plain = 0;
+  constexpr int mtx_recursive = 1;
+  constexpr int mtx_timed = 2;
+
+  /* --- mutexes --- */
+  @unimplemented("threads are not written yet")
+  int mtx_init(?out mtx_t *mtx, int type);
+  @unimplemented("threads are not written yet")
+  void mtx_destroy(inout mtx_t *mtx);
+  @unimplemented("threads are not written yet")
+  int mtx_lock(inout mtx_t *mtx);
+  @unimplemented("threads are not written yet")
+  int mtx_timedlock(inout mtx_t *mtx, struct timespec *ts);
+  @unimplemented("threads are not written yet")
+  int mtx_trylock(inout mtx_t *mtx);
+  @unimplemented("threads are not written yet")
+  int mtx_unlock(inout mtx_t *mtx);
+}
+
+import threads.thread: thrd_error;
+
+int mtx_init(?out mtx_t *mtx, int type) {
+  unused(mtx, type);
+  return thrd_error;
+}
+
+void mtx_destroy(inout mtx_t *mtx) {
+  unused(mtx);
+}
+
+int mtx_lock(inout mtx_t *mtx) {
+  unused(mtx);
+  return thrd_error;
+}
+
+int mtx_timedlock(inout mtx_t *mtx, struct timespec *ts) {
+  unused(mtx, ts);
+  return thrd_error;
+}
+
+int mtx_trylock(inout mtx_t *mtx) {
+  unused(mtx);
+  return thrd_error;
+}
+
+int mtx_unlock(inout mtx_t *mtx) {
+  unused(mtx);
+  return thrd_error;
+}

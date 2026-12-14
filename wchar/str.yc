@@ -1,0 +1,303 @@
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module wchar.str;
+
+/* Wide strings of <wchar.h> (POSIX.1-2024): only wcwidth is written.  A part
+ * of the `wchar` umbrella (wchar.yc), whose C header holds it. */
+
+export public {
+  import stddef: size_t, wchar_t;
+  import locale: locale_t;
+  import time.zone: tm;
+
+  /* --- length --- */
+  @unimplemented("wide strings are not written yet")
+  size_t wcslen(wchar_t *s);
+  @unimplemented("wide strings are not written yet")
+  size_t wcsnlen(wchar_t *s, size_t n);
+
+  /* --- copying and joining --- */
+  @unimplemented("wide strings are not written yet")
+  wchar_t *borrows(dst) wcscpy(out wchar_t *dst, wchar_t *src);
+  @unimplemented("wide strings are not written yet")
+  wchar_t *borrows(dst) wcpcpy(out wchar_t *dst, wchar_t *src);
+  @unimplemented("wide strings are not written yet")
+  wchar_t *borrows(dst) wcsncpy(out wchar_t dst[n], wchar_t *src, size_t n);
+  @unimplemented("wide strings are not written yet")
+  wchar_t *borrows(dst) wcpncpy(out wchar_t dst[n], wchar_t *src, size_t n);
+  @unimplemented("wide strings are not written yet")
+  wchar_t *borrows(dst) wcscat(inout wchar_t *dst, wchar_t *src);
+  @unimplemented("wide strings are not written yet")
+  wchar_t *borrows(dst) wcsncat(inout wchar_t *dst, wchar_t *src, size_t n);
+  @unimplemented("wide strings are not written yet")
+  size_t wcslcpy(?out wchar_t dst[?n], wchar_t *src, size_t n);
+  @unimplemented("wide strings are not written yet")
+  size_t wcslcat(inout wchar_t dst[?n], wchar_t *src, size_t n);
+  @unimplemented("wide strings are not written yet")
+  wchar_t *?owned(free) wcsdup(wchar_t *s);
+
+  /* --- comparison and collation --- */
+  @unimplemented("wide strings are not written yet")
+  int wcscmp(wchar_t *a, wchar_t *b);
+  @unimplemented("wide strings are not written yet")
+  int wcsncmp(wchar_t *a, wchar_t *b, size_t n);
+  @unimplemented("wide strings are not written yet")
+  int wcscasecmp(wchar_t *a, wchar_t *b);
+  @unimplemented("wide strings are not written yet")
+  int wcscasecmp_l(wchar_t *a, wchar_t *b, locale_t locale);
+  @unimplemented("wide strings are not written yet")
+  int wcsncasecmp(wchar_t *a, wchar_t *b, size_t n);
+  @unimplemented("wide strings are not written yet")
+  int wcsncasecmp_l(wchar_t *a, wchar_t *b, size_t n, locale_t locale);
+  @unimplemented("wide strings are not written yet")
+  int wcscoll(wchar_t *a, wchar_t *b);
+  @unimplemented("wide strings are not written yet")
+  int wcscoll_l(wchar_t *a, wchar_t *b, locale_t locale);
+  @unimplemented("wide strings are not written yet")
+  size_t wcsxfrm(?out wchar_t dst[?n], wchar_t *src, size_t n);
+  @unimplemented("wide strings are not written yet")
+  size_t wcsxfrm_l(?out wchar_t dst[?n], wchar_t *src, size_t n,
+                   locale_t locale);
+
+  /* --- search and tokens --- */
+  @unimplemented("wide strings are not written yet")
+  wchar_t *?borrows(s) wcschr(wchar_t *s, wchar_t c);
+  @unimplemented("wide strings are not written yet")
+  wchar_t *?borrows(s) wcsrchr(wchar_t *s, wchar_t c);
+  @unimplemented("wide strings are not written yet")
+  wchar_t *?borrows(s) wcspbrk(wchar_t *s, wchar_t *accept);
+  @unimplemented("wide strings are not written yet")
+  wchar_t *?borrows(s) wcsstr(wchar_t *s, wchar_t *r);
+  @unimplemented("wide strings are not written yet")
+  size_t wcsspn(wchar_t *s, wchar_t *accept);
+  @unimplemented("wide strings are not written yet")
+  size_t wcscspn(wchar_t *s, wchar_t *reject);
+  @unimplemented("wide strings are not written yet")
+  wchar_t *?borrows(str, saveptr) wcstok(inout wchar_t *?str,
+                                         wchar_t *delimiters,
+                                         inout wchar_t *?view *saveptr);
+
+  /* --- columns --- */
+  /* printable ASCII takes 1 column, the null 0; any other is -1 */
+  int wcwidth(wchar_t wc);
+  @unimplemented("wide strings are not written yet")
+  int wcswidth(wchar_t s[?n], size_t n);
+
+  /* --- time --- */
+  @unimplemented("use strftime and convert the result")
+  size_t wcsftime(?out wchar_t s[n], size_t n, wchar_t *format,
+                  struct tm *timeptr);
+}
+
+import ctype: isprint;
+import errno: errno, ENOSYS;
+import stdint: SIZE_MAX;
+import stdlib.malloc: free;
+
+int wcwidth(wchar_t wc) {
+  if (wc == 0)
+    return 0;
+  return wc > 0 && wc < 0x80 && isprint(wc) ? 1 : -1;
+}
+
+size_t wcslen(wchar_t *s) {
+  unused(s);
+  errno = ENOSYS;
+  return 0;
+}
+
+size_t wcsnlen(wchar_t *s, size_t n) {
+  unused(s, n);
+  errno = ENOSYS;
+  return 0;
+}
+
+wchar_t *borrows(dst) wcscpy(out wchar_t *dst, wchar_t *src) {
+  unused(src);
+  errno = ENOSYS;
+  return dst;
+}
+
+wchar_t *borrows(dst) wcpcpy(out wchar_t *dst, wchar_t *src) {
+  unused(src);
+  errno = ENOSYS;
+  return dst;
+}
+
+wchar_t *borrows(dst) wcsncpy(out wchar_t dst[n], wchar_t *src, size_t n) {
+  unused(src, n);
+  errno = ENOSYS;
+  return dst;
+}
+
+wchar_t *borrows(dst) wcpncpy(out wchar_t dst[n], wchar_t *src, size_t n) {
+  unused(src, n);
+  errno = ENOSYS;
+  return dst;
+}
+
+wchar_t *borrows(dst) wcscat(inout wchar_t *dst, wchar_t *src) {
+  unused(src);
+  errno = ENOSYS;
+  return dst;
+}
+
+wchar_t *borrows(dst) wcsncat(inout wchar_t *dst, wchar_t *src, size_t n) {
+  unused(src, n);
+  errno = ENOSYS;
+  return dst;
+}
+
+size_t wcslcpy(?out wchar_t dst[?n], wchar_t *src, size_t n) {
+  unused(dst, src, n);
+  errno = ENOSYS;
+  return SIZE_MAX;
+}
+
+size_t wcslcat(inout wchar_t dst[?n], wchar_t *src, size_t n) {
+  unused(dst, src, n);
+  errno = ENOSYS;
+  return SIZE_MAX;
+}
+
+wchar_t *?owned(free) wcsdup(wchar_t *s) {
+  unused(s);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+int wcscmp(wchar_t *a, wchar_t *b) {
+  unused(a, b);
+  errno = ENOSYS;
+  return -1;
+}
+
+int wcsncmp(wchar_t *a, wchar_t *b, size_t n) {
+  unused(a, b, n);
+  errno = ENOSYS;
+  return -1;
+}
+
+int wcscasecmp(wchar_t *a, wchar_t *b) {
+  unused(a, b);
+  errno = ENOSYS;
+  return -1;
+}
+
+int wcscasecmp_l(wchar_t *a, wchar_t *b, locale_t locale) {
+  unused(a, b, locale);
+  errno = ENOSYS;
+  return -1;
+}
+
+int wcsncasecmp(wchar_t *a, wchar_t *b, size_t n) {
+  unused(a, b, n);
+  errno = ENOSYS;
+  return -1;
+}
+
+int wcsncasecmp_l(wchar_t *a, wchar_t *b, size_t n, locale_t locale) {
+  unused(a, b, n, locale);
+  errno = ENOSYS;
+  return -1;
+}
+
+int wcscoll(wchar_t *a, wchar_t *b) {
+  unused(a, b);
+  errno = ENOSYS;
+  return -1;
+}
+
+int wcscoll_l(wchar_t *a, wchar_t *b, locale_t locale) {
+  unused(a, b, locale);
+  errno = ENOSYS;
+  return -1;
+}
+
+size_t wcsxfrm(?out wchar_t dst[?n], wchar_t *src, size_t n) {
+  unused(dst, src, n);
+  errno = ENOSYS;
+  return SIZE_MAX;
+}
+
+size_t wcsxfrm_l(?out wchar_t dst[?n], wchar_t *src, size_t n,
+                 locale_t locale) {
+  unused(dst, src, n, locale);
+  errno = ENOSYS;
+  return SIZE_MAX;
+}
+
+wchar_t *?borrows(s) wcschr(wchar_t *s, wchar_t c) {
+  unused(s, c);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+wchar_t *?borrows(s) wcsrchr(wchar_t *s, wchar_t c) {
+  unused(s, c);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+wchar_t *?borrows(s) wcspbrk(wchar_t *s, wchar_t *accept) {
+  unused(s, accept);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+wchar_t *?borrows(s) wcsstr(wchar_t *s, wchar_t *r) {
+  unused(s, r);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+size_t wcsspn(wchar_t *s, wchar_t *accept) {
+  unused(s, accept);
+  errno = ENOSYS;
+  return 0;
+}
+
+size_t wcscspn(wchar_t *s, wchar_t *reject) {
+  unused(s, reject);
+  errno = ENOSYS;
+  return 0;
+}
+
+wchar_t *?borrows(str, saveptr) wcstok(inout wchar_t *?str,
+                                       wchar_t *delimiters,
+                                       inout wchar_t *?view *saveptr) {
+  unused(str, delimiters, saveptr);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+int wcswidth(wchar_t s[?n], size_t n) {
+  unused(s, n);
+  errno = ENOSYS;
+  return -1;
+}
+
+size_t wcsftime(?out wchar_t s[n], size_t n, wchar_t *format,
+                struct tm *timeptr) {
+  unused(s, n, format, timeptr);
+  errno = ENOSYS;
+  return 0;
+}

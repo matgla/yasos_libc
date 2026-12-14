@@ -1,3 +1,23 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
 /* What `make qemu`'s bare-metal newlib lacks and the tests use (qemu_suite.sh).
  *
  * timespec_get: utest.h times each test with it -- a clock that stays at zero
@@ -8,7 +28,12 @@
  * arena, placed at the lowest free run as the device's page allocator places
  * them; any range can be unmapped (malloc_tests leaves room after a mapping by
  * unmapping its tail); mremap shrinks in place, grows in place when the pages
- * after the mapping are free, and moves only with MREMAP_MAYMOVE. */
+ * after the mapping are free, and moves only with MREMAP_MAYMOVE.
+ *
+ * __assert_fail: yasc's @assert (libc's assert, an alias of it) calls it by
+ * that name, which the suite renamed in libc to sut___assert_fail: passed on
+ * to it.  A test that imports assert cannot define it itself (its C symbol
+ * is the module's). */
 
 #include <errno.h>
 #include <string.h>
@@ -26,12 +51,15 @@ int timespec_get(struct timespec *ts, int base)
 #define MREMAP_MAYMOVE 1
 #endif
 
-/* 2 MiB.  The harness's linker script loads .data from flash, and .bss rides
-   in that segment (as GNU ld places it too): QEMU zero-fills the .bss at the
-   flash address, and past the 4 MiB code memory that fill lands on the
-   program's own code.  So .bss has to end below 4 MiB of flash. */
-enum { PAGE = 4096, ARENA_PAGES = 512 };
-static unsigned char arena[ARENA_PAGES * PAGE] __attribute__((aligned(PAGE)));
+/* 2 MiB at a fixed address in the machine's 16 MiB RAM (0x80000000), far above
+ * the heap, which grows up from the end of .bss, and below the stack at the
+ * top.  Not an array: .bss rides in the segment .data loads from flash (as GNU
+ * ld places it too), so QEMU zero-fills it at the flash address, and past the
+ * 4 MiB code memory that fill wraps onto the program's own code -- a lockup
+ * before main.  An array here took half of the room the suite's code has.
+ * Pages are zeroed as they are handed out. */
+enum { PAGE = 4096, ARENA_PAGES = 512, ARENA_SIZE = ARENA_PAGES * PAGE };
+static unsigned char *const arena = (unsigned char *)0x80800000u;
 static unsigned char used[ARENA_PAGES];
 
 static int pages(int len)
@@ -43,7 +71,7 @@ static int pages(int len)
 static int page_of(void *addr)
 {
   unsigned char *p = addr;
-  if (p < arena || p >= arena + sizeof arena || (p - arena) % PAGE)
+  if (p < arena || p >= arena + ARENA_SIZE || (p - arena) % PAGE)
     return -1;
   return (int)((p - arena) / PAGE);
 }
@@ -128,4 +156,13 @@ void *mremap(void *addr, int old_len, int new_len, int flags)
   memcpy(to, addr, (size_t)old_n * PAGE);
   munmap(addr, old_len);
   return to;
+}
+
+__attribute__((noreturn)) void sut___assert_fail(const char *expr, const char *file, unsigned int line,
+                                                 const char *func);
+
+__attribute__((noreturn)) void __assert_fail(const char *expr, const char *file, unsigned int line,
+                                             const char *func)
+{
+  sut___assert_fail(expr, file, line, func);
 }

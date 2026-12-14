@@ -1,0 +1,201 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module stdlib.fs;
+
+/* The file-system calls of <stdlib.h> (POSIX): temporary files and
+ * directories, realpath.  A part of the `stdlib` umbrella (stdlib.yc), whose C
+ * header holds it. */
+
+export public {
+  import stddef: size_t;
+  /* T ends in "XXXXXX", replaced by the name made: an open descriptor of the
+     new file, or -1 (EINVAL when T does not end in six X's) */
+  int ?owned(close) mkstemp(out char *t);
+  /* the same for a directory: T itself, or null */
+  char *?borrows(t) mkdtemp(out char *t);
+  /* POSIX 2024: mkstemp with open(2) FLAGS (O_APPEND, O_CLOEXEC, O_SYNC) */
+  @unimplemented("mkostemp is not written yet") int ?owned(close) mkostemp(
+      inout char *t, int flags);
+  /* PATH made absolute, without ".", ".." or repeated slashes, in
+     RESOLVED_PATH (PATH_MAX bytes) or, when that is null, in a block malloc'd
+     here; null when PATH does not exist (symbolic links are not followed) */
+  char *?@(resolved_path ? borrows(resolved_path) : owned(free)) realpath(
+      char *?path, ?out char *?resolved_path);
+}
+
+import errno *;
+import limits: PATH_MAX;
+import string.mem: memcpy;
+import string.str: strcmp, strlen;
+import sys.stat *;
+
+import fcntl: open, O_RDWR, O_EXCL, O_CREAT;
+import stdlib.malloc *;
+import unistd *;
+
+unsigned tmpid;
+const char digs[] = "0123456789abcdefghijklmnopqrstuvwxyz";
+
+/* Replace the trailing "XXXXXX" of t with the next candidate name. NULL when t
+   does not end in six X's (EINVAL, as POSIX requires). */
+char *?view next_name(out char *t) {
+  size_t len = strlen(t);
+  char *x;
+  unsigned n;
+  int i;
+  if (len < 6 || strcmp(t + len - 6, "XXXXXX") != 0) {
+    errno = EINVAL;
+    return nullptr;
+  }
+  x = t + len - 6;
+  n = ++tmpid + cast<int(unsigned)>(getpid()) * 7919u;
+  for (i = 5; i >= 0; i--) {
+    x[i] = digs[n % 36];
+    n /= 36;
+  }
+  return x;
+}
+
+/* Give up after this many names already taken: the directory is full of our
+   candidates, or it is not EEXIST that keeps failing. */
+#define TMP_ATTEMPTS 1000
+
+int ?owned(close) mkstemp(out char *t) {
+  char *?x = nullptr;
+  int attempt;
+  if (!(x = next_name(t)))
+    return -1;
+  for (attempt = 0; attempt < TMP_ATTEMPTS; attempt++) {
+    int ?owned(close) fd = open(t, O_RDWR | O_EXCL | O_CREAT, 0600);
+    if (fd >= 0)
+      return fd;
+    if (errno != EEXIST)
+      break;
+    @discard(memcpy(x, "XXXXXX", 6));
+    @discard(next_name(t));
+  }
+  @discard(memcpy(x, "XXXXXX", 6));
+  return -1;
+}
+
+char *?borrows(t) mkdtemp(out char *t) {
+  char *?x = nullptr;
+  int attempt;
+  if (!(x = next_name(t)))
+    return nullptr;
+  for (attempt = 0; attempt < TMP_ATTEMPTS; attempt++) {
+    if (mkdir(t, 0700) == 0)
+      return t;
+    if (errno != EEXIST)
+      break;
+    @discard(memcpy(x, "XXXXXX", 6));
+    @discard(next_name(t));
+  }
+  @discard(memcpy(x, "XXXXXX", 6));
+  return nullptr;
+}
+
+/* realpath(3): the answer is either the caller's resolved_path or a block
+ * malloc'd here.  The canonicalisation below works in its own buffer and
+ * copies the answer out once it knows the path exists. */
+char *?@(resolved_path ? borrows(resolved_path) : owned(free)) realpath(
+    char *?path, ?out char *?resolved_path) {
+  char buf[PATH_MAX] = undefined;
+  const char *p;
+  char *q;
+  struct stat st = undefined;
+
+  if (!path) {
+    errno = EINVAL;
+    return nullptr;
+  }
+  if (!*path) {
+    errno = ENOENT;
+    return nullptr;
+  }
+
+  /* Build absolute path */
+  if (path[0] != '/') {
+    /* one byte kept for the separator added below */
+    if (!getcwd(buf, sizeof(buf) - 1))
+      return nullptr;
+    q = buf + strlen(buf);
+    if (q > buf && q[-1] != '/')
+      *q++ = '/';
+  } else {
+    buf[0] = '/';
+    q = buf + 1;
+  }
+
+  /* Canonicalize: collapse //, /., /.. */
+  p = path;
+  while (*p) {
+    if (*p == '/') {
+      /* skip redundant slashes */
+      while (*p == '/')
+        p++;
+      /* ensure single slash separator (unless at start of buf) */
+      if (q > buf && q[-1] != '/')
+        *q++ = '/';
+      continue;
+    }
+    if (p[0] == '.' && (p[1] == '/' || p[1] == '\0')) {
+      /* skip "." component */
+      p += 1;
+      continue;
+    }
+    if (p[0] == '.' && p[1] == '.' && (p[2] == '/' || p[2] == '\0')) {
+      /* ".." - go up one level */
+      p += 2;
+      if (q > buf + 1) {
+        q--;
+        while (q > buf && q[-1] != '/')
+          q--;
+      }
+      continue;
+    }
+    /* copy path component */
+    while (*p && *p != '/') {
+      /* room for this byte, a separator and the null */
+      if (cast<int(size_t)>(q - buf) >= sizeof(buf) - 2) {
+        errno = ENAMETOOLONG;
+        return nullptr;
+      }
+      *q++ = *p++;
+    }
+  }
+
+  /* ensure at least "/" */
+  if (q == buf)
+    *q++ = '/';
+  /* remove trailing slash (except root) */
+  if (q > buf + 1 && q[-1] == '/')
+    q--;
+  *q = '\0';
+
+  /* verify path exists */
+  if (stat(buf, &st) < 0)
+    return nullptr;
+
+  const size_t len = strlen(buf) + 1;
+  if (resolved_path) {
+    @discard(memcpy(resolved_path, buf, len));
+    return resolved_path;
+  }
+  char *?owned(free) copy = malloc(len);
+  if (!copy) {
+    errno = ENOMEM;
+    return nullptr;
+  }
+  @discard(memcpy(copy, buf, len));
+  return copy;
+}
+
+int ?owned(close) mkostemp(inout char *t, int flags) {
+  unused(t, flags);
+  errno = ENOSYS;
+  return -1;
+}

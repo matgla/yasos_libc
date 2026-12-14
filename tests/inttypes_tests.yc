@@ -1,0 +1,193 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* <inttypes.h> (inttypes.yc, a yasc module: `make qemu` runs this on QEMU),
+ * against POSIX.1-2024's inttypes.h, imaxabs, imaxdiv, strtoimax and
+ * wcstoimax pages.  The conversion macros are checked for ARM's types
+ * (int64_t and intmax_t long long, intptr_t int, the least and fast types
+ * the exact-width ones): fprintf's take the promoted argument, fscanf's
+ * the object's own width; C23's binary b/B ones the same way (only the
+ * macros: libc's fprintf and fscanf do not take %b or %B yet).  The six functions are not written yet: each
+ * @unimplemented stub answers 0 with errno ENOSYS, stores nptr through a
+ * non-null endptr (C's "no conversion" answer) and makes no supervisor
+ * call. */
+
+/* libc's <inttypes.h> (inttypes.yc), not newlib's: qemu_suite.sh builds this
+ * suite against libc's headers. */
+#include <inttypes.h>
+
+#include "syscalls_stub.h"
+
+#include "utest.h"
+
+extern int sut_errno;
+
+/* inttypes.yc's declarations with the symbols the suite links against (every
+ * libc symbol is renamed sut_*), without @unimplemented: the suite builds
+ * with -Werror. */
+intmax_t sut_imaxabs(intmax_t j);
+imaxdiv_t sut_imaxdiv(intmax_t numer, intmax_t denom);
+intmax_t sut_strtoimax(char *nptr, out const? char *borrows(nptr) *?endptr,
+                       int base);
+uintmax_t sut_strtoumax(char *nptr, out const? char *borrows(nptr) *?endptr,
+                        int base);
+intmax_t sut_wcstoimax(wchar_t *nptr,
+                       out const? wchar_t *borrows(nptr) *?endptr, int base);
+uintmax_t sut_wcstoumax(wchar_t *nptr,
+                        out const? wchar_t *borrows(nptr) *?endptr, int base);
+
+static void reset(void) {
+  RESET_FAKE(trigger_supervisor_call);
+  sut_errno = 0;
+}
+
+/* --- the macros --- */
+
+UTEST(inttypes, fprintf_macros_take_the_promoted_argument) {
+  ASSERT_STREQ("d", PRId8);
+  ASSERT_STREQ("i", PRIi16);
+  ASSERT_STREQ("o", PRIo32);
+  ASSERT_STREQ("llu", PRIu64);
+  ASSERT_STREQ("llx", PRIx64);
+  ASSERT_STREQ("X", PRIX8);
+  ASSERT_STREQ("lld", PRIdLEAST64);
+  ASSERT_STREQ("o", PRIoLEAST16);
+  ASSERT_STREQ("X", PRIXFAST16);
+  ASSERT_STREQ("llX", PRIXFAST64);
+  ASSERT_STREQ("lld", PRIdMAX);
+  ASSERT_STREQ("llo", PRIoMAX);
+  ASSERT_STREQ("d", PRIdPTR);
+  ASSERT_STREQ("X", PRIXPTR);
+}
+
+UTEST(inttypes, c23_binary_fprintf_macros) {
+  ASSERT_STREQ("b", PRIb8);
+  ASSERT_STREQ("b", PRIbLEAST16);
+  ASSERT_STREQ("b", PRIbFAST32);
+  ASSERT_STREQ("llb", PRIb64);
+  ASSERT_STREQ("llb", PRIbMAX);
+  ASSERT_STREQ("b", PRIbPTR);
+  ASSERT_STREQ("B", PRIB16);
+  ASSERT_STREQ("llB", PRIBFAST64);
+  ASSERT_STREQ("llB", PRIBMAX);
+  ASSERT_STREQ("B", PRIBPTR);
+}
+
+UTEST(inttypes, fscanf_macros_take_the_objects_width) {
+  ASSERT_STREQ("hhd", SCNd8);
+  ASSERT_STREQ("hi", SCNi16);
+  ASSERT_STREQ("o", SCNo32);
+  ASSERT_STREQ("llx", SCNx64);
+  ASSERT_STREQ("hhd", SCNdLEAST8);
+  ASSERT_STREQ("hu", SCNuFAST16);
+  ASSERT_STREQ("hho", SCNoFAST8);
+  ASSERT_STREQ("llo", SCNoLEAST64);
+  ASSERT_STREQ("llo", SCNoMAX);
+  ASSERT_STREQ("llu", SCNuMAX);
+  ASSERT_STREQ("o", SCNoPTR);
+  ASSERT_STREQ("x", SCNxPTR);
+}
+
+UTEST(inttypes, c23_binary_fscanf_macros) {
+  ASSERT_STREQ("hhb", SCNb8);
+  ASSERT_STREQ("hb", SCNbLEAST16);
+  ASSERT_STREQ("b", SCNbFAST32);
+  ASSERT_STREQ("llb", SCNb64);
+  ASSERT_STREQ("llb", SCNbMAX);
+  ASSERT_STREQ("b", SCNbPTR);
+}
+
+UTEST(inttypes, imaxdiv_t_holds_two_intmax) {
+  imaxdiv_t d = {.quot = INTMAX_MAX, .rem = INTMAX_MIN};
+  ASSERT_EQ(2 * sizeof(intmax_t), sizeof d);
+  ASSERT_TRUE(d.quot == INTMAX_MAX);
+  ASSERT_TRUE(d.rem == INTMAX_MIN);
+}
+
+/* --- the stubs --- */
+
+UTEST(inttypes, imaxabs_is_not_written) {
+  reset();
+  ASSERT_TRUE(sut_imaxabs(-5) == 0);
+  ASSERT_EQ(38 /* libc's ENOSYS (include/errno.h) */, sut_errno);
+  ASSERT_EQ(0u, trigger_supervisor_call_fake.call_count);
+}
+
+UTEST(inttypes, imaxdiv_is_not_written) {
+  reset();
+  imaxdiv_t d = sut_imaxdiv(7, 2);
+  ASSERT_TRUE(d.quot == 0);
+  ASSERT_TRUE(d.rem == 0);
+  ASSERT_EQ(38, sut_errno);
+  ASSERT_EQ(0u, trigger_supervisor_call_fake.call_count);
+}
+
+UTEST(inttypes, strtoimax_converts_nothing) {
+  reset();
+  char s[] = "-42";
+  char *end = s + 1;
+  ASSERT_TRUE(sut_strtoimax(s, &end, 10) == 0);
+  ASSERT_TRUE(end == s); /* no conversion: endptr gets nptr */
+  ASSERT_EQ(38, sut_errno);
+  ASSERT_EQ(0u, trigger_supervisor_call_fake.call_count);
+}
+
+UTEST(inttypes, strtoimax_takes_a_null_endptr_and_a_const_end) {
+  reset();
+  char s[] = "7";
+  ASSERT_TRUE(sut_strtoimax(s, nullptr, 0) == 0);
+  ASSERT_EQ(38, sut_errno);
+  const char *cend = s + 1;
+  ASSERT_TRUE(sut_strtoimax(s, &cend, 16) == 0);
+  ASSERT_TRUE(cend == s);
+}
+
+UTEST(inttypes, strtoumax_converts_nothing) {
+  reset();
+  char s[] = "18446744073709551615";
+  char *end = s + 3;
+  ASSERT_TRUE(sut_strtoumax(s, &end, 10) == 0u);
+  ASSERT_TRUE(end == s);
+  ASSERT_EQ(38, sut_errno);
+  ASSERT_TRUE(sut_strtoumax(s, nullptr, 10) == 0u);
+  ASSERT_EQ(0u, trigger_supervisor_call_fake.call_count);
+}
+
+UTEST(inttypes, wcstoimax_converts_nothing) {
+  reset();
+  wchar_t s[] = {'1', '2', 0};
+  wchar_t *end = s + 2;
+  ASSERT_TRUE(sut_wcstoimax(s, &end, 10) == 0);
+  ASSERT_TRUE(end == s);
+  ASSERT_EQ(38, sut_errno);
+  ASSERT_TRUE(sut_wcstoimax(s, nullptr, 10) == 0);
+  ASSERT_EQ(0u, trigger_supervisor_call_fake.call_count);
+}
+
+UTEST(inttypes, wcstoumax_converts_nothing) {
+  reset();
+  wchar_t s[] = {'f', 'f', 0};
+  const wchar_t *end = s + 1;
+  ASSERT_TRUE(sut_wcstoumax(s, &end, 16) == 0u);
+  ASSERT_TRUE(end == s);
+  ASSERT_EQ(38, sut_errno);
+  ASSERT_TRUE(sut_wcstoumax(s, nullptr, 16) == 0u);
+  ASSERT_EQ(0u, trigger_supervisor_call_fake.call_count);
+}

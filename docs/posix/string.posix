@@ -1,0 +1,43 @@
+# <string.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/string.h.html
+size_t
+NULL
+locale_t                        # [CX]
+memccpy                         # [XSI]
+memchr
+memcmp
+memcpy
+memmem                          # [CX]
+memmove
+memset
+stpcpy                          # [CX]
+stpncpy                         # [CX]
+strcat
+strchr
+strcmp
+strcoll
+strcoll_l                       # [CX]
+strcpy
+strcspn
+strdup                          # [CX]
+strerror
+strerror_l                      # [CX]
+strerror_r                      # [CX]
+strlcat                         # [CX]
+strlcpy                         # [CX]
+strlen
+strncat
+strncmp
+strncpy
+strndup                         # [CX]
+strnlen                         # [CX]
+strpbrk
+strrchr
+strsignal                       # [CX]
+strspn
+strstr
+strtok
+strtok_r                        # [CX]
+strxfrm
+strxfrm_l                       # [CX]
+memset_explicit                 # [C23]

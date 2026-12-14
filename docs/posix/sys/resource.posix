@@ -1,0 +1,27 @@
+# <sys/resource.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/sys_resource.h.html
+PRIO_PROCESS                    # [XSI]
+PRIO_PGRP                       # [XSI]
+PRIO_USER                       # [XSI]
+rlim_t
+RLIM_INFINITY
+RLIM_SAVED_MAX
+RLIM_SAVED_CUR
+RUSAGE_SELF                     # [XSI]
+RUSAGE_CHILDREN                 # [XSI]
+struct rlimit
+struct rusage                   # [XSI]
+struct timeval                  # [XSI]
+RLIMIT_CORE
+RLIMIT_CPU
+RLIMIT_DATA
+RLIMIT_FSIZE
+RLIMIT_NOFILE
+RLIMIT_STACK
+RLIMIT_AS
+getpriority                     # [XSI]
+getrlimit
+getrusage                       # [XSI]
+setpriority                     # [XSI]
+setrlimit
+id_t                            # [XSI]

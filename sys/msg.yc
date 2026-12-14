@@ -1,0 +1,87 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module sys.msg;
+
+/* <sys/msg.h> (POSIX.1-2024, XSI): System V message queues.  The kernel has
+ * none, so every call fails with ENOSYS. */
+
+export public {
+  /* <sys/ipc.h>, which POSIX has this header include */
+  import sys.ipc *;
+  import stddef: size_t;
+  import sys.types: key_t, pid_t, ssize_t, time_t;
+
+  typedef unsigned short msgqnum_t;
+  typedef unsigned short msglen_t;
+
+  struct msqid_ds {
+    struct ipc_perm msg_perm;
+    msgqnum_t msg_qnum;
+    msglen_t msg_qbytes;
+    pid_t msg_lspid;
+    pid_t msg_lrpid;
+    time_t msg_stime;
+    time_t msg_rtime;
+    time_t msg_ctime;
+  };
+
+  /* msgrcv() */
+  constexpr int MSG_NOERROR = 010000;
+
+  @unimplemented("the kernel has no System V IPC")
+  int msgget(key_t key, int msgflg);
+  /* buf is read for IPC_SET, written for IPC_STAT, unused for IPC_RMID */
+  @unimplemented("the kernel has no System V IPC")
+  int msgctl(int msqid, int cmd, inout struct msqid_ds *?buf);
+  /* msgp is a long message type followed by msgsz bytes of text */
+  @unimplemented("the kernel has no System V IPC")
+  int msgsnd(int msqid, void *msgp, size_t msgsz, int msgflg);
+  @unimplemented("the kernel has no System V IPC")
+  ssize_t msgrcv(int msqid, ?out void *msgp, size_t msgsz, long msgtyp,
+                 int msgflg);
+}
+
+import errno *;
+
+int msgget(key_t key, int msgflg) {
+  unused(key, msgflg);
+  errno = ENOSYS;
+  return -1;
+}
+
+int msgctl(int msqid, int cmd, inout struct msqid_ds *?buf) {
+  unused(msqid, cmd, buf);
+  errno = ENOSYS;
+  return -1;
+}
+
+int msgsnd(int msqid, void *msgp, size_t msgsz, int msgflg) {
+  unused(msqid, msgp, msgsz, msgflg);
+  errno = ENOSYS;
+  return -1;
+}
+
+ssize_t msgrcv(int msqid, ?out void *msgp, size_t msgsz, long msgtyp,
+               int msgflg) {
+  unused(msqid, msgp, msgsz, msgtyp, msgflg);
+  errno = ENOSYS;
+  return -1;
+}

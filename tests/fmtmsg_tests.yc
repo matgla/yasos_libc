@@ -1,0 +1,111 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* The <fmtmsg.h> interface (fmtmsg.yc, a yasc module: `make qemu` runs this on
+ * QEMU).  fmtmsg() is not written yet, so there is no message format to compare
+ * with the page: the suite pins what the stub does instead - it answers MM_NOTOK
+ * for every argument shape, including the all-null one, and leaves errno alone
+ * (POSIX.1-2024 <fmtmsg.h> / fmtmsg( ): "ERRORS  None").  The constants are
+ * checked as the page's table shapes them: one distinct bit per classification,
+ * severity and result values as every implementation numbers them (System V's,
+ * glibc's), and each argument's null value.  libc's <fmtmsg.h> is included:
+ * newlib has none. */
+
+#include "utest.h"
+
+/* libc's <fmtmsg.h> (fmtmsg.yc): the MM_* constants.  newlib has no such
+ * header, so there is nothing to fold it with. */
+#include "../include/fmtmsg.h"
+
+extern int sut_errno;
+
+/* fmtmsg.yc's declaration with the symbol the suite links against (every libc
+ * symbol is renamed sut_*), without @unimplemented: that word would make every
+ * call here a -Wunimplemented-call warning. */
+int sut_fmtmsg(long classification, char *?label, int severity, char *?text,
+               char *?action, char *?tag);
+
+UTEST(fmtmsg, the_classifications_are_one_distinct_bit_each) {
+  /* the page's four subclasses: source, software, display, recoverability */
+  ASSERT_EQ(0x001L, MM_HARD);
+  ASSERT_EQ(0x002L, MM_SOFT);
+  ASSERT_EQ(0x004L, MM_FIRM);
+  ASSERT_EQ(0x008L, MM_APPL);
+  ASSERT_EQ(0x010L, MM_UTIL);
+  ASSERT_EQ(0x020L, MM_OPSYS);
+  ASSERT_EQ(0x040L, MM_RECOVER);
+  ASSERT_EQ(0x080L, MM_NRECOV);
+  ASSERT_EQ(0x100L, MM_PRINT);
+  ASSERT_EQ(0x200L, MM_CONSOLE);
+  /* one bit each, so any two of them sum without carrying */
+  const long all = MM_HARD | MM_SOFT | MM_FIRM | MM_APPL | MM_UTIL | MM_OPSYS |
+      MM_RECOVER | MM_NRECOV | MM_PRINT | MM_CONSOLE;
+  ASSERT_EQ(0x3ffL, all);
+}
+
+UTEST(fmtmsg, severity_and_the_null_values_follow_the_page) {
+  ASSERT_EQ(0, MM_NOSEV);
+  ASSERT_EQ(1, MM_HALT);
+  ASSERT_EQ(2, MM_ERROR);
+  ASSERT_EQ(3, MM_WARNING);
+  ASSERT_EQ(4, MM_INFO);
+  /* the table's null value of each argument: char *, int, long, char *... */
+  ASSERT_TRUE(MM_NULLLBL == nullptr);
+  ASSERT_EQ(0, MM_NULLSEV);
+  ASSERT_EQ(0L, MM_NULLMC);
+  ASSERT_TRUE(MM_NULLTXT == nullptr);
+  ASSERT_TRUE(MM_NULLACT == nullptr);
+  ASSERT_TRUE(MM_NULLTAG == nullptr);
+}
+
+UTEST(fmtmsg, the_result_constants_are_numbered_as_glibc_numbers_them) {
+  ASSERT_EQ(0, MM_OK);
+  ASSERT_EQ(-1, MM_NOTOK);
+  ASSERT_EQ(1, MM_NOMSG);
+  ASSERT_EQ(4, MM_NOCON);
+}
+
+UTEST(fmtmsg, the_stub_answers_mm_notok) {
+  sut_errno = 0;
+  ASSERT_EQ(MM_NOTOK, sut_fmtmsg(MM_PRINT, "XSI:cat", MM_ERROR,
+                                 "illegal option",
+                                 "refer to cat in user's reference manual",
+                                 "XSI:cat:001"));
+}
+
+UTEST(fmtmsg, both_display_targets_answer_the_same) {
+  /* the only subclass for which two identifiers may be combined */
+  ASSERT_EQ(MM_NOTOK, sut_fmtmsg(MM_PRINT | MM_CONSOLE | MM_HARD | MM_APPL |
+                                 MM_RECOVER,
+                                 "XSI:cat", MM_HALT, "out of memory", "free",
+                                 "XSI:cat:002"));
+}
+
+UTEST(fmtmsg, the_all_null_call_answers_the_same) {
+  ASSERT_EQ(MM_NOTOK, sut_fmtmsg(MM_NULLMC, MM_NULLLBL, MM_NULLSEV,
+                                 MM_NULLTXT, MM_NULLACT, MM_NULLTAG));
+}
+
+UTEST(fmtmsg, errno_is_left_alone) {
+  sut_errno = 7;
+  ASSERT_EQ(MM_NOTOK, sut_fmtmsg(MM_CONSOLE, "XSI:cat", MM_INFO, "info",
+                                 "none", "XSI:cat:003"));
+  ASSERT_EQ(7, sut_errno); /* the page's ERRORS section is "None" */
+}

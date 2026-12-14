@@ -1,0 +1,18 @@
+# <arpa/inet.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/arpa_inet.h.html
+in_port_t
+in_addr_t
+socklen_t
+struct in_addr
+htonl
+htons
+ntohl
+ntohs
+uint32_t
+uint16_t
+inet_addr                       # [OB]
+inet_ntoa                       # [OB]
+inet_ntop
+inet_pton
+INET_ADDRSTRLEN
+INET6_ADDRSTRLEN

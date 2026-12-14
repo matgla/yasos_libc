@@ -1,0 +1,43 @@
+# <wctype.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/wctype.h.html
+wint_t
+wctrans_t
+wctype_t
+locale_t                        # [CX]
+WEOF
+iswalnum
+iswalnum_l                      # [CX]
+iswalpha
+iswalpha_l                      # [CX]
+iswblank
+iswblank_l                      # [CX]
+iswcntrl
+iswcntrl_l                      # [CX]
+iswctype
+iswctype_l                      # [CX]
+iswdigit
+iswdigit_l                      # [CX]
+iswgraph
+iswgraph_l                      # [CX]
+iswlower
+iswlower_l                      # [CX]
+iswprint
+iswprint_l                      # [CX]
+iswpunct
+iswpunct_l                      # [CX]
+iswspace
+iswspace_l                      # [CX]
+iswupper
+iswupper_l                      # [CX]
+iswxdigit
+iswxdigit_l                     # [CX]
+towctrans
+towctrans_l                     # [CX]
+towlower
+towlower_l                      # [CX]
+towupper
+towupper_l                      # [CX]
+wctrans
+wctrans_l                       # [CX]
+wctype
+wctype_l                        # [CX]

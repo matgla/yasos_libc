@@ -1,0 +1,158 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* <uchar.h> (uchar.yc, a yasc module: `make qemu` runs this on QEMU) against
+ * C23 7.30 and POSIX.1-2024.  No conversion is written yet: each of the six is
+ * an @unimplemented stub, tested to fail with (size_t)-1 and ENOSYS, to leave
+ * its output and its state alone and to make no system call.  The types and
+ * __STDC_VERSION_UCHAR_H__ are libc's (include/uchar.h). */
+
+#include <string.h>
+
+#include "syscalls_stub.h"
+
+#include "utest.h"
+
+/* libc's <uchar.h> (uchar.yc): char8_t, char16_t, char32_t and mbstate_t */
+#include "../include/uchar.h"
+
+#define LIBC_ENOSYS 38
+
+extern int sut_errno;
+
+size_t sut_mbrtoc8(?out char8_t *?pc8, char s[?n], size_t n,
+                   inout mbstate_t *?ps);
+size_t sut_c8rtomb(?out char *?s, char8_t c8, inout mbstate_t *?ps);
+size_t sut_mbrtoc16(?out char16_t *?pc16, char s[?n], size_t n,
+                    inout mbstate_t *?ps);
+size_t sut_c16rtomb(?out char *?s, char16_t c16, inout mbstate_t *?ps);
+size_t sut_mbrtoc32(?out char32_t *?pc32, char s[?n], size_t n,
+                    inout mbstate_t *?ps);
+size_t sut_c32rtomb(?out char *?s, char32_t c32, inout mbstate_t *?ps);
+
+static int calls;
+
+static void fake_syscall(int number, void *args, inout syscall_result *result) {
+  unused(number, args);
+  calls++;
+  result->result = 0;
+  result->err = 0;
+}
+
+static void reset(void) {
+  RESET_FAKE(trigger_supervisor_call);
+  trigger_supervisor_call_fake.custom_fake = fake_syscall;
+  calls = 0;
+  sut_errno = 0;
+}
+
+UTEST(uchar, types_and_version) {
+  ASSERT_EQ(1u, sizeof(char8_t));
+  ASSERT_EQ(2u, sizeof(char16_t));
+  ASSERT_EQ(4u, sizeof(char32_t));
+  ASSERT_TRUE((char8_t)-1 > 0);
+  ASSERT_TRUE((char16_t)-1 > 0);
+  ASSERT_TRUE((char32_t)-1 > 0);
+  ASSERT_TRUE(__STDC_VERSION_UCHAR_H__ == 202311L);
+}
+
+UTEST(uchar, mbrtoc8_is_not_written) {
+  reset();
+  char8_t out = 7;
+  mbstate_t state = {.__count = 3};
+  ASSERT_TRUE(sut_mbrtoc8(&out, "a", 1, &state) == (size_t)-1);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(7, (int)out);
+  ASSERT_EQ(3, state.__count);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_mbrtoc8(nullptr, nullptr, 0, nullptr) == (size_t)-1);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(uchar, c8rtomb_is_not_written) {
+  reset();
+  char out[8] = "keep";
+  mbstate_t state = {.__count = 3};
+  ASSERT_TRUE(sut_c8rtomb(out, 'a', &state) == (size_t)-1);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_STREQ("keep", out);
+  ASSERT_EQ(3, state.__count);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_c8rtomb(nullptr, 0, nullptr) == (size_t)-1);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(uchar, mbrtoc16_is_not_written) {
+  reset();
+  char16_t out = 7;
+  mbstate_t state = {.__count = 3};
+  ASSERT_TRUE(sut_mbrtoc16(&out, "a", 1, &state) == (size_t)-1);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(7, (int)out);
+  ASSERT_EQ(3, state.__count);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_mbrtoc16(nullptr, nullptr, 0, nullptr) == (size_t)-1);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(uchar, c16rtomb_is_not_written) {
+  reset();
+  char out[8] = "keep";
+  mbstate_t state = {.__count = 3};
+  ASSERT_TRUE(sut_c16rtomb(out, 'a', &state) == (size_t)-1);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_STREQ("keep", out);
+  ASSERT_EQ(3, state.__count);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_c16rtomb(nullptr, 0, nullptr) == (size_t)-1);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(uchar, mbrtoc32_is_not_written) {
+  reset();
+  char32_t out = 7;
+  mbstate_t state = {.__count = 3};
+  ASSERT_TRUE(sut_mbrtoc32(&out, "a", 1, &state) == (size_t)-1);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(7, (int)out);
+  ASSERT_EQ(3, state.__count);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_mbrtoc32(nullptr, nullptr, 0, nullptr) == (size_t)-1);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(uchar, c32rtomb_is_not_written) {
+  reset();
+  char out[8] = "keep";
+  mbstate_t state = {.__count = 3};
+  ASSERT_TRUE(sut_c32rtomb(out, 'a', &state) == (size_t)-1);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_STREQ("keep", out);
+  ASSERT_EQ(3, state.__count);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_c32rtomb(nullptr, 0, nullptr) == (size_t)-1);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(0, calls);
+}

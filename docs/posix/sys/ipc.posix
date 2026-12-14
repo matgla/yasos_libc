@@ -1,0 +1,15 @@
+# <sys/ipc.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/sys_ipc.h.html
+struct ipc_perm
+uid_t
+gid_t
+mode_t
+key_t
+IPC_CREAT
+IPC_EXCL
+IPC_NOWAIT
+IPC_PRIVATE
+IPC_RMID
+IPC_SET
+IPC_STAT
+ftok

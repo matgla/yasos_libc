@@ -1,0 +1,213 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module pthread.attr;
+
+/* Thread attributes and scheduling of <pthread.h> (POSIX.1-2024), with the
+ * process-shared values every attribute object takes.  Stubs returning ENOSYS.
+ * A part of the `pthread` umbrella (pthread.yc), whose C header holds it. */
+
+export public {
+  import sys.types: pthread_t, pthread_attr_t;
+  import sched: sched_param;
+
+  /* pthread_attr_setdetachstate() */
+  constexpr int PTHREAD_CREATE_JOINABLE = 0;
+  constexpr int PTHREAD_CREATE_DETACHED = 1;
+
+  /* pthread_attr_setinheritsched() */
+  constexpr int PTHREAD_INHERIT_SCHED = 0;
+  constexpr int PTHREAD_EXPLICIT_SCHED = 1;
+
+  /* pthread_attr_setscope() */
+  constexpr int PTHREAD_SCOPE_SYSTEM = 0;
+  constexpr int PTHREAD_SCOPE_PROCESS = 1;
+
+  /* the pshared attributes */
+  constexpr int PTHREAD_PROCESS_PRIVATE = 0;
+  constexpr int PTHREAD_PROCESS_SHARED = 1;
+
+  /* --- thread attributes --- */
+  @unimplemented("threads are not written yet")
+  int pthread_attr_init(?out pthread_attr_t *attr);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_destroy(inout pthread_attr_t *attr);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_getdetachstate(pthread_attr_t *attr, ?out int *detachstate);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_setdetachstate(inout pthread_attr_t *attr, int detachstate);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_getguardsize(pthread_attr_t *attr, ?out size_t *guardsize);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_setguardsize(inout pthread_attr_t *attr, size_t guardsize);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_getinheritsched(pthread_attr_t *attr,
+                                   ?out int *inheritsched);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_setinheritsched(inout pthread_attr_t *attr,
+                                   int inheritsched);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_getschedpolicy(pthread_attr_t *attr, ?out int *schedpolicy);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_setschedpolicy(inout pthread_attr_t *attr, int schedpolicy);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_getscope(pthread_attr_t *attr, ?out int *scope);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_setscope(inout pthread_attr_t *attr, int scope);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_getstacksize(pthread_attr_t *attr, ?out size_t *stacksize);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_setstacksize(inout pthread_attr_t *attr, size_t stacksize);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_getschedparam(pthread_attr_t *attr,
+                                 ?out struct sched_param *param);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_setschedparam(inout pthread_attr_t *attr,
+                                 struct sched_param *param);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_getstack(pthread_attr_t *attr, ?out void *?*stackaddr,
+                            ?out size_t *stacksize);
+  @unimplemented("threads are not written yet")
+  int pthread_attr_setstack(inout pthread_attr_t *attr, inout void *stackaddr,
+                            size_t stacksize);
+
+  /* --- scheduling --- */
+  @unimplemented("threads are not written yet")
+  int pthread_getschedparam(pthread_t thread, ?out int *policy,
+                            ?out struct sched_param *param);
+  @unimplemented("threads are not written yet")
+  int pthread_setschedparam(pthread_t thread, int policy,
+                            struct sched_param *param);
+  @unimplemented("threads are not written yet")
+  int pthread_setschedprio(pthread_t thread, int prio);
+}
+
+import errno: ENOSYS;
+
+int pthread_attr_init(?out pthread_attr_t *attr) {
+  unused(attr);
+  return ENOSYS;
+}
+
+int pthread_attr_destroy(inout pthread_attr_t *attr) {
+  unused(attr);
+  return ENOSYS;
+}
+
+int pthread_attr_getdetachstate(pthread_attr_t *attr, ?out int *detachstate) {
+  unused(attr, detachstate);
+  return ENOSYS;
+}
+
+int pthread_attr_setdetachstate(inout pthread_attr_t *attr, int detachstate) {
+  unused(attr, detachstate);
+  return ENOSYS;
+}
+
+int pthread_attr_getguardsize(pthread_attr_t *attr, ?out size_t *guardsize) {
+  unused(attr, guardsize);
+  return ENOSYS;
+}
+
+int pthread_attr_setguardsize(inout pthread_attr_t *attr, size_t guardsize) {
+  unused(attr, guardsize);
+  return ENOSYS;
+}
+
+int pthread_attr_getinheritsched(pthread_attr_t *attr, ?out int *inheritsched) {
+  unused(attr, inheritsched);
+  return ENOSYS;
+}
+
+int pthread_attr_setinheritsched(inout pthread_attr_t *attr, int inheritsched) {
+  unused(attr, inheritsched);
+  return ENOSYS;
+}
+
+int pthread_attr_getschedpolicy(pthread_attr_t *attr, ?out int *schedpolicy) {
+  unused(attr, schedpolicy);
+  return ENOSYS;
+}
+
+int pthread_attr_setschedpolicy(inout pthread_attr_t *attr, int schedpolicy) {
+  unused(attr, schedpolicy);
+  return ENOSYS;
+}
+
+int pthread_attr_getscope(pthread_attr_t *attr, ?out int *scope) {
+  unused(attr, scope);
+  return ENOSYS;
+}
+
+int pthread_attr_setscope(inout pthread_attr_t *attr, int scope) {
+  unused(attr, scope);
+  return ENOSYS;
+}
+
+int pthread_attr_getstacksize(pthread_attr_t *attr, ?out size_t *stacksize) {
+  unused(attr, stacksize);
+  return ENOSYS;
+}
+
+int pthread_attr_setstacksize(inout pthread_attr_t *attr, size_t stacksize) {
+  unused(attr, stacksize);
+  return ENOSYS;
+}
+
+int pthread_attr_getschedparam(pthread_attr_t *attr,
+                               ?out struct sched_param *param) {
+  unused(attr, param);
+  return ENOSYS;
+}
+
+int pthread_attr_setschedparam(inout pthread_attr_t *attr,
+                               struct sched_param *param) {
+  unused(attr, param);
+  return ENOSYS;
+}
+
+int pthread_attr_getstack(pthread_attr_t *attr, ?out void *?*stackaddr,
+                          ?out size_t *stacksize) {
+  unused(attr, stackaddr, stacksize);
+  return ENOSYS;
+}
+
+int pthread_attr_setstack(inout pthread_attr_t *attr, inout void *stackaddr,
+                          size_t stacksize) {
+  unused(attr, stackaddr, stacksize);
+  return ENOSYS;
+}
+
+int pthread_getschedparam(pthread_t thread, ?out int *policy,
+                          ?out struct sched_param *param) {
+  unused(thread, policy, param);
+  return ENOSYS;
+}
+
+int pthread_setschedparam(pthread_t thread, int policy,
+                          struct sched_param *param) {
+  unused(thread, policy, param);
+  return ENOSYS;
+}
+
+int pthread_setschedprio(pthread_t thread, int prio) {
+  unused(thread, prio);
+  return ENOSYS;
+}

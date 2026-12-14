@@ -1,0 +1,120 @@
+# <termios.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/termios.h.html
+cc_t
+speed_t
+tcflag_t
+struct termios
+NCCS
+VEOF
+VEOL
+VERASE
+VINTR
+VKILL
+VMIN
+VQUIT
+VSTART
+VSTOP
+VSUSP
+VTIME
+BRKINT
+ICRNL
+IGNBRK
+IGNCR
+IGNPAR
+INLCR
+INPCK
+ISTRIP
+IXANY
+IXOFF
+IXON
+PARMRK
+OPOST
+ONLCR
+OCRNL
+ONOCR
+ONLRET
+OFDEL
+OFILL
+NLDLY
+NL0                             # [XSI]
+NL1                             # [XSI]
+CRDLY
+CR0                             # [XSI]
+CR1                             # [XSI]
+CR2                             # [XSI]
+CR3                             # [XSI]
+TABDLY
+TAB0                            # [XSI]
+TAB1                            # [XSI]
+TAB2                            # [XSI]
+TAB3                            # [XSI]
+BSDLY
+BS0                             # [XSI]
+BS1                             # [XSI]
+VTDLY
+VT0                             # [XSI]
+VT1                             # [XSI]
+FFDLY
+FF0                             # [XSI]
+FF1                             # [XSI]
+B0
+B50
+B75
+B110
+B134
+B150
+B200
+B300
+B600
+B1200
+B1800
+B2400
+B4800
+B9600
+B19200
+B38400
+CSIZE
+CS5
+CS6
+CS7
+CS8
+CSTOPB
+CREAD
+PARENB
+PARODD
+HUPCL
+CLOCAL
+ECHO
+ECHOE
+ECHOK
+ECHONL
+ICANON
+IEXTEN
+ISIG
+NOFLSH
+TOSTOP
+struct winsize
+TCSANOW
+TCSADRAIN
+TCSAFLUSH
+TCIFLUSH
+TCIOFLUSH
+TCOFLUSH
+TCIOFF
+TCION
+TCOOFF
+TCOON
+pid_t
+cfgetispeed
+cfgetospeed
+cfsetispeed
+cfsetospeed
+tcdrain
+tcflow
+tcflush
+tcgetattr
+tcgetsid
+tcgetwinsize
+tcsendbreak
+tcsetattr
+tcsetwinsize

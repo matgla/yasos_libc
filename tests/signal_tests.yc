@@ -1,0 +1,392 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* sigaction, signal, the set operations and sigprocmask/sigsuspend (signal.yc,
+ * a yasc module: `make qemu` runs this on QEMU).  The kernel records a
+ * disposition -- 0 default, 1 ignore, 2 a handler, which nothing can be
+ * delivered to here -- and reports the one that was in place before; the set
+ * operations work on libc's sigset_t bitmap (sys/ucontext.h: one word per 32
+ * signals), so the sets here are spelled as that array of words. Nothing about
+ * signals was tested before: no signal_tests file existed. */
+
+#include <errno.h>
+#include <string.h>
+
+#include "syscalls_stub.h"
+
+#include "utest.h"
+
+/* libc's signal numbers (include/signal.h) and the three dispositions a
+   sighandler_t value stands for there; newlib has its own <signal.h>, so the
+   test spells them. */
+typedef void (*sighandler_t)(int);
+
+/* sys_sigaction's arguments as the kernel reads them; signal.yc keeps its copy
+   private. */
+typedef struct sigaction_context {
+  int sig;
+  int disposition;
+  int *old;
+} sigaction_context;
+
+#define SIGHUP 1
+#define SIGINT 2
+#define SIG_BLOCK 0
+
+static sighandler_t ignore_handler = unsafe_cast<fn(sighandler_t)>(1);
+static sighandler_t default_handler = unsafe_cast<fn(sighandler_t)>(0);
+
+/* one word of the bitmap is enough: every signal tested here is below 32. */
+#define SIGWORDS 32 /* libc's bitmap: 128 signals, one word per 32 */
+static unsigned long empty_set[SIGWORDS];
+static unsigned long wanted_set[SIGWORDS];
+
+struct sigaction {
+  union {
+    void (*?sa_handler)(int);
+    void (*?sa_sigaction)(int, inout void *, inout void *);
+  };
+  unsigned long sa_mask[SIGWORDS];
+  int sa_flags;
+  void (*?sa_restorer)(void);
+};
+
+extern int sut_errno;
+
+int sut_sigaction(int sig, struct sigaction *?act,
+                  ?out struct sigaction *?old_act);
+sighandler_t sut_signal(int sig, sighandler_t func);
+int sut_sigemptyset(out unsigned long *set);
+int sut_sigaddset(inout unsigned long *set, int signum);
+int sut_sigfillset(out unsigned long *set);
+int sut_sigprocmask(int how, unsigned long *?set,
+                    ?out unsigned long *?old_set);
+int sut_sigsuspend(unsigned long *mask);
+int sut_sigdelset(inout unsigned long *set, int signum);
+int sut_sigismember(unsigned long *?set, int signum);
+int sut_sigpending(?out unsigned long *set);
+int sut_pthread_sigmask(int how, unsigned long *?set,
+                        ?out unsigned long *?old_set);
+int sut_raise(int sig);
+int sut_kill(int pid, int sig);
+
+/* the stubs: the same shapes without @unimplemented, so -Werror builds them;
+   the structs they never read are bytes here */
+int sut_sigaltstack(void *?stack, ?out void *?old_stack);
+int sut_killpg(int pgrp, int sig);
+int sut_pthread_kill(unsigned long thread, int sig);
+int sut_sigqueue(int pid, int sig, int value);
+int sut_sigwait(unsigned long *set, ?out int *sig);
+int sut_sigwaitinfo(unsigned long *set, ?out int *?info);
+int sut_sigtimedwait(unsigned long *set, ?out int *?info, int *timeout);
+void sut_psignal(int sig, char *?message);
+void sut_psiginfo(int *info, char *?message);
+int sut_sig2str(int sig, ?out char str[8]);
+int sut_str2sig(char *str, ?out int *sig);
+
+/* libc's numbers (newlib's differ) */
+#define LIBC_ENOSYS 38
+
+/* the two tables of signal names, indexed by signal number */
+extern const char *const sut_sys_siglist[];
+extern const char *const sut_sys_signame[];
+
+/* what the fake answers for sys_sigaction: the disposition that was in place
+ * before this call, which is what `old` is written from. */
+static int seen_sig;
+static int seen_disposition;
+static int previous_disposition;
+
+static int calls;
+static int seen_pid;
+static int seen_kill_sig;
+
+typedef struct kill_context {
+  int pid;
+  int sig;
+} kill_context;
+
+static void fake_syscall(int number, void *args, inout syscall_result *result) {
+  calls++;
+  result->result = 0;
+  result->err = 0;
+  if (number == sys_getpid) {
+    result->result = 42;
+    return;
+  }
+  if (number == sys_kill) {
+    const auto ctx = cast<ptr(const kill_context *)>(args);
+    seen_pid = ctx->pid;
+    seen_kill_sig = ctx->sig;
+    return;
+  }
+  if (number == sys_sigaction) {
+    const auto ctx = cast<ptr(const sigaction_context *)>(args);
+    seen_sig = ctx->sig;
+    seen_disposition = ctx->disposition;
+    if (ctx->old != nullptr)
+      *ctx->old = previous_disposition;
+  }
+}
+
+static void reset(int previous) {
+  calls = 0;
+  seen_pid = -1;
+  seen_kill_sig = -1;
+  seen_sig = -1;
+  seen_disposition = -99;
+  previous_disposition = previous;
+  sut_errno = 0;
+  RESET_FAKE(trigger_supervisor_call);
+  trigger_supervisor_call_fake.custom_fake = fake_syscall;
+}
+
+static void my_handler(int sig) {
+  unused(sig);
+}
+
+UTEST(signal, ignore_a_signal) {
+  reset(-1);
+  struct sigaction sa = {.sa_handler = ignore_handler};
+  @discard(sut_sigaction(SIGINT, &sa, nullptr));
+  ASSERT_EQ(SIGINT, seen_sig);
+  ASSERT_EQ(1, seen_disposition); /* 1: nothing */
+}
+
+UTEST(signal, a_handler_is_recorded) {
+  reset(-1);
+  struct sigaction sa = {.sa_handler = my_handler};
+  @discard(sut_sigaction(SIGHUP, &sa, nullptr));
+  ASSERT_EQ(SIGHUP, seen_sig);
+  ASSERT_EQ(2, seen_disposition);
+}
+
+UTEST(signal, an_invalid_signal_is_refused) {
+  reset(-1);
+  struct sigaction sa = {.sa_handler = ignore_handler};
+  @discard(sut_sigaction(0, &sa, nullptr));
+  ASSERT_EQ(-1, seen_sig); /* no syscall was made */
+  ASSERT_EQ(EINVAL, sut_errno);
+}
+
+UTEST(signal, the_previous_disposition_comes_back) {
+  reset(1); /* the kernel says SIG_IGN was in place */
+  struct sigaction sa = {.sa_handler = default_handler};
+  struct sigaction old = undefined;
+  ASSERT_EQ(0, sut_sigaction(SIGINT, &sa, &old));
+  ASSERT_TRUE(old.sa_handler == ignore_handler);
+}
+
+UTEST(signal, signal_answers_with_the_previous_handler) {
+  reset(1); /* SIG_IGN was in place */
+  ASSERT_TRUE(sut_signal(SIGINT, my_handler) == ignore_handler);
+  ASSERT_EQ(2, seen_disposition);
+}
+
+UTEST(signal, an_installed_handler_comes_back_as_old) {
+  reset(0);
+  struct sigaction sa = {.sa_handler = my_handler};
+  ASSERT_EQ(0, sut_sigaction(SIGHUP, &sa, nullptr));
+  previous_disposition = 2;
+  struct sigaction old = undefined;
+  ASSERT_EQ(0, sut_sigaction(SIGHUP, nullptr, &old));
+  ASSERT_EQ(-1, seen_disposition); /* only asked */
+  ASSERT_TRUE(old.sa_handler == my_handler);
+}
+
+static void my_action(int sig, inout void *info, inout void *context) {
+  unused(sig, info, context);
+}
+
+UTEST(signal, a_siginfo_handler_counts_as_a_handler) {
+  reset(0);
+  struct sigaction sa = {.sa_sigaction = my_action, .sa_flags = 0x80};
+  ASSERT_EQ(0, sut_sigaction(SIGHUP, &sa, nullptr));
+  ASSERT_EQ(2, seen_disposition);
+}
+
+UTEST(signal, one_object_as_act_and_old) {
+  reset(1);
+  struct sigaction sa = {.sa_handler = my_handler};
+  ASSERT_EQ(0, sut_sigaction(SIGHUP, &sa, &sa));
+  ASSERT_EQ(2, seen_disposition);
+  ASSERT_TRUE(sa.sa_handler == ignore_handler);
+}
+
+UTEST(signal, empty_set_clears_the_bitmap) {
+  for (int i = 0; i < SIGWORDS; i++)
+    empty_set[i] = 0xA5u;
+  ASSERT_EQ(0, sut_sigemptyset(empty_set));
+  for (int i = 0; i < SIGWORDS; i++)
+    ASSERT_EQ(0UL, empty_set[i]);
+}
+
+UTEST(signal, add_set_marks_one_bit) {
+  for (int i = 0; i < SIGWORDS; i++)
+    empty_set[i] = 0;
+  ASSERT_EQ(0, sut_sigaddset(empty_set, SIGINT));
+  ASSERT_EQ((1UL << SIGINT), empty_set[0]);
+  ASSERT_EQ(-1, sut_sigaddset(empty_set, 0));
+  ASSERT_EQ(EINVAL, sut_errno);
+  ASSERT_EQ(-1, sut_sigaddset(empty_set, 32));
+  ASSERT_EQ(EINVAL, sut_errno);
+}
+
+UTEST(signal, fill_set_marks_them_all) {
+  ASSERT_EQ(0, sut_sigfillset(wanted_set));
+  for (int i = 0; i < SIGWORDS; i++)
+    ASSERT_EQ(~0UL, wanted_set[i]);
+}
+
+UTEST(signal, masking_reports_the_empty_set) {
+  /* nothing is delivered, so nothing is masked: the answer is the empty set */
+  for (int i = 0; i < SIGWORDS; i++)
+    wanted_set[i] = 0;
+  ASSERT_EQ(0, sut_sigaddset(wanted_set, SIGINT));
+  for (int i = 0; i < SIGWORDS; i++)
+    empty_set[i] = 0x5Au;
+  ASSERT_EQ(0, sut_sigprocmask(SIG_BLOCK, wanted_set, empty_set));
+  for (int i = 0; i < SIGWORDS; i++)
+    ASSERT_EQ(0UL, empty_set[i]);
+}
+
+UTEST(signal, suspend_is_not_there) {
+  for (int i = 0; i < SIGWORDS; i++)
+    empty_set[i] = 0;
+  ASSERT_EQ(-1, sut_sigsuspend(empty_set));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+}
+
+UTEST(signal, sigdelset_clears_one_bit) {
+  for (int i = 0; i < SIGWORDS; i++)
+    wanted_set[i] = ~0UL;
+  ASSERT_EQ(0, sut_sigdelset(wanted_set, SIGINT));
+  ASSERT_EQ(0UL, wanted_set[SIGINT / 32] & (1UL << (SIGINT % 32)));
+  ASSERT_EQ(~0UL & ~(1UL << SIGINT), wanted_set[0]); /* the other bits are untouched */
+}
+
+UTEST(signal, a_signal_out_of_range_is_refused) {
+  for (int i = 0; i < SIGWORDS; i++)
+    wanted_set[i] = 0;
+  ASSERT_EQ(-1, sut_sigdelset(wanted_set, 0));
+  ASSERT_EQ(EINVAL, sut_errno);
+  ASSERT_EQ(-1, sut_sigdelset(wanted_set, 32));
+  ASSERT_EQ(EINVAL, sut_errno);
+}
+
+UTEST(signal, sigismember_answers_for_one_bit) {
+  for (int i = 0; i < SIGWORDS; i++)
+    wanted_set[i] = 0;
+  ASSERT_EQ(0, sut_sigaddset(wanted_set, SIGINT));
+  ASSERT_EQ(1, sut_sigismember(wanted_set, SIGINT));
+  ASSERT_EQ(0, sut_sigismember(wanted_set, SIGHUP));
+  ASSERT_EQ(-1, sut_sigismember(wanted_set, 40)); /* not a signal this libc has */
+  ASSERT_EQ(EINVAL, sut_errno);
+}
+
+UTEST(signal, nothing_is_ever_pending) {
+  for (int i = 0; i < SIGWORDS; i++)
+    empty_set[i] = 0x5Au;
+  ASSERT_EQ(0, sut_sigpending(empty_set));
+  for (int i = 0; i < SIGWORDS; i++)
+    ASSERT_EQ(0UL, empty_set[i]);
+}
+
+UTEST(signal, an_unknown_how_is_refused) {
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_sigprocmask(7, wanted_set, nullptr));
+  ASSERT_EQ(EINVAL, sut_errno);
+  sut_errno = 0;
+  ASSERT_EQ(EINVAL, sut_pthread_sigmask(7, wanted_set, nullptr));
+  ASSERT_EQ(0, sut_errno);
+  /* without a set, how is not looked at */
+  ASSERT_EQ(0, sut_sigprocmask(7, nullptr, empty_set));
+  ASSERT_EQ(0, sut_pthread_sigmask(7, nullptr, nullptr));
+}
+
+UTEST(signal, kill_hands_the_kernel_pid_and_signal) {
+  reset(-1);
+  ASSERT_EQ(0, sut_kill(7, SIGINT));
+  ASSERT_EQ(7, seen_pid);
+  ASSERT_EQ(SIGINT, seen_kill_sig);
+}
+
+UTEST(signal, raise_signals_this_process) {
+  reset(-1);
+  ASSERT_EQ(0, sut_raise(SIGHUP));
+  ASSERT_EQ(42, seen_pid);
+  ASSERT_EQ(SIGHUP, seen_kill_sig);
+}
+
+UTEST(signal, stubs_fail_with_enosys_and_ask_nothing) {
+  reset(-1);
+  int out = 1234;
+  ASSERT_EQ(-1, sut_sigaltstack(nullptr, &out));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_killpg(1, SIGINT));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_sigqueue(1, SIGINT, 0));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_sigwaitinfo(wanted_set, &out));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_sigtimedwait(wanted_set, &out, &out));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  sut_psignal(SIGINT, nullptr);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  sut_psiginfo(&out, nullptr);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  char name[8] = "keep";
+  ASSERT_EQ(-1, sut_sig2str(SIGINT, name));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_STREQ("keep", name);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_str2sig("INT", &out));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  /* these answer with the error number and leave errno alone */
+  sut_errno = 0;
+  ASSERT_EQ(LIBC_ENOSYS, sut_pthread_kill(1, SIGINT));
+  ASSERT_EQ(LIBC_ENOSYS, sut_sigwait(wanted_set, &out));
+  ASSERT_EQ(0, sut_errno);
+  ASSERT_EQ(1234, out);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(signal, pthread_sigmask_is_the_no_op_it_documents) {
+  for (int i = 0; i < SIGWORDS; i++)
+    empty_set[i] = 0x5Au;
+  ASSERT_EQ(0, sut_pthread_sigmask(SIG_BLOCK, wanted_set, empty_set));
+  for (int i = 0; i < SIGWORDS; i++)
+    ASSERT_EQ(0UL, empty_set[i]);
+}
+
+UTEST(signal, the_name_tables_cover_every_signal_number) {
+  for (int i = 0; i < 32; i++) {
+    ASSERT_TRUE(sut_sys_siglist[i] != nullptr);
+    ASSERT_TRUE(sut_sys_signame[i] != nullptr);
+  }
+  ASSERT_STREQ("INT", sut_sys_signame[SIGINT]);
+}

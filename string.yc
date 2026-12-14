@@ -1,0 +1,26 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module string;
+
+/* <string.h> (POSIX.1-2024, C23), an umbrella module: it re-exports, by name,
+ * what the standard puts there from the parts that define it.  What is not
+ * written yet is a stub marked @unimplemented.  Beyond POSIX, kept because
+ * programs here use them or may: mempcpy, memrchr, explicit_bzero.  A module
+ * below <string.h> imports the part it needs instead of the umbrella. */
+
+export public {
+  import stddef; /* NULL and size_t: "as described in <stddef.h>" */
+  import locale: locale_t;
+  import string.mem: memcpy, mempcpy, memmove, memccpy, memset, memset_explicit,
+                     explicit_bzero, memcmp, memchr, memrchr, memmem;
+  import string.str: strlen, strnlen, strcpy, stpcpy, strncpy, stpncpy, strcat,
+                     strncat, strlcpy, strlcat, strcmp, strncmp, strchr,
+                     strrchr, strpbrk, strstr, strspn, strcspn, strtok,
+                     strtok_r;
+  import string.dup: strdup, strndup;
+  import string.error: strerror, strerror_l, strerror_r, strsignal;
+  import string.collate: strcoll, strcoll_l, strxfrm, strxfrm_l;
+}

@@ -1,0 +1,142 @@
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* <setjmp.h>'s functions (../setjmp.yc declares them).
+ *
+ * jmp_buf (28 words): sp, r4-r11, lr; then a word saying whether the FPU
+ * registers follow, FPSCR, s16-s31 (AAPCS: callee-saved). sigjmp_buf (64
+ * words) adds savemask and the signal mask (sigset_t, 32 words).
+ *
+ * The FPU part is built only for a part with an FPU (__ARM_FP, as in
+ * vfork.yc), and saved only when CONTROL.FPCA says this thread has used the
+ * FPU: otherwise s16-s31 hold nothing of its own, and touching them would give
+ * an FPU-free program an FP context to switch.
+ *
+ * Regular C: a naked function's body is the assembly, which takes the
+ * arguments from the registers. */
+
+#pragma tcc c_begin
+
+#define JB_FPU 40
+#define JB_FPSCR 44
+#define JB_S16 48
+#define JB_SAVEMASK 112
+#define JB_MASK 116
+#define SIG_BLOCK 0
+#define SIG_SETMASK 2
+
+/* a constant as an assembler immediate */
+#define IMM_(x) "#" #x
+#define IMM(x) IMM_(x)
+
+int setjmp(unsigned *env);
+void longjmp(unsigned *env, int val);
+int sigsetjmp(unsigned *env, int savemask);
+void siglongjmp(unsigned *env, int val);
+
+__attribute__((naked)) int setjmp(unsigned *env) {
+  (void)env;
+  __asm__ volatile(
+#ifdef __ARM_FP
+    ".fpu fpv5-sp-d16\n"
+#endif
+    "mov r1, sp\n"
+    "stmia r0, {r1, r4-r11, lr}\n"
+    "movs r2, #0\n"
+#ifdef __ARM_FP
+    "mrs r1, control\n"
+    "tst r1, #4\n"
+    "beq 1f\n"
+    "movs r2, #1\n"
+    "vmrs r1, fpscr\n"
+    "str r1, [r0, " IMM(JB_FPSCR) "]\n"
+    "add r1, r0, " IMM(JB_S16) "\n"
+    "vstmia r1, {s16-s31}\n"
+    "1:\n"
+#endif
+    "str r2, [r0, " IMM(JB_FPU) "]\n"
+    "movs r0, #0\n"
+    "bx lr\n"
+  );
+}
+
+__attribute__((naked)) void longjmp(unsigned *env, int val) {
+  (void)env;
+  (void)val;
+  __asm__ volatile(
+#ifdef __ARM_FP
+    ".fpu fpv5-sp-d16\n"
+    "ldr r2, [r0, " IMM(JB_FPU) "]\n"
+    "cmp r2, #0\n"
+    "beq 1f\n"
+    "ldr r2, [r0, " IMM(JB_FPSCR) "]\n"
+    "vmsr fpscr, r2\n"
+    "add r2, r0, " IMM(JB_S16) "\n"
+    "vldmia r2, {s16-s31}\n"
+    "1:\n"
+#endif
+    "ldmia r0, {r2, r4-r11, lr}\n"
+    "mov sp, r2\n"
+    "movs r0, r1\n"
+    "bne 2f\n"
+    "movs r0, #1\n" /* POSIX: val 0 makes setjmp return 1 */
+    "2:\n"
+    "bx lr\n"
+  );
+}
+
+/* the mask first (sigprocmask keeps r4-r11, s16-s31), then setjmp with the
+ * caller's sp and lr back in place */
+__attribute__((naked)) int sigsetjmp(unsigned *env, int savemask) {
+  (void)env;
+  (void)savemask;
+  __asm__ volatile(
+    "str r1, [r0, " IMM(JB_SAVEMASK) "]\n"
+    "cmp r1, #0\n"
+    "beq 1f\n"
+    "push {r0, lr}\n"
+    "add r2, r0, " IMM(JB_MASK) "\n"
+    "movs r1, #0\n"
+    "movs r0, " IMM(SIG_BLOCK) "\n"
+    "bl sigprocmask\n"
+    "pop {r0, lr}\n"
+    "1:\n"
+    "b setjmp\n"
+  );
+}
+
+__attribute__((naked)) void siglongjmp(unsigned *env, int val) {
+  (void)env;
+  (void)val;
+  __asm__ volatile(
+    "ldr r2, [r0, " IMM(JB_SAVEMASK) "]\n"
+    "cmp r2, #0\n"
+    "beq 1f\n"
+    "push {r0, r1}\n"
+    "add r1, r0, " IMM(JB_MASK) "\n"
+    "movs r2, #0\n"
+    "movs r0, " IMM(SIG_SETMASK) "\n"
+    "bl sigprocmask\n"
+    "pop {r0, r1}\n"
+    "1:\n"
+    "b longjmp\n"
+  );
+}
+#pragma tcc c_end

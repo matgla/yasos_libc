@@ -1,0 +1,14 @@
+# <sys/msg.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/sys_msg.h.html
+msgqnum_t
+msglen_t
+MSG_NOERROR
+struct msqid_ds
+pid_t
+size_t
+ssize_t
+time_t
+msgctl
+msgget
+msgrcv
+msgsnd

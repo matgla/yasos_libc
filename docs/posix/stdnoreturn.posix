@@ -1,0 +1,3 @@
+# <stdnoreturn.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/stdnoreturn.h.html
+noreturn

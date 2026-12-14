@@ -1,0 +1,270 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* <stdint.h> from yasc (POSIX.1-2024, C23 7.22): module stdint's types, the
+ * value and type of every limit and the integer-constant macros.  Built
+ * against libc's headers (newlib's <stdint.h> would define the names first). */
+
+#include "utest.h"
+
+#include "../include/stdint.h"
+
+/* a limit has the type its object promotes to */
+#define IS_TYPE(e, T) _Generic((e), T: 1, default: 0)
+
+UTEST(stdint, version) {
+  ASSERT_EQ(202311L, __STDC_VERSION_STDINT_H__);
+}
+
+UTEST(stdint, width_8) {
+  ASSERT_EQ(1u, sizeof(int8_t));
+  ASSERT_EQ(1u, sizeof(uint8_t));
+  ASSERT_TRUE((int8_t)-1 < 0);
+  ASSERT_TRUE((uint8_t)-1 > 0);
+  ASSERT_TRUE(INT8_MAX == 127LL);
+  ASSERT_TRUE(INT8_MIN == -127LL - 1);
+  ASSERT_TRUE(UINT8_MAX == 255ULL);
+  ASSERT_TRUE(IS_TYPE(INT8_MIN, int));
+  ASSERT_TRUE(IS_TYPE(INT8_MAX, int));
+  ASSERT_TRUE(IS_TYPE(UINT8_MAX, int));
+  ASSERT_EQ(8, INT8_WIDTH);
+  ASSERT_EQ(8, UINT8_WIDTH);
+  ASSERT_EQ(1u, sizeof(int_least8_t));
+  ASSERT_EQ(1u, sizeof(uint_least8_t));
+  ASSERT_TRUE((int_least8_t)-1 < 0);
+  ASSERT_TRUE((uint_least8_t)-1 > 0);
+  ASSERT_TRUE(INT_LEAST8_MAX == 127LL);
+  ASSERT_TRUE(INT_LEAST8_MIN == -127LL - 1);
+  ASSERT_TRUE(UINT_LEAST8_MAX == 255ULL);
+  ASSERT_TRUE(IS_TYPE(INT_LEAST8_MIN, int));
+  ASSERT_TRUE(IS_TYPE(INT_LEAST8_MAX, int));
+  ASSERT_TRUE(IS_TYPE(UINT_LEAST8_MAX, int));
+  ASSERT_EQ(8, INT_LEAST8_WIDTH);
+  ASSERT_EQ(8, UINT_LEAST8_WIDTH);
+  ASSERT_EQ(1u, sizeof(int_fast8_t));
+  ASSERT_EQ(1u, sizeof(uint_fast8_t));
+  ASSERT_TRUE((int_fast8_t)-1 < 0);
+  ASSERT_TRUE((uint_fast8_t)-1 > 0);
+  ASSERT_TRUE(INT_FAST8_MAX == 127LL);
+  ASSERT_TRUE(INT_FAST8_MIN == -127LL - 1);
+  ASSERT_TRUE(UINT_FAST8_MAX == 255ULL);
+  ASSERT_TRUE(IS_TYPE(INT_FAST8_MIN, int));
+  ASSERT_TRUE(IS_TYPE(INT_FAST8_MAX, int));
+  ASSERT_TRUE(IS_TYPE(UINT_FAST8_MAX, int));
+  ASSERT_EQ(8, INT_FAST8_WIDTH);
+  ASSERT_EQ(8, UINT_FAST8_WIDTH);
+  ASSERT_TRUE(IS_TYPE(INT8_C(1), int));
+  ASSERT_TRUE(IS_TYPE(UINT8_C(1), int));
+  ASSERT_TRUE(INT8_C(127) == INT8_MAX);
+  ASSERT_TRUE(UINT8_C(0xff) == UINT8_MAX);
+}
+
+UTEST(stdint, width_16) {
+  ASSERT_EQ(2u, sizeof(int16_t));
+  ASSERT_EQ(2u, sizeof(uint16_t));
+  ASSERT_TRUE((int16_t)-1 < 0);
+  ASSERT_TRUE((uint16_t)-1 > 0);
+  ASSERT_TRUE(INT16_MAX == 32767LL);
+  ASSERT_TRUE(INT16_MIN == -32767LL - 1);
+  ASSERT_TRUE(UINT16_MAX == 65535ULL);
+  ASSERT_TRUE(IS_TYPE(INT16_MIN, int));
+  ASSERT_TRUE(IS_TYPE(INT16_MAX, int));
+  ASSERT_TRUE(IS_TYPE(UINT16_MAX, int));
+  ASSERT_EQ(16, INT16_WIDTH);
+  ASSERT_EQ(16, UINT16_WIDTH);
+  ASSERT_EQ(2u, sizeof(int_least16_t));
+  ASSERT_EQ(2u, sizeof(uint_least16_t));
+  ASSERT_TRUE((int_least16_t)-1 < 0);
+  ASSERT_TRUE((uint_least16_t)-1 > 0);
+  ASSERT_TRUE(INT_LEAST16_MAX == 32767LL);
+  ASSERT_TRUE(INT_LEAST16_MIN == -32767LL - 1);
+  ASSERT_TRUE(UINT_LEAST16_MAX == 65535ULL);
+  ASSERT_TRUE(IS_TYPE(INT_LEAST16_MIN, int));
+  ASSERT_TRUE(IS_TYPE(INT_LEAST16_MAX, int));
+  ASSERT_TRUE(IS_TYPE(UINT_LEAST16_MAX, int));
+  ASSERT_EQ(16, INT_LEAST16_WIDTH);
+  ASSERT_EQ(16, UINT_LEAST16_WIDTH);
+  ASSERT_EQ(2u, sizeof(int_fast16_t));
+  ASSERT_EQ(2u, sizeof(uint_fast16_t));
+  ASSERT_TRUE((int_fast16_t)-1 < 0);
+  ASSERT_TRUE((uint_fast16_t)-1 > 0);
+  ASSERT_TRUE(INT_FAST16_MAX == 32767LL);
+  ASSERT_TRUE(INT_FAST16_MIN == -32767LL - 1);
+  ASSERT_TRUE(UINT_FAST16_MAX == 65535ULL);
+  ASSERT_TRUE(IS_TYPE(INT_FAST16_MIN, int));
+  ASSERT_TRUE(IS_TYPE(INT_FAST16_MAX, int));
+  ASSERT_TRUE(IS_TYPE(UINT_FAST16_MAX, int));
+  ASSERT_EQ(16, INT_FAST16_WIDTH);
+  ASSERT_EQ(16, UINT_FAST16_WIDTH);
+  ASSERT_TRUE(IS_TYPE(INT16_C(1), int));
+  ASSERT_TRUE(IS_TYPE(UINT16_C(1), int));
+  ASSERT_TRUE(INT16_C(32767) == INT16_MAX);
+  ASSERT_TRUE(UINT16_C(0xffff) == UINT16_MAX);
+}
+
+UTEST(stdint, width_32) {
+  ASSERT_EQ(4u, sizeof(int32_t));
+  ASSERT_EQ(4u, sizeof(uint32_t));
+  ASSERT_TRUE((int32_t)-1 < 0);
+  ASSERT_TRUE((uint32_t)-1 > 0);
+  ASSERT_TRUE(INT32_MAX == 2147483647LL);
+  ASSERT_TRUE(INT32_MIN == -2147483647LL - 1);
+  ASSERT_TRUE(UINT32_MAX == 4294967295ULL);
+  ASSERT_TRUE(IS_TYPE(INT32_MIN, int));
+  ASSERT_TRUE(IS_TYPE(INT32_MAX, int));
+  ASSERT_TRUE(IS_TYPE(UINT32_MAX, unsigned));
+  ASSERT_EQ(32, INT32_WIDTH);
+  ASSERT_EQ(32, UINT32_WIDTH);
+  ASSERT_EQ(4u, sizeof(int_least32_t));
+  ASSERT_EQ(4u, sizeof(uint_least32_t));
+  ASSERT_TRUE((int_least32_t)-1 < 0);
+  ASSERT_TRUE((uint_least32_t)-1 > 0);
+  ASSERT_TRUE(INT_LEAST32_MAX == 2147483647LL);
+  ASSERT_TRUE(INT_LEAST32_MIN == -2147483647LL - 1);
+  ASSERT_TRUE(UINT_LEAST32_MAX == 4294967295ULL);
+  ASSERT_TRUE(IS_TYPE(INT_LEAST32_MIN, int));
+  ASSERT_TRUE(IS_TYPE(INT_LEAST32_MAX, int));
+  ASSERT_TRUE(IS_TYPE(UINT_LEAST32_MAX, unsigned));
+  ASSERT_EQ(32, INT_LEAST32_WIDTH);
+  ASSERT_EQ(32, UINT_LEAST32_WIDTH);
+  ASSERT_EQ(4u, sizeof(int_fast32_t));
+  ASSERT_EQ(4u, sizeof(uint_fast32_t));
+  ASSERT_TRUE((int_fast32_t)-1 < 0);
+  ASSERT_TRUE((uint_fast32_t)-1 > 0);
+  ASSERT_TRUE(INT_FAST32_MAX == 2147483647LL);
+  ASSERT_TRUE(INT_FAST32_MIN == -2147483647LL - 1);
+  ASSERT_TRUE(UINT_FAST32_MAX == 4294967295ULL);
+  ASSERT_TRUE(IS_TYPE(INT_FAST32_MIN, int));
+  ASSERT_TRUE(IS_TYPE(INT_FAST32_MAX, int));
+  ASSERT_TRUE(IS_TYPE(UINT_FAST32_MAX, unsigned));
+  ASSERT_EQ(32, INT_FAST32_WIDTH);
+  ASSERT_EQ(32, UINT_FAST32_WIDTH);
+  ASSERT_TRUE(IS_TYPE(INT32_C(1), int));
+  ASSERT_TRUE(IS_TYPE(UINT32_C(1), unsigned));
+  ASSERT_TRUE(INT32_C(2147483647) == INT32_MAX);
+  ASSERT_TRUE(UINT32_C(0xffffffff) == UINT32_MAX);
+}
+
+UTEST(stdint, width_64) {
+  ASSERT_EQ(8u, sizeof(int64_t));
+  ASSERT_EQ(8u, sizeof(uint64_t));
+  ASSERT_TRUE((int64_t)-1 < 0);
+  ASSERT_TRUE((uint64_t)-1 > 0);
+  ASSERT_TRUE(INT64_MAX == 9223372036854775807LL);
+  ASSERT_TRUE(INT64_MIN == -9223372036854775807LL - 1);
+  ASSERT_TRUE(UINT64_MAX == 18446744073709551615ULL);
+  ASSERT_TRUE(IS_TYPE(INT64_MIN, long long));
+  ASSERT_TRUE(IS_TYPE(INT64_MAX, long long));
+  ASSERT_TRUE(IS_TYPE(UINT64_MAX, unsigned long long));
+  ASSERT_EQ(64, INT64_WIDTH);
+  ASSERT_EQ(64, UINT64_WIDTH);
+  ASSERT_EQ(8u, sizeof(int_least64_t));
+  ASSERT_EQ(8u, sizeof(uint_least64_t));
+  ASSERT_TRUE((int_least64_t)-1 < 0);
+  ASSERT_TRUE((uint_least64_t)-1 > 0);
+  ASSERT_TRUE(INT_LEAST64_MAX == 9223372036854775807LL);
+  ASSERT_TRUE(INT_LEAST64_MIN == -9223372036854775807LL - 1);
+  ASSERT_TRUE(UINT_LEAST64_MAX == 18446744073709551615ULL);
+  ASSERT_TRUE(IS_TYPE(INT_LEAST64_MIN, long long));
+  ASSERT_TRUE(IS_TYPE(INT_LEAST64_MAX, long long));
+  ASSERT_TRUE(IS_TYPE(UINT_LEAST64_MAX, unsigned long long));
+  ASSERT_EQ(64, INT_LEAST64_WIDTH);
+  ASSERT_EQ(64, UINT_LEAST64_WIDTH);
+  ASSERT_EQ(8u, sizeof(int_fast64_t));
+  ASSERT_EQ(8u, sizeof(uint_fast64_t));
+  ASSERT_TRUE((int_fast64_t)-1 < 0);
+  ASSERT_TRUE((uint_fast64_t)-1 > 0);
+  ASSERT_TRUE(INT_FAST64_MAX == 9223372036854775807LL);
+  ASSERT_TRUE(INT_FAST64_MIN == -9223372036854775807LL - 1);
+  ASSERT_TRUE(UINT_FAST64_MAX == 18446744073709551615ULL);
+  ASSERT_TRUE(IS_TYPE(INT_FAST64_MIN, long long));
+  ASSERT_TRUE(IS_TYPE(INT_FAST64_MAX, long long));
+  ASSERT_TRUE(IS_TYPE(UINT_FAST64_MAX, unsigned long long));
+  ASSERT_EQ(64, INT_FAST64_WIDTH);
+  ASSERT_EQ(64, UINT_FAST64_WIDTH);
+  ASSERT_TRUE(IS_TYPE(INT64_C(1), long long));
+  ASSERT_TRUE(IS_TYPE(UINT64_C(1), unsigned long long));
+  ASSERT_TRUE(INT64_C(9223372036854775807) == INT64_MAX);
+  ASSERT_TRUE(UINT64_C(0xffffffffffffffff) == UINT64_MAX);
+}
+
+UTEST(stdint, greatest_width) {
+  ASSERT_EQ(8u, sizeof(intmax_t));
+  ASSERT_EQ(8u, sizeof(uintmax_t));
+  ASSERT_TRUE(INTMAX_MIN == INT64_MIN);
+  ASSERT_TRUE(INTMAX_MAX == INT64_MAX);
+  ASSERT_TRUE(UINTMAX_MAX == UINT64_MAX);
+  ASSERT_TRUE(IS_TYPE(INTMAX_MIN, long long));
+  ASSERT_TRUE(IS_TYPE(INTMAX_MAX, long long));
+  ASSERT_TRUE(IS_TYPE(UINTMAX_MAX, unsigned long long));
+  ASSERT_TRUE(IS_TYPE(INTMAX_C(1), long long));
+  ASSERT_TRUE(IS_TYPE(UINTMAX_C(1), unsigned long long));
+  ASSERT_EQ(64, INTMAX_WIDTH);
+  ASSERT_EQ(64, UINTMAX_WIDTH);
+}
+
+UTEST(stdint, pointers_and_sizes) {
+  ASSERT_EQ(sizeof(void *), sizeof(intptr_t));
+  ASSERT_EQ(sizeof(void *), sizeof(uintptr_t));
+  ASSERT_TRUE(INTPTR_MIN == -2147483647 - 1);
+  ASSERT_TRUE(INTPTR_MAX == 2147483647);
+  ASSERT_TRUE(UINTPTR_MAX == 4294967295u);
+  ASSERT_TRUE(PTRDIFF_MIN == INTPTR_MIN);
+  ASSERT_TRUE(PTRDIFF_MAX == INTPTR_MAX);
+  ASSERT_TRUE(SIZE_MAX == UINTPTR_MAX);
+  ASSERT_TRUE(IS_TYPE(INTPTR_MIN, int));
+  ASSERT_TRUE(IS_TYPE(INTPTR_MAX, int));
+  ASSERT_TRUE(IS_TYPE(UINTPTR_MAX, unsigned));
+  ASSERT_TRUE(IS_TYPE(PTRDIFF_MIN, int));
+  ASSERT_TRUE(IS_TYPE(PTRDIFF_MAX, int));
+  ASSERT_TRUE(IS_TYPE(SIZE_MAX, unsigned));
+  ASSERT_EQ(32, INTPTR_WIDTH);
+  ASSERT_EQ(32, UINTPTR_WIDTH);
+  ASSERT_EQ(32, PTRDIFF_WIDTH);
+  ASSERT_EQ(32, SIZE_WIDTH);
+}
+
+UTEST(stdint, other_types) {
+  ASSERT_TRUE(SIG_ATOMIC_MIN == (char)SIG_ATOMIC_MIN);
+  ASSERT_TRUE(SIG_ATOMIC_MIN == CHAR_MIN);
+  ASSERT_TRUE(SIG_ATOMIC_MAX == CHAR_MAX);
+  ASSERT_TRUE(WCHAR_MIN == -2147483647 - 1);
+  ASSERT_TRUE(WCHAR_MAX == 2147483647);
+  ASSERT_TRUE(WINT_MIN == 0u);
+  ASSERT_TRUE(WINT_MAX == 4294967295u);
+  ASSERT_TRUE(IS_TYPE(WINT_MAX, unsigned));
+  ASSERT_EQ(8, SIG_ATOMIC_WIDTH);
+  ASSERT_EQ(32, WCHAR_WIDTH);
+  ASSERT_EQ(32, WINT_WIDTH);
+}
+
+UTEST(stdint, constants_take_the_whole_range) {
+  ASSERT_TRUE(UINT64_C(18446744073709551615) == UINT64_MAX);
+  ASSERT_TRUE(UINTMAX_C(18446744073709551615) == UINTMAX_MAX);
+  ASSERT_TRUE(INT64_C(-9223372036854775807) - 1 == INT64_MIN);
+  ASSERT_TRUE(UINT32_C(0xffffffff) == UINT32_MAX);
+  ASSERT_TRUE(INT8_C(-1) == -1);
+}
+
+/* the limits and the constants work in #if */
+#if INT64_MAX != INT64_C(9223372036854775807) || UINT16_MAX != 65535 || -1 >= UINT8_MAX || \
+  UINT64_C(1) << 40 != 0x10000000000
+#error "stdint.h limits in #if"
+#endif

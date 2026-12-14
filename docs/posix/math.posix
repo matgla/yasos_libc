@@ -1,0 +1,251 @@
+# <math.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/math.h.html
+float_t
+double_t
+fpclassify
+isfinite
+isgreater
+isgreaterequal
+isinf
+isless
+islessequal
+islessgreater
+isnan
+isnormal
+isunordered
+signbit
+M_E                             # [XSI]
+M_El                            # [XSI]
+M_EGAMMA                        # [XSI]
+M_EGAMMAl                       # [XSI]
+M_LOG2E                         # [XSI]
+M_LOG2El                        # [XSI]
+M_LOG10E                        # [XSI]
+M_LOG10El                       # [XSI]
+M_LN2                           # [XSI]
+M_LN2l                          # [XSI]
+M_LN10                          # [XSI]
+M_LN10l                         # [XSI]
+M_PHI                           # [XSI]
+M_PHIl                          # [XSI]
+M_PI                            # [XSI]
+M_PIl                           # [XSI]
+M_PI_2                          # [XSI]
+M_PI_2l                         # [XSI]
+M_PI_4                          # [XSI]
+M_PI_4l                         # [XSI]
+M_1_PI                          # [XSI]
+M_1_PIl                         # [XSI]
+M_1_SQRTPI                      # [XSI]
+M_1_SQRTPIl                     # [XSI]
+M_2_PI                          # [XSI]
+M_2_PIl                         # [XSI]
+M_2_SQRTPI                      # [XSI]
+M_2_SQRTPIl                     # [XSI]
+M_SQRT2                         # [XSI]
+M_SQRT2l                        # [XSI]
+M_SQRT3                         # [XSI]
+M_SQRT3l                        # [XSI]
+M_SQRT1_2                       # [XSI]
+M_SQRT1_2l                      # [XSI]
+M_SQRT1_3                       # [XSI]
+M_SQRT1_3l                      # [XSI]
+HUGE_VAL
+HUGE_VALF
+HUGE_VALL
+INFINITY
+NAN
+FP_INFINITE
+FP_NAN
+FP_NORMAL
+FP_SUBNORMAL
+FP_ZERO
+FP_FAST_FMA
+FP_FAST_FMAF
+FP_FAST_FMAL
+FP_ILOGB0
+FP_ILOGBNAN
+MATH_ERRNO
+MATH_ERREXCEPT
+acos
+acosf
+acosh
+acoshf
+acoshl
+acosl
+asin
+asinf
+asinh
+asinhf
+asinhl
+asinl
+atan
+atan2
+atan2f
+atan2l
+atanf
+atanh
+atanhf
+atanhl
+atanl
+cbrt
+cbrtf
+cbrtl
+ceil
+ceilf
+ceill
+copysign
+copysignf
+copysignl
+cos
+cosf
+cosh
+coshf
+coshl
+cosl
+erf
+erfc
+erfcf
+erfcl
+erff
+erfl
+exp
+exp2
+exp2f
+exp2l
+expf
+expl
+expm1
+expm1f
+expm1l
+fabs
+fabsf
+fabsl
+fdim
+fdimf
+fdiml
+floor
+floorf
+floorl
+fma
+fmaf
+fmal
+fmax
+fmaxf
+fmaxl
+fmin
+fminf
+fminl
+fmod
+fmodf
+fmodl
+frexp
+frexpf
+frexpl
+hypot
+hypotf
+hypotl
+ilogb
+ilogbf
+ilogbl
+j0                              # [XSI]
+j1                              # [XSI]
+jn                              # [XSI]
+ldexp
+ldexpf
+ldexpl
+lgamma
+lgammaf
+lgammal
+llrint
+llrintf
+llrintl
+llround
+llroundf
+llroundl
+log
+log10
+log10f
+log10l
+log1p
+log1pf
+log1pl
+log2
+log2f
+log2l
+logb
+logbf
+logbl
+logf
+logl
+lrint
+lrintf
+lrintl
+lround
+lroundf
+lroundl
+modf
+modff
+modfl
+nan
+nanf
+nanl
+nearbyint
+nearbyintf
+nearbyintl
+nextafter
+nextafterf
+nextafterl
+nexttoward
+nexttowardf
+nexttowardl
+pow
+powf
+powl
+remainder
+remainderf
+remainderl
+remquo
+remquof
+remquol
+rint
+rintf
+rintl
+round
+roundf
+roundl
+scalbln
+scalblnf
+scalblnl
+scalbn
+scalbnf
+scalbnl
+sin
+sinf
+sinh
+sinhf
+sinhl
+sinl
+sqrt
+sqrtf
+sqrtl
+tan
+tanf
+tanh
+tanhf
+tanhl
+tanl
+tgamma
+tgammaf
+tgammal
+trunc
+truncf
+truncl
+y0                              # [XSI]
+y1                              # [XSI]
+yn                              # [XSI]
+signgam                         # [XSI]
+# check: FE_DIVBYZERO
+# check: FE_INVALID
+# check: FE_OVERFLOW
+# check: FLT_EVAL_METHOD

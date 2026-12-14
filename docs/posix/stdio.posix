@@ -1,0 +1,95 @@
+# <stdio.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/stdio.h.html
+FILE
+fpos_t
+off_t
+size_t
+ssize_t
+va_list
+BUFSIZ
+L_ctermid
+L_tmpnam
+_IOFBF
+_IOLBF
+_IONBF
+SEEK_CUR
+SEEK_END
+SEEK_SET
+FILENAME_MAX
+FOPEN_MAX
+TMP_MAX
+EOF
+NULL
+stderr
+stdin
+stdout
+clearerr
+ctermid                         # [CX]
+dprintf                         # [CX]
+fclose
+fdopen                          # [CX]
+feof
+ferror
+fflush
+fgetc
+fgetpos
+fgets
+fileno                          # [CX]
+flockfile                       # [CX]
+fmemopen                        # [CX]
+fopen
+fprintf
+fputc
+fputs
+fread
+freopen
+fscanf
+fseek
+fseeko                          # [CX]
+fsetpos
+ftell
+ftello                          # [CX]
+ftrylockfile                    # [CX]
+funlockfile                     # [CX]
+fwrite
+getc
+getchar
+getc_unlocked                   # [CX]
+getchar_unlocked                # [CX]
+getdelim                        # [CX]
+getline                         # [CX]
+open_memstream                  # [CX]
+pclose                          # [CX]
+perror
+popen                           # [CX]
+printf
+putc
+putchar
+putc_unlocked                   # [CX]
+putchar_unlocked                # [CX]
+puts
+remove
+rename
+renameat                        # [CX]
+rewind
+scanf
+setbuf
+setvbuf
+snprintf
+sprintf
+sscanf
+tmpfile
+tmpnam                          # [OB]
+ungetc
+vdprintf                        # [CX]
+vfprintf
+vfscanf
+vprintf
+vscanf
+vsnprintf
+vsprintf
+vsscanf
+asprintf
+vasprintf
+__STDC_VERSION_STDIO_H__        # [C23]
+_PRINTF_NAN_LEN_MAX             # [C23]
