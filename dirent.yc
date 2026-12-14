@@ -11,6 +11,15 @@ module dirent;
  * are not POSIX's; the file-type constants DT_MQ, DT_SEM, DT_SHM and DT_TMO are
  * optional and not declared. */
 
+/* Linux's getdents: in no header, but a symbol of the library (the Zig
+ * compiler's std calls it). */
+export private {
+  import stddef: size_t;
+  import sys.types: ssize_t;
+  struct dirent;
+  ssize_t getdents(int view fd, out struct dirent *de, size_t len);
+}
+
 export public {
   import stddef: size_t;
   import sys.types: ino_t, reclen_t, ssize_t;
@@ -76,8 +85,7 @@ import internal.syscall.core: trigger_syscall, sys_getdents;
 import internal.syscall.fs: getdents_context;
 import errno *;
 
-/* readdir's batch read: the kernel's records are struct dirent's.  Linux's
-   getdents, kept here: not in <dirent.h> or any other header. */
+/* readdir's batch read: the kernel's records are struct dirent's. */
 ssize_t getdents(int view fd, out struct dirent *de, size_t len) {
   ssize_t result = -1;
   const getdents_context context = {
