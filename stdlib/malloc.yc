@@ -408,9 +408,10 @@ void bin_insert(inout struct free_node *fn) {
   int b = bin_of(fn->block_size);
   fn->bin_prev = nullptr;
   fn->bin_next = bins[b];
+  /* the bin keeps the node: the list owns free memory from here on */
   if (bins[b])
-    bins[b]->bin_prev = fn;
-  bins[b] = fn;
+    unsafe(bins[b]->bin_prev = fn);
+  unsafe(bins[b] = fn);
   binmap[b >> 5] |= 1u << (b & 31);
 }
 
@@ -421,7 +422,7 @@ void bin_remove(struct free_node *fn) {
   if (fn->bin_prev)
     fn->bin_prev->bin_next = fn->bin_next;
   else
-    bins[b] = fn->bin_next;
+    unsafe(bins[b] = fn->bin_next);
   if (fn->bin_next)
     fn->bin_next->bin_prev = fn->bin_prev;
   if (!bins[b])
@@ -494,7 +495,7 @@ void retired_add(inout struct mset *ms) {
   }
   int i = retired_index(ms) + 1;
   @discard(memmove(retired + i + 1, retired + i, cast<int(size_t)>(nbinned_pools - i) * sizeof(*retired)));
-  retired[i] = ms;
+  unsafe(retired[i] = ms);
   nbinned_pools++;
   ms->flags |= MS_BINNED;
   for (struct free_node *?fn = ms->freelist; fn; fn = fn->next)
@@ -602,7 +603,7 @@ void cache_unmap(inout void *base, long total) {
   if (!in_vfork_window && large_cache_bytes + total <= LARGE_CACHE_MAX_BYTES) {
     for (int i = 0; i < LARGE_CACHE_SLOTS; i++) {
       if (!large_cache[i].base) {
-        large_cache[i].base = base;
+        unsafe(large_cache[i].base = base);
         large_cache[i].mapped = total;
         large_cache_bytes += total;
         return;

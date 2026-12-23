@@ -112,7 +112,7 @@ int on_exit(void (*func)(int, void *), void *arg) {
   if (atexit_cnt >= ATEXIT_MAX)
     return -1;
   atexit_func[atexit_cnt].as_exit = func;
-  atexit_arg[atexit_cnt] = arg;
+  unsafe(atexit_arg[atexit_cnt] = arg); /* kept until exit: the caller's to keep */
   atexit_cnt++;
   return 0;
 }

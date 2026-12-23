@@ -145,9 +145,9 @@ static void release(inout struct chunk *c) {
 
   if (before && chunk_end(before) == cast<ptr(char *)>(c)) {
     before->size += c->size;
-    before->next = c->next;
+    unsafe(before->next = c->next);
   } else {
-    *prev = c;
+    unsafe(*prev = c); /* the free list keeps the chunk */
   }
 }
 

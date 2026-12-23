@@ -180,7 +180,7 @@ unsigned long strtoul(char *s, out const? char *borrows(s) *?endptr, int base) {
  * assembler.
  */
 int strto_base(inout const char *view *s, int base,
-               out const char *?view *after_zero) {
+               out const char *?borrows(s) *after_zero) {
   const char *p = *s;
 
   *after_zero = nullptr;
