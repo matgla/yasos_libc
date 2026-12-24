@@ -156,6 +156,76 @@ UTEST(sprintf, floating_point_general_format) {
   ASSERT_STREQ(buf, "     +12.3");
 }
 
+UTEST(sprintf, floating_point_scientific_format) {
+  char buf[128];
+
+  /* the argument is consumed: the ones after it are not shifted */
+  sut_sprintf(buf, "%e|%d|%.3e|%s", -1.045370e+26, 7, 12345.678, "end");
+  ASSERT_STREQ(buf, "-1.045370e+26|7|1.235e+04|end");
+
+  sut_sprintf(buf, "%E %.0e %#.0e", 1e-10, 15.0, 25.0);
+  ASSERT_STREQ(buf, "1.000000E-10 2e+01 2.e+01");
+
+  sut_sprintf(buf, "%e %e", 0.0, -0.0);
+  ASSERT_STREQ(buf, "0.000000e+00 -0.000000e+00");
+
+  sut_sprintf(buf, "[%14.2e][%-12.2e][%012.2e][%+.1e]", 1.5, 1.5, -1.5, 9.96);
+  ASSERT_STREQ(buf, "[      1.50e+00][1.50e+00    ][-0001.50e+00][+1.0e+01]");
+
+  sut_sprintf(buf, "%.16e %.3e", 1.7976931348623157e308, 4.9406564584124654e-324);
+  ASSERT_STREQ(buf, "1.7976931348623157e+308 4.941e-324");
+
+  sut_sprintf(buf, "%e %E", 1.0 / 0.0, -1.0 / 0.0);
+  ASSERT_STREQ(buf, "inf -INF");
+}
+
+UTEST(sprintf, floating_point_digits_are_exact) {
+  char buf[400];
+
+  sut_sprintf(buf, "%.17g %.17g %f", 0.1, 3.6300000262260426, 1e22);
+  ASSERT_STREQ(buf, "0.10000000000000001 3.6300000262260426 10000000000000000000000.000000");
+
+  /* a tie of the exact value goes to the even digit */
+  sut_sprintf(buf, "%.0f %.0f %.0f %.1f %.2f", 0.5, 1.5, 2.5, 0.25, 1.005);
+  ASSERT_STREQ(buf, "0 2 2 0.2 1.00");
+
+  sut_sprintf(buf, "%.0f %.3f %.1f", 0.4, 0.0004, 999.96);
+  ASSERT_STREQ(buf, "0 0.000 1000.0");
+
+  sut_sprintf(buf, "%.55f", 0.1);
+  ASSERT_STREQ(buf, "0.1000000000000000055511151231257827021181583404541015625");
+
+  sut_sprintf(buf, "%g %g %.3g %g", 1.5e10, 999999.5, 999.6, 100000.0);
+  ASSERT_STREQ(buf, "1.5e+10 1e+06 1e+03 100000");
+
+  /* every digit asked for is there */
+  ASSERT_EQ(202, sut_sprintf(buf, "%.200f", 1.0));
+  ASSERT_EQ('0', buf[201]);
+  ASSERT_EQ('\0', buf[202]);
+  ASSERT_EQ(309, sut_sprintf(buf, "%.0f", 1.7976931348623157e308));
+  ASSERT_EQ(0, strncmp(buf, "179769313486231570814527423731704356798070567525844", 51));
+}
+
+UTEST(sprintf, floating_point_hexadecimal_format) {
+  char buf[128];
+
+  sut_sprintf(buf, "%a %A %a %a", 1.0, 0.1, 0.0, -2.5);
+  ASSERT_STREQ(buf, "0x1p+0 0X1.999999999999AP-4 0x0p+0 -0x1.4p+1");
+
+  sut_sprintf(buf, "%.2a %.0a %#.0a %.15a", 0.1, 1.0, 1.0, 1.5);
+  ASSERT_STREQ(buf, "0x1.9ap-4 0x1p+0 0x1.p+0 0x1.800000000000000p+0");
+
+  sut_sprintf(buf, "[%10a][%010a][%-10a]", 1.0, 1.0, 1.0);
+  ASSERT_STREQ(buf, "[    0x1p+0][0x00001p+0][0x1p+0    ]");
+}
+
+UTEST(sprintf, zero_flag_does_not_pad_infinity) {
+  char buf[32];
+
+  sut_sprintf(buf, "[%06f][%-6g]", 1.0 / 0.0, 1.0 / 0.0);
+  ASSERT_STREQ(buf, "[   inf][inf   ]");
+}
+
 UTEST(sprintf, precision_star_string) {
   char buf[64];
   const char *s = "abcdefgh";
@@ -252,10 +322,10 @@ UTEST(sprintf, cppref_example) {
   ASSERT_STREQ(buf, "Floating-point:\n");
   sut_sprintf(buf, "\tPadding:\t%05.2f %.2f %5.2f\n", 1.5, 1.5, 1.5);
   ASSERT_STREQ(buf, "\tPadding:\t01.50 1.50  1.50\n");
-  //   sprintf(buf, "\tScientific:\t%E %e\n", 1.5, 1.5);
-  //   ASSERT_STREQ(buf, "\tScientific:\t1.500000E+00 1.500000e+00\n");
-  //   sprintf(buf, "\tHexadecimal:\t%a %A\n", 1.5, 1.5);
-  //   ASSERT_STREQ(buf, "\tHexadecimal:\t0x1.8p+0 0X1.8P+0\n");
+  sut_sprintf(buf, "\tScientific:\t%E %e\n", 1.5, 1.5);
+  ASSERT_STREQ(buf, "\tScientific:\t1.500000E+00 1.500000e+00\n");
+  sut_sprintf(buf, "\tHexadecimal:\t%a %A\n", 1.5, 1.5);
+  ASSERT_STREQ(buf, "\tHexadecimal:\t0x1.8p+0 0X1.8P+0\n");
   //   sut_sprintf(buf, "\tSpecial values:\t0/0=%g 1/0=%g\n", 0.0 / 0.0, 1.0 /
   //   0.0);
   //   ASSERT_STREQ(buf, "\tSpecial values:\t0/0=-nan 1/0=inf\n");

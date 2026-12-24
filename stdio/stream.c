@@ -442,268 +442,322 @@ typedef union {
 #define FMT_SIGNED 0040 /* is the conversion signed? */
 #define FMT_UCASE 0100  /* uppercase hex digits? */
 
-static double fmt_pow10(int exp) {
-  double value = 1.0;
+/* A finite double in decimal, exact: base 1e9 digits, most significant first.
+ * d[unit] holds the units, the words after it the fraction; d[first..end) are
+ * the ones in use, everything outside is zero.  The longest value is a
+ * subnormal: 1074 digits after the point, 120 words. */
+#define FMT_WORD_DIGITS 9
+#define FMT_BASE 1000000000u
+#define FMT_WORDS 124
+struct fmt_decimal {
+  unsigned d[FMT_WORDS];
+  int first;
+  int end;
+  int unit;
+};
 
-  while (exp > 0) {
-    value *= 10.0;
-    --exp;
-  }
-  while (exp < 0) {
-    value /= 10.0;
-    ++exp;
-  }
-  return value;
+static const unsigned fmt_pow10[FMT_WORD_DIGITS + 1] = {
+    1,      10,      100,      1000,      10000,
+    100000, 1000000, 10000000, 100000000, FMT_BASE};
+
+static void fmt_put(FILE *fp, int c, int count) {
+  while (count-- > 0)
+    fputc(c, fp);
 }
 
-static int fmt_ilog10(double value) {
-  int exp = 0;
+/* m * 2^e, m < 2^53 */
+static void fmt_decimal_set(struct fmt_decimal *x, unsigned long long m,
+                            int e) {
+  memset(x, 0, sizeof(*x));
+  if (m == 0)
+    e = 0;
+  /* the fraction is as short as the value allows */
+  while (e < 0 && !(m & 1)) {
+    m >>= 1;
+    ++e;
+  }
+  x->unit = e < 0 ? 2 : FMT_WORDS - 1;
+  x->first = x->unit;
+  x->end = x->unit + 1;
+  x->d[x->unit] = (unsigned)(m % FMT_BASE);
+  if (m >= FMT_BASE)
+    x->d[--x->first] = (unsigned)(m / FMT_BASE);
 
-  if (value <= 0.0)
+  while (e > 0) {
+    int shift = e < 29 ? e : 29;
+    unsigned carry = 0;
+    for (int i = x->end - 1; i >= x->first; --i) {
+      unsigned long long v = ((unsigned long long)x->d[i] << shift) + carry;
+      carry = (unsigned)(v / FMT_BASE);
+      x->d[i] = (unsigned)(v - (unsigned long long)carry * FMT_BASE);
+    }
+    if (carry)
+      x->d[--x->first] = carry;
+    e -= shift;
+  }
+  /* 1e9 is 2^9 * 5^9: up to nine bits a pass leave no remainder */
+  while (e < 0) {
+    int shift = -e < 9 ? -e : 9;
+    unsigned mask = (1u << shift) - 1;
+    unsigned carry = 0;
+    for (int i = x->first; i < x->end; ++i) {
+      unsigned low = x->d[i] & mask;
+      x->d[i] = (x->d[i] >> shift) + carry;
+      carry = (FMT_BASE >> shift) * low;
+    }
+    if (carry)
+      x->d[x->end++] = carry;
+    while (x->first < x->end - 1 && x->d[x->first] == 0)
+      ++x->first;
+    e += shift;
+  }
+}
+
+/* Digits are numbered from the top of d[]; this one is the units. */
+static unsigned fmt_unit_digit(const struct fmt_decimal *x) {
+  return (unsigned)x->unit * FMT_WORD_DIGITS + FMT_WORD_DIGITS - 1;
+}
+
+static int fmt_digit(const struct fmt_decimal *x, unsigned at) {
+  unsigned word = at / FMT_WORD_DIGITS;
+  if (word >= (unsigned)x->end)
     return 0;
-  while (value >= 10.0) {
-    value /= 10.0;
-    ++exp;
-  }
-  while (value < 1.0) {
-    value *= 10.0;
-    --exp;
-  }
-  return exp;
+  return x->d[word] / fmt_pow10[FMT_WORD_DIGITS - 1 - at % FMT_WORD_DIGITS] %
+         10;
 }
 
-static char *fmt_append_uint_dec(char *out, unsigned int value,
-                                 int min_digits) {
-  char tmp[16];
-  int len = 0;
-
-  do {
-    tmp[len++] = '0' + (value % 10);
-    value /= 10;
-  } while (value > 0);
-
-  while (len < min_digits)
-    tmp[len++] = '0';
-
-  while (len-- > 0)
-    *out++ = tmp[len];
-
-  return out;
+/* The first digit that is not zero, the units digit for a zero. */
+static unsigned fmt_leading_digit(const struct fmt_decimal *x) {
+  unsigned at = (unsigned)x->first * FMT_WORD_DIGITS;
+  if (x->d[x->first] == 0)
+    return fmt_unit_digit(x);
+  while (fmt_digit(x, at) == 0)
+    ++at;
+  return at;
 }
 
-static char *fmt_build_fixed(char *out, double value, int precision,
-                             int alt_form) {
-  int mag;
-
-  if (value != 0.0)
-    value += fmt_pow10(-precision) / 2.0;
-
-  mag = value == 0.0 ? 0 : fmt_ilog10(value);
-  if (mag < 0)
-    mag = 0;
-
-  do {
-    double scale;
-    int digit;
-
-    if (mag == -1 && (precision > 0 || alt_form))
-      *out++ = '.';
-    scale = fmt_pow10(mag);
-    digit = scale == 0.0 ? 0 : (int)(value / scale);
-    if (digit < 0)
-      digit = 0;
-    if (digit > 9)
-      digit = 9;
-    value -= digit * scale;
-    if (value < 0.0)
-      value = 0.0;
-    *out++ = '0' + digit;
-  } while (--mag >= -precision);
-
-  if (precision == 0 && alt_form)
-    *out++ = '.';
-
-  *out = '\0';
-  return out;
-}
-
-static char *fmt_build_scientific(char *out, double value, int precision,
-                                  int alt_form, int upper) {
-  int exp = value == 0.0 ? 0 : fmt_ilog10(value);
-  unsigned int abs_exp;
-
-  if (value != 0.0)
-    value /= fmt_pow10(exp);
-  if (value != 0.0)
-    value += fmt_pow10(-precision) / 2.0;
-  if (value >= 10.0) {
-    value /= 10.0;
-    ++exp;
-  }
-
-  {
-    int mag = 0;
-
-    do {
-      double scale;
-      int digit;
-
-      if (mag == -1 && (precision > 0 || alt_form))
-        *out++ = '.';
-      scale = fmt_pow10(mag);
-      digit = scale == 0.0 ? 0 : (int)(value / scale);
-      if (digit < 0)
-        digit = 0;
-      if (digit > 9)
-        digit = 9;
-      value -= digit * scale;
-      if (value < 0.0)
-        value = 0.0;
-      *out++ = '0' + digit;
-    } while (--mag >= -precision);
-  }
-
-  if (precision == 0 && alt_form)
-    *out++ = '.';
-
-  *out++ = upper ? 'E' : 'e';
-  *out++ = exp < 0 ? '-' : '+';
-  abs_exp = (unsigned int)(exp < 0 ? -exp : exp);
-  out = fmt_append_uint_dec(out, abs_exp, 2);
-  *out = '\0';
-
-  return out;
-}
-
-static void fmt_trim_trailing_zeros(char *buf, int alt_form) {
-  const char *dot;
-  const char *exp;
-  const char *end;
-  char *trim_end;
-
-  if (alt_form)
+/* Drop digit AT and the ones after it: to nearest, a tie to the even digit. */
+static void fmt_round(struct fmt_decimal *x, unsigned at) {
+  int word = (int)(at / FMT_WORD_DIGITS);
+  if (word >= x->end)
     return;
-
-  dot = strchr(buf, '.');
-  if (!dot)
-    return;
-
-  exp = strchr(buf, 'e');
-  if (!exp)
-    exp = strchr(buf, 'E');
-  end = exp ? exp - 1 : buf + strlen(buf) - 1;
-
-  while (end > dot && *end == '0')
-    --end;
-  if (end == dot)
-    --end;
-
-  trim_end = buf + (end - buf);
-
-  if (exp)
-    memmove(trim_end + 1, exp, strlen(exp) + 1);
-  else
-    trim_end[1] = '\0';
+  unsigned scale = fmt_pow10[FMT_WORD_DIGITS - at % FMT_WORD_DIGITS];
+  unsigned dropped = x->d[word] % scale;
+  int up = dropped > scale / 2;
+  if (dropped == scale / 2) {
+    for (int i = word + 1; i < x->end && !up; ++i)
+      up = x->d[i] != 0;
+    if (!up)
+      up = fmt_digit(x, at - 1) & 1;
+  }
+  x->d[word] -= dropped;
+  x->end = word + 1;
+  if (up) {
+    x->d[word] += scale;
+    while (x->d[word] >= FMT_BASE) {
+      x->d[word--] = 0;
+      ++x->d[word];
+    }
+  }
+  if (word < x->first)
+    x->first = word;
 }
 
-static int fmt_emit_float(FILE *fp, const char *buf, int wid, int flags,
-                          int zero_flag, char sign) {
-  int fill_zero = zero_flag && !(flags & FMT_LEFT);
-  int left = flags & FMT_LEFT;
-  int len = strlen(buf) + (sign ? 1 : 0);
-  int size = 0;
+/* Everything of a number but its digits. */
+struct fmt_float {
+  int wid;
+  int flags;
+  int zero_flag;
+  char sign;
+};
 
-  if (!fill_zero && !left)
-    while (len < wid) {
-      fputc(' ', fp);
-      ++size;
-      ++len;
-    }
-  if (sign) {
-    fputc(sign, fp);
-    ++size;
+/* What goes before the digits of a number LEN characters long without its
+ * sign: returns the blanks still owed after it. */
+static int fmt_open(FILE *fp, const struct fmt_float *f, const char *prefix,
+                    long long len, int *size) {
+  long long fill;
+
+  len += (f->sign != 0) + strlen(prefix);
+  fill = f->wid > len ? f->wid - len : 0;
+  *size = (int)(len + fill);
+  if (!(f->flags & FMT_LEFT) && !f->zero_flag)
+    fmt_put(fp, ' ', (int)fill);
+  if (f->sign)
+    fputc(f->sign, fp);
+  while (*prefix)
+    fputc(*prefix++, fp);
+  if (!(f->flags & FMT_LEFT) && f->zero_flag)
+    fmt_put(fp, '0', (int)fill);
+  return f->flags & FMT_LEFT ? (int)fill : 0;
+}
+
+/* `e+05`, `p-3`: at least MIN digits.  Returns its length; fp may be null. */
+static int fmt_exponent(FILE *fp, char letter, int exp, int min) {
+  unsigned value = exp < 0 ? -(unsigned)exp : (unsigned)exp;
+  int len = 1;
+
+  while (len < FMT_WORD_DIGITS && value >= fmt_pow10[len])
+    ++len;
+  if (len < min)
+    len = min;
+  if (fp) {
+    fputc(letter, fp);
+    fputc(exp < 0 ? '-' : '+', fp);
+    for (int i = len - 1; i >= 0; --i)
+      fputc('0' + value / fmt_pow10[i] % 10, fp);
   }
-  if (fill_zero && !left)
-    while (len < wid) {
-      fputc('0', fp);
-      ++size;
-      ++len;
-    }
-  size += ostr(fp, (char *)buf, 0, 0, INT_MAX, ' ');
-  if (left)
-    while (len < wid) {
-      fputc(' ', fp);
-      ++size;
-      ++len;
-    }
+  return len + 2;
+}
 
+/* %a: 0x1.8p+0 */
+static int fmt_hex(FILE *fp, const struct fmt_float *f, unsigned long long m,
+                   int e, int precision, int upper) {
+  const char *digits = upper ? digs_uc : digs;
+  int exp = m ? e + 52 : 0;
+  int lead, shown = 13, size, fill;
+
+  if (precision < 0) {
+    unsigned long long rest = m & ((1ULL << 52) - 1);
+    while (shown > 0 && !(rest & 0xf)) {
+      rest >>= 4;
+      --shown;
+    }
+    precision = shown;
+  } else if (precision < 13) {
+    int drop = 52 - 4 * precision;
+    unsigned long long half = 1ULL << (drop - 1);
+    unsigned long long rest = m & (2 * half - 1);
+    m >>= drop;
+    if (rest > half || (rest == half && (m & 1)))
+      ++m;
+    m <<= drop;
+    shown = precision;
+  }
+  lead = (int)(m >> 52);
+
+  fill = fmt_open(fp, f, upper ? "0X" : "0x",
+                  1LL + (precision > 0 || (f->flags & FMT_ALT)) + precision +
+                      fmt_exponent(NULL, 'p', exp, 1),
+                  &size);
+  fputc('0' + lead, fp);
+  if (precision > 0 || (f->flags & FMT_ALT))
+    fputc('.', fp);
+  for (int i = 1; i <= shown; ++i)
+    fputc(digits[(m >> (52 - 4 * i)) & 0xf], fp);
+  fmt_put(fp, '0', precision - shown);
+  fmt_exponent(fp, upper ? 'P' : 'p', exp, 1);
+  fmt_put(fp, ' ', fill);
   return size;
 }
 
-static int fmt_general_exponent(double value, int precision) {
-  int exp;
+static int fmt_decimal_number(FILE *fp, const struct fmt_float *f,
+                              unsigned long long m, int e, int precision,
+                              int conv, int upper) {
+  struct fmt_decimal x;
+  unsigned unit, lead, at;
+  int exp, point, size, fill;
+  long long len;
 
-  if (value == 0.0)
-    return 0;
+  if (precision < 0)
+    precision = 6;
+  if (conv == 'g' && precision == 0)
+    precision = 1;
+  if (precision > INT_MAX - 8) /* 0.0001 has four digits more */
+    precision = INT_MAX - 8;
 
-  exp = fmt_ilog10(value);
-  value /= fmt_pow10(exp);
-  value += fmt_pow10(1 - precision) / 2.0;
-  if (value >= 10.0)
-    ++exp;
+  fmt_decimal_set(&x, m, e);
+  unit = fmt_unit_digit(&x);
+  lead = fmt_leading_digit(&x);
+  if (conv == 'g')
+    fmt_round(&x, lead + precision);
+  else
+    fmt_round(&x, (conv == 'e' ? lead : unit) + 1u + precision);
+  lead = fmt_leading_digit(&x); /* 9.99 became 10.0 */
+  exp = (int)unit - (int)lead;
 
-  return exp;
+  if (conv == 'g') {
+    int digits = precision;
+    if (exp < -4 || exp >= precision) {
+      conv = 'e';
+      precision = digits - 1;
+      at = lead;
+    } else {
+      conv = 'f';
+      precision = digits - 1 - exp;
+      at = unit;
+    }
+    if (!(f->flags & FMT_ALT)) {
+      /* zeros end the fraction where d[] does, at the latest */
+      long long most = (long long)x.end * FMT_WORD_DIGITS - 1 - at;
+      if (precision > most)
+        precision = most > 0 ? (int)most : 0;
+      while (precision > 0 && fmt_digit(&x, at + precision) == 0)
+        --precision;
+    }
+  }
+
+  at = conv == 'e' || exp > 0 ? lead : unit;
+  point = precision > 0 || (f->flags & FMT_ALT);
+  len = 1LL + point + precision;
+  if (conv == 'e')
+    len += fmt_exponent(NULL, 'e', exp, 2);
+  else
+    len += unit - at;
+
+  fill = fmt_open(fp, f, "", len, &size);
+  if (conv == 'f')
+    while (at < unit)
+      fputc('0' + fmt_digit(&x, at++), fp);
+  fputc('0' + fmt_digit(&x, at++), fp);
+  if (point)
+    fputc('.', fp);
+  while (precision-- > 0)
+    fputc('0' + fmt_digit(&x, at++), fp);
+  if (conv == 'e')
+    fmt_exponent(fp, upper ? 'E' : 'e', exp, 2);
+  fmt_put(fp, ' ', fill);
+  return size;
 }
 
+/* CONV is one of `aAeEfFgG` */
 static int ofloat(FILE *fp, double value, int wid, int flags, int precision,
-                  int zero_flag, int upper, int general) {
-  char buf[384];
-  char sign = '\0';
+                  int zero_flag, int conv) {
   fmt_double_bits bits = {.d = value};
-  unsigned long long frac_mask = (1ULL << 52) - 1;
-  unsigned long long exponent = (bits.u >> 52) & 0x7ff;
+  struct fmt_float f = {wid, flags, zero_flag, '\0'};
+  unsigned long long m = bits.u & ((1ULL << 52) - 1);
+  int e = (bits.u >> 52) & 0x7ff;
+  int upper = conv < 'a';
 
-  if (bits.u >> 63) {
-    sign = '-';
-    bits.u &= ~(1ULL << 63);
-    value = bits.d;
-  } else if (flags & FMT_PLUS) {
-    sign = '+';
-  } else if (flags & FMT_BLANK) {
-    sign = ' ';
+  if (bits.u >> 63)
+    f.sign = '-';
+  else if (flags & FMT_PLUS)
+    f.sign = '+';
+  else if (flags & FMT_BLANK)
+    f.sign = ' ';
+  if (precision == INT_MAX)
+    precision = -1;
+  conv = tolower(conv);
+
+  if (e == 0x7ff) {
+    int size, fill;
+
+    if (m && !(flags & (FMT_PLUS | FMT_BLANK)))
+      f.sign = '\0';
+    f.zero_flag = 0;
+    fill = fmt_open(fp, &f, m ? (upper ? "NAN" : "nan") : (upper ? "INF" : "inf"),
+                    0, &size);
+    fmt_put(fp, ' ', fill);
+    return size;
   }
 
-  if (precision == INT_MAX || precision < 0)
-    precision = 6;
-  if (general && precision == 0)
-    precision = 1;
-  if (precision > 120)
-    precision = 120;
-
-  if (exponent == 0x7ff) {
-    int is_nan = (bits.u & frac_mask) != 0;
-    const char *special =
-        is_nan ? (upper ? "NAN" : "nan") : (upper ? "INF" : "inf");
-
-    if (is_nan && !(flags & (FMT_PLUS | FMT_BLANK)))
-      sign = '\0';
-
-    return fmt_emit_float(fp, special, wid, flags, zero_flag, sign);
-  }
-
-  if (general) {
-    int exp = fmt_general_exponent(value, precision);
-
-    if (exp < -4 || exp >= precision)
-      fmt_build_scientific(buf, value, precision - 1, flags & FMT_ALT, upper);
-    else
-      fmt_build_fixed(buf, value, precision - (exp + 1), flags & FMT_ALT);
-    fmt_trim_trailing_zeros(buf, flags & FMT_ALT);
-  } else {
-    fmt_build_fixed(buf, value, precision, flags & FMT_ALT);
-  }
-
-  return fmt_emit_float(fp, buf, wid, flags, zero_flag, sign);
+  if (e)
+    m |= 1ULL << 52;
+  else
+    e = 1;
+  e -= 1075;
+  if (conv == 'a')
+    return fmt_hex(fp, &f, m, e, precision, upper);
+  return fmt_decimal_number(fp, &f, m, e, precision, conv, upper);
 }
 
 static int oint(FILE *fp, unsigned long long n, int base, int wid, int bytes,
@@ -949,23 +1003,18 @@ int vfprintf(FILE *fp, const char *fmt, va_list ap) {
     case 's':
       n += ostr(fp, va_arg(ap, char *), wid, left, max_len, ' ');
       break;
+    case 'a':
+    case 'A':
+    case 'e':
+    case 'E':
     case 'f':
     case 'F':
-      if (float_long)
-        n += ofloat(fp, (double)va_arg(ap, long double), wid, flags, max_len,
-                    zero_flag, c == 'F', 0);
-      else
-        n += ofloat(fp, va_arg(ap, double), wid, flags, max_len, zero_flag,
-                    c == 'F', 0);
-      break;
     case 'g':
     case 'G':
-      if (float_long)
-        n += ofloat(fp, (double)va_arg(ap, long double), wid, flags, max_len,
-                    zero_flag, c == 'G', 1);
-      else
-        n += ofloat(fp, va_arg(ap, double), wid, flags, max_len, zero_flag,
-                    c == 'G', 1);
+      n += ofloat(fp,
+                  float_long ? (double)va_arg(ap, long double)
+                             : va_arg(ap, double),
+                  wid, flags, max_len, zero_flag, c);
       break;
     case 'n':
       *va_arg(ap, int *) = fp->ostat - beg;
