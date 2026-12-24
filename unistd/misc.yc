@@ -31,7 +31,7 @@ export public {
 
   /* --- XSI --- */
   /* NBYTES (rounded down to even) bytes of SRC into DEST, each pair swapped */
-  void swab(void *src, out void *dest, ssize_t nbytes);
+  void swab(void *src, ?out void *dest, ssize_t nbytes);
   @unimplemented("there is no DES encryption") char *?borrows(static) crypt(
       char *key, char *salt);
   @unimplemented("there is no DES encryption") void encrypt(
@@ -94,7 +94,7 @@ int getentropy(out void buffer[?length], size_t length) {
   return trigger_syscall(sys_getentropy, &context) < 0 ? -1 : 0;
 }
 
-void swab(void *src, out void *dest, ssize_t nbytes) {
+void swab(void *src, ?out void *dest, ssize_t nbytes) {
   char *from = src;
   char *to = dest;
   for (ssize_t i = 0; i + 1 < nbytes; i += 2) {

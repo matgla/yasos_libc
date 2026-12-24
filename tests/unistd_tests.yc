@@ -45,7 +45,7 @@ size_t sut_confstr(int name, ?out char buf[?len], size_t len);
 long sut_sysconf(int name);
 long sut_pathconf(char *path, int name);
 long sut_fpathconf(int fd, int name);
-void sut_swab(void *src, out void *dest, ssize_t nbytes);
+void sut_swab(void *src, ?out void *dest, ssize_t nbytes);
 int sut_getlogin_r(?out char name[size], size_t size);
 char *?borrows(static) sut_getlogin(void);
 

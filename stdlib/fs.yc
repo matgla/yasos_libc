@@ -13,9 +13,9 @@ export public {
   import stddef: size_t;
   /* T ends in "XXXXXX", replaced by the name made: an open descriptor of the
      new file, or -1 (EINVAL when T does not end in six X's) */
-  int ?owned(close) mkstemp(out char *t);
+  int ?owned(close) mkstemp(inout char *t);
   /* the same for a directory: T itself, or null */
-  char *?borrows(t) mkdtemp(out char *t);
+  char *?borrows(t) mkdtemp(inout char *t);
   /* POSIX 2024: mkstemp with open(2) FLAGS (O_APPEND, O_CLOEXEC, O_SYNC) */
   @unimplemented("mkostemp is not written yet") int ?owned(close) mkostemp(
       inout char *t, int flags);
@@ -41,7 +41,7 @@ const char digs[] = "0123456789abcdefghijklmnopqrstuvwxyz";
 
 /* Replace the trailing "XXXXXX" of t with the next candidate name. NULL when t
    does not end in six X's (EINVAL, as POSIX requires). */
-char *?view next_name(out char *t) {
+char *?view next_name(inout char *t) {
   size_t len = strlen(t);
   char *x;
   unsigned n;
@@ -63,7 +63,7 @@ char *?view next_name(out char *t) {
    candidates, or it is not EEXIST that keeps failing. */
 #define TMP_ATTEMPTS 1000
 
-int ?owned(close) mkstemp(out char *t) {
+int ?owned(close) mkstemp(inout char *t) {
   char *?x = nullptr;
   int attempt;
   if (!(x = next_name(t)))
@@ -81,7 +81,7 @@ int ?owned(close) mkstemp(out char *t) {
   return -1;
 }
 
-char *?borrows(t) mkdtemp(out char *t) {
+char *?borrows(t) mkdtemp(inout char *t) {
   char *?x = nullptr;
   int attempt;
   if (!(x = next_name(t)))
