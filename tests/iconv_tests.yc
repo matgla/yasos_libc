@@ -1,0 +1,77 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* <iconv.h> (iconv.yc, a yasc module: `make qemu` runs this on QEMU), checked
+ * against the POSIX.1-2024 pages of iconv_open, iconv and iconv_close.  None
+ * of the three is written yet: each is an @unimplemented stub that fails the
+ * way the page says (-1) with ENOSYS and writes nothing.  That is all there is
+ * to pin down until they are written. */
+
+#include "utest.h"
+
+#define LIBC_ENOSYS 38 /* libc's (include/errno.h): newlib numbers it apart */
+#define LIBC_SIZE_ERROR ((size_t)-1)
+
+extern int sut_errno;
+
+/* iconv.yc's declarations with the symbols the suite links against (every libc
+ * symbol is renamed sut_*).  iconv_t is libc's intptr_t. */
+int sut_iconv_close(intptr_t drop ?owned(sut_iconv_close) cd);
+intptr_t ?owned(sut_iconv_close) sut_iconv_open(char *tocode, char *fromcode);
+size_t sut_iconv(intptr_t cd, inout char *?*?inbuf, inout size_t *?inbytesleft,
+                 inout char *?*?outbuf, inout size_t *?outbytesleft);
+
+UTEST(iconv, open_is_not_written) {
+  sut_errno = 0;
+  intptr_t ?owned(sut_iconv_close) cd = sut_iconv_open("UTF-8", "ASCII");
+  ASSERT_EQ(-1, (int)cd);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  unsafe_suppress(leak, cd); /* nothing was opened */
+}
+
+UTEST(iconv, close_is_not_written) {
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_iconv_close(-1));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+}
+
+UTEST(iconv, conversion_is_not_written_and_moves_nothing) {
+  char in[] = "ab";
+  char out[4] = {'w', 'x', 'y', 'z'};
+  char *?ip = in;
+  char *?op = out;
+  size_t inleft = 2u;
+  size_t outleft = sizeof out;
+  sut_errno = 0;
+  ASSERT_TRUE(LIBC_SIZE_ERROR == sut_iconv(-1, &ip, &inleft, &op, &outleft));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_TRUE(ip == in);
+  ASSERT_TRUE(op == out);
+  ASSERT_EQ(2, (int)inleft);
+  ASSERT_EQ(4, (int)outleft);
+  ASSERT_EQ('w', (int)out[0]);
+}
+
+UTEST(iconv, shift_state_reset_is_not_written) {
+  sut_errno = 0;
+  ASSERT_TRUE(LIBC_SIZE_ERROR ==
+              sut_iconv(-1, nullptr, nullptr, nullptr, nullptr));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+}

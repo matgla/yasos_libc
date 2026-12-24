@@ -1,0 +1,69 @@
+# <sys/stat.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/sys_stat.h.html
+struct stat
+blkcnt_t
+blksize_t
+dev_t
+ino_t
+mode_t
+nlink_t
+uid_t
+gid_t
+off_t
+time_t
+struct timespec
+S_IFMT
+S_IFBLK                         # [XSI]
+S_IFCHR                         # [XSI]
+S_IFIFO                         # [XSI]
+S_IFREG                         # [XSI]
+S_IFDIR                         # [XSI]
+S_IFLNK                         # [XSI]
+S_IFSOCK                        # [XSI]
+S_IRWXU
+S_IRUSR
+S_IWUSR
+S_IXUSR
+S_IRWXG
+S_IRGRP
+S_IWGRP
+S_IXGRP
+S_IRWXO
+S_IROTH
+S_IWOTH
+S_IXOTH
+S_ISUID
+S_ISGID
+S_ISVTX                         # [XSI]
+S_ISBLK
+S_ISCHR
+S_ISDIR
+S_ISFIFO
+S_ISREG
+S_ISLNK
+S_ISSOCK
+S_TYPEISMQ
+S_TYPEISSEM
+S_TYPEISSHM
+S_TYPEISTMO                     # [TYM]
+chmod
+fchmod
+fchmodat
+fstat
+fstatat
+futimens
+lstat
+mkdir
+mkdirat
+mkfifo
+mkfifoat
+mknod                           # [XSI]
+mknodat                         # [XSI]
+stat
+umask
+utimensat
+UTIME_NOW
+UTIME_OMIT
+st_atime
+st_ctime
+st_mtime

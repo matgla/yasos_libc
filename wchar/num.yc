@@ -1,0 +1,118 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module wchar.num;
+
+/* Wide strings to numbers of <wchar.h> (POSIX.1-2024).  A stub converts
+ * nothing: *ENDPTR is NPTR.  A part of the `wchar` umbrella (wchar.yc), whose
+ * C header holds it. */
+
+export public {
+  import stddef: wchar_t;
+
+  /* --- integers --- */
+  @unimplemented("wide-string conversions are not written yet")
+  long wcstol(wchar_t *nptr,
+              out const? wchar_t *borrows(nptr) *?endptr, int base);
+  @unimplemented("wide-string conversions are not written yet")
+  long long wcstoll(wchar_t *nptr,
+                    out const? wchar_t *borrows(nptr) *?endptr, int base);
+  @unimplemented("wide-string conversions are not written yet")
+  unsigned long wcstoul(wchar_t *nptr,
+                        out const? wchar_t *borrows(nptr) *?endptr, int base);
+  @unimplemented("wide-string conversions are not written yet")
+  unsigned long long wcstoull(wchar_t *nptr,
+                              out const? wchar_t *borrows(nptr) *?endptr,
+                              int base);
+
+  /* --- floating point --- */
+  @unimplemented("wide-string conversions are not written yet")
+  double wcstod(wchar_t *nptr,
+                out const? wchar_t *borrows(nptr) *?endptr);
+  @unimplemented("wide-string conversions are not written yet")
+  float wcstof(wchar_t *nptr,
+               out const? wchar_t *borrows(nptr) *?endptr);
+  @unimplemented("wide-string conversions are not written yet")
+  long double wcstold(wchar_t *nptr,
+                      out const? wchar_t *borrows(nptr) *?endptr);
+}
+
+import errno: errno, ENOSYS;
+
+long wcstol(wchar_t *nptr,
+            out const? wchar_t *borrows(nptr) *?endptr, int base) {
+  unused(base);
+  if (endptr)
+    *endptr = nptr;
+  errno = ENOSYS;
+  return 0;
+}
+
+long long wcstoll(wchar_t *nptr,
+                  out const? wchar_t *borrows(nptr) *?endptr, int base) {
+  unused(base);
+  if (endptr)
+    *endptr = nptr;
+  errno = ENOSYS;
+  return 0;
+}
+
+unsigned long wcstoul(wchar_t *nptr,
+                      out const? wchar_t *borrows(nptr) *?endptr, int base) {
+  unused(base);
+  if (endptr)
+    *endptr = nptr;
+  errno = ENOSYS;
+  return 0;
+}
+
+unsigned long long wcstoull(wchar_t *nptr,
+                            out const? wchar_t *borrows(nptr) *?endptr,
+                            int base) {
+  unused(base);
+  if (endptr)
+    *endptr = nptr;
+  errno = ENOSYS;
+  return 0;
+}
+
+double wcstod(wchar_t *nptr,
+              out const? wchar_t *borrows(nptr) *?endptr) {
+  if (endptr)
+    *endptr = nptr;
+  errno = ENOSYS;
+  return 0;
+}
+
+float wcstof(wchar_t *nptr,
+             out const? wchar_t *borrows(nptr) *?endptr) {
+  if (endptr)
+    *endptr = nptr;
+  errno = ENOSYS;
+  return 0;
+}
+
+long double wcstold(wchar_t *nptr,
+                    out const? wchar_t *borrows(nptr) *?endptr) {
+  if (endptr)
+    *endptr = nptr;
+  errno = ENOSYS;
+  return 0;
+}

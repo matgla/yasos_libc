@@ -1,0 +1,105 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* sched_get_priority_max/min, sched_get/setparam, sched_get/setscheduler,
+ * sched_rr_get_interval, sched_yield (sched.yc): none is written - the kernel
+ * scheduler takes no policies or priorities. Per POSIX every unimplemented
+ * call fails with -1 and errno ENOSYS, and a stub never writes its out
+ * parameters: each test hands valid arguments (a real policy constant, a
+ * sentinel-carrying struct) and checks the failure, the untouched struct and
+ * libc's number for ENOSYS (38; newlib would have numbered it apart). The
+ * structs and pid_t are libc's: newlib has its own <sched.h> without these
+ * shapes. */
+
+#include "utest.h"
+
+/* libc's <sched.h> (sched.yc): struct sched_param, struct timespec, pid_t
+ * and the SCHED_* constants; newlib's <sched.h> has none of them. */
+#include "../include/sched.h"
+
+extern int sut_errno;
+
+/* the stubs: same contracts as sched.yc, without @unimplemented (the suite
+ * builds with -Wall -Werror and every call to an @unimplemented declaration
+ * would warn) */
+int sut_sched_get_priority_max(int policy);
+int sut_sched_get_priority_min(int policy);
+int sut_sched_getscheduler(pid_t pid);
+int sut_sched_setscheduler(pid_t pid, int policy, struct sched_param *param);
+int sut_sched_getparam(pid_t pid, ?out struct sched_param *param);
+int sut_sched_setparam(pid_t pid, struct sched_param *param);
+int sut_sched_rr_get_interval(pid_t pid, ?out struct timespec *interval);
+int sut_sched_yield(void);
+
+UTEST(sched, priority_max_of_a_real_policy_fails) {
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_sched_get_priority_max(SCHED_FIFO));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+}
+
+UTEST(sched, priority_min_of_a_real_policy_fails) {
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_sched_get_priority_min(SCHED_RR));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+}
+
+UTEST(sched, getscheduler_of_the_running_process_fails) {
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_sched_getscheduler(0));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+}
+
+UTEST(sched, setscheduler_leaves_the_param_alone) {
+  sut_errno = 0;
+  struct sched_param param = {777};
+  ASSERT_EQ(-1, sut_sched_setscheduler(0, SCHED_RR, &param));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(777, param.sched_priority);
+}
+
+UTEST(sched, getparam_writes_nothing) {
+  sut_errno = 0;
+  struct sched_param param = {-42};
+  ASSERT_EQ(-1, sut_sched_getparam(0, &param));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(-42, param.sched_priority);
+}
+
+UTEST(sched, setparam_fails) {
+  sut_errno = 0;
+  struct sched_param param = {1};
+  ASSERT_EQ(-1, sut_sched_setparam(0, &param));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+}
+
+UTEST(sched, rr_get_interval_writes_nothing) {
+  sut_errno = 0;
+  struct timespec interval = {-12345, 999};
+  ASSERT_EQ(-1, sut_sched_rr_get_interval(0, &interval));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(-12345, interval.tv_sec);
+  ASSERT_EQ(999, interval.tv_nsec);
+}
+
+UTEST(sched, sched_yield_fails) {
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_sched_yield());
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+}

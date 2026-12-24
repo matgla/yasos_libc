@@ -1,0 +1,194 @@
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module netinet.in;
+
+/* <netinet/in.h> (POSIX.1-2024): Internet addresses and protocols.  The kernel
+ * has no network stack; the types and constants are complete, with Linux's
+ * numbers. */
+
+export public {
+  import stdint *;
+
+  typedef uint32_t in_addr_t;
+  typedef uint16_t in_port_t;
+  typedef uint16_t sa_family_t;
+
+  /* --- IPv4 --- */
+  struct in_addr {
+    in_addr_t s_addr;
+  };
+
+  struct sockaddr_in {
+    sa_family_t sin_family;  /* AF_INET */
+    in_port_t sin_port;      /* Port number */
+    struct in_addr sin_addr; /* IPv4 address */
+  };
+
+  /* addresses */
+  constexpr in_addr_t INADDR_ANY = 0;
+  constexpr in_addr_t INADDR_BROADCAST = 0xffffffff;
+
+  /* the text of an address with its null byte */
+  constexpr int INET_ADDRSTRLEN = 16;
+
+  /* byte order: <arpa/inet.h> re-exports these */
+  @unimplemented("not written yet, use bswap_32")
+  uint32_t htonl(uint32_t hostlong);
+  @unimplemented("not written yet, use bswap_16")
+  uint16_t htons(uint16_t hostshort);
+  @unimplemented("not written yet, use bswap_32")
+  uint32_t ntohl(uint32_t netlong);
+  @unimplemented("not written yet, use bswap_16")
+  uint16_t ntohs(uint16_t netshort);
+
+  /* --- IPv6 --- */
+  struct in6_addr {
+    uint8_t s6_addr[16];
+  };
+
+  struct sockaddr_in6 {
+    sa_family_t sin6_family;   /* AF_INET6 */
+    in_port_t sin6_port;       /* Port number */
+    uint32_t sin6_flowinfo;    /* IPv6 flow info */
+    struct in6_addr sin6_addr; /* IPv6 address */
+    uint32_t sin6_scope_id;    /* Set of interfaces for a scope */
+  };
+
+  struct ipv6_mreq {
+    struct in6_addr ipv6mr_multiaddr;
+    unsigned ipv6mr_interface; /* interface index */
+  };
+
+  /* addresses */
+  constexpr struct in6_addr IN6ADDR_ANY_INIT = {{0}};
+  constexpr struct in6_addr IN6ADDR_LOOPBACK_INIT = {
+      {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}};
+  const struct in6_addr in6addr_any;
+  const struct in6_addr in6addr_loopback;
+
+  constexpr int INET6_ADDRSTRLEN = 46;
+
+  /* --- protocols: socket(), and the level of setsockopt() --- */
+  constexpr int IPPROTO_IP = 0;
+  constexpr int IPPROTO_ICMP = 1;
+  constexpr int IPPROTO_TCP = 6;
+  constexpr int IPPROTO_UDP = 17;
+  constexpr int IPPROTO_IPV6 = 41;
+  constexpr int IPPROTO_RAW = 255;
+
+  /* setsockopt() options at IPPROTO_IPV6 */
+  constexpr int IPV6_UNICAST_HOPS = 16;
+  constexpr int IPV6_MULTICAST_IF = 17;
+  constexpr int IPV6_MULTICAST_HOPS = 18;
+  constexpr int IPV6_MULTICAST_LOOP = 19;
+  constexpr int IPV6_JOIN_GROUP = 20;
+  constexpr int IPV6_LEAVE_GROUP = 21;
+  constexpr int IPV6_V6ONLY = 26;
+
+  /* --- IPv6 address tests --- */
+  inline int IN6_IS_ADDR_UNSPECIFIED(struct in6_addr *a) {
+    return a->s6_addr[0] == 0 && a->s6_addr[1] == 0 && a->s6_addr[2] == 0 &&
+        a->s6_addr[3] == 0 && a->s6_addr[4] == 0 && a->s6_addr[5] == 0 &&
+        a->s6_addr[6] == 0 && a->s6_addr[7] == 0 && a->s6_addr[8] == 0 &&
+        a->s6_addr[9] == 0 && a->s6_addr[10] == 0 &&
+        a->s6_addr[11] == 0 && a->s6_addr[12] == 0 &&
+        a->s6_addr[13] == 0 && a->s6_addr[14] == 0 &&
+        a->s6_addr[15] == 0;
+  }
+  inline int IN6_IS_ADDR_LOOPBACK(struct in6_addr *a) {
+    return a->s6_addr[0] == 0 && a->s6_addr[1] == 0 && a->s6_addr[2] == 0 &&
+        a->s6_addr[3] == 0 && a->s6_addr[4] == 0 && a->s6_addr[5] == 0 &&
+        a->s6_addr[6] == 0 && a->s6_addr[7] == 0 && a->s6_addr[8] == 0 &&
+        a->s6_addr[9] == 0 && a->s6_addr[10] == 0 &&
+        a->s6_addr[11] == 0 && a->s6_addr[12] == 0 &&
+        a->s6_addr[13] == 0 && a->s6_addr[14] == 0 &&
+        a->s6_addr[15] == 1;
+  }
+  inline int IN6_IS_ADDR_MULTICAST(struct in6_addr *a) {
+    return a->s6_addr[0] == 0xff;
+  }
+  inline int IN6_IS_ADDR_LINKLOCAL(struct in6_addr *a) {
+    return a->s6_addr[0] == 0xfe && (a->s6_addr[1] & 0xc0) == 0x80;
+  }
+  inline int IN6_IS_ADDR_SITELOCAL(struct in6_addr *a) {
+    return a->s6_addr[0] == 0xfe && (a->s6_addr[1] & 0xc0) == 0xc0;
+  }
+  inline int IN6_IS_ADDR_V4MAPPED(struct in6_addr *a) {
+    return a->s6_addr[0] == 0 && a->s6_addr[1] == 0 && a->s6_addr[2] == 0 &&
+        a->s6_addr[3] == 0 && a->s6_addr[4] == 0 && a->s6_addr[5] == 0 &&
+        a->s6_addr[6] == 0 && a->s6_addr[7] == 0 && a->s6_addr[8] == 0 &&
+        a->s6_addr[9] == 0 && a->s6_addr[10] == 0xff &&
+        a->s6_addr[11] == 0xff;
+  }
+  inline int IN6_IS_ADDR_V4COMPAT(struct in6_addr *a) {
+    return a->s6_addr[0] == 0 && a->s6_addr[1] == 0 && a->s6_addr[2] == 0 &&
+        a->s6_addr[3] == 0 && a->s6_addr[4] == 0 && a->s6_addr[5] == 0 &&
+        a->s6_addr[6] == 0 && a->s6_addr[7] == 0 && a->s6_addr[8] == 0 &&
+        a->s6_addr[9] == 0 && a->s6_addr[10] == 0 &&
+        a->s6_addr[11] == 0 &&
+        (a->s6_addr[12] != 0 || a->s6_addr[13] != 0 ||
+         a->s6_addr[14] != 0 || a->s6_addr[15] > 1);
+  }
+  inline int IN6_IS_ADDR_MC_NODELOCAL(struct in6_addr *a) {
+    return a->s6_addr[0] == 0xff && (a->s6_addr[1] & 0x0f) == 0x1;
+  }
+  inline int IN6_IS_ADDR_MC_LINKLOCAL(struct in6_addr *a) {
+    return a->s6_addr[0] == 0xff && (a->s6_addr[1] & 0x0f) == 0x2;
+  }
+  inline int IN6_IS_ADDR_MC_SITELOCAL(struct in6_addr *a) {
+    return a->s6_addr[0] == 0xff && (a->s6_addr[1] & 0x0f) == 0x5;
+  }
+  inline int IN6_IS_ADDR_MC_ORGLOCAL(struct in6_addr *a) {
+    return a->s6_addr[0] == 0xff && (a->s6_addr[1] & 0x0f) == 0x8;
+  }
+  inline int IN6_IS_ADDR_MC_GLOBAL(struct in6_addr *a) {
+    return a->s6_addr[0] == 0xff && (a->s6_addr[1] & 0x0f) == 0xe;
+  }
+}
+
+import errno: errno, ENOSYS;
+
+const struct in6_addr in6addr_any = IN6ADDR_ANY_INIT;
+const struct in6_addr in6addr_loopback = IN6ADDR_LOOPBACK_INIT;
+
+uint32_t htonl(uint32_t hostlong) {
+  unused(hostlong);
+  errno = ENOSYS;
+  return 0;
+}
+
+uint16_t htons(uint16_t hostshort) {
+  unused(hostshort);
+  errno = ENOSYS;
+  return 0;
+}
+
+uint32_t ntohl(uint32_t netlong) {
+  unused(netlong);
+  errno = ENOSYS;
+  return 0;
+}
+
+uint16_t ntohs(uint16_t netshort) {
+  unused(netshort);
+  errno = ENOSYS;
+  return 0;
+}

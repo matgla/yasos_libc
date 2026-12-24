@@ -1,0 +1,205 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* <mqueue.h> (mqueue.yc, a yasc module: `make qemu` runs this on QEMU).  The
+ * kernel has no message queues, so every mq_* function of POSIX.1-2024 is an
+ * @unimplemented stub: each answers -1 with errno = ENOSYS (<XSH> mq_open:
+ * (mqd_t)-1), writes nothing through its out parameters and makes no
+ * supervisor call. */
+
+#include "syscalls_stub.h"
+
+#include "utest.h"
+
+#define LIBC_ENOSYS 38 /* libc's (include/errno.h): newlib numbers it apart */
+
+extern int sut_errno;
+
+/* mqueue.yc's types: newlib has no <mqueue.h>.  The stubs never read them. */
+typedef int mqd_t;
+struct mq_attr {
+  long mq_flags;
+  long mq_maxmsg;
+  long mq_msgsize;
+  long mq_curmsgs;
+};
+struct sigevent;
+struct mq_timespec {
+  long tv_sec;
+  long tv_nsec;
+};
+
+/* The module's contracts with the symbols the suite links against (every libc
+ * symbol is renamed sut_*), without @unimplemented: a call would warn
+ * -Wunimplemented-call, and the suite builds with -Werror.  struct timespec
+ * is spelled mq_timespec: only its address is passed. */
+mqd_t ?owned(sut_mq_close) sut_mq_open(char *name, int oflag, ...);
+int sut_mq_close(mqd_t drop owned(sut_mq_close) mqdes);
+int sut_mq_unlink(char *name);
+int sut_mq_send(mqd_t mqdes, char msg_ptr[msg_len], size_t msg_len,
+                unsigned msg_prio);
+int sut_mq_timedsend(mqd_t mqdes, char msg_ptr[msg_len], size_t msg_len,
+                     unsigned msg_prio, struct mq_timespec *abstime);
+ssize_t sut_mq_receive(mqd_t mqdes, ?out char msg_ptr[msg_len], size_t msg_len,
+                       ?out unsigned *?msg_prio);
+ssize_t sut_mq_timedreceive(mqd_t mqdes, ?out char msg_ptr[msg_len],
+                            size_t msg_len, ?out unsigned *?msg_prio,
+                            struct mq_timespec *abstime);
+int sut_mq_getattr(mqd_t mqdes, ?out struct mq_attr *mqstat);
+int sut_mq_setattr(mqd_t mqdes, struct mq_attr *mqstat,
+                   ?out struct mq_attr *?omqstat);
+int sut_mq_notify(mqd_t mqdes, struct sigevent *?notification);
+
+static int calls;
+
+static void fake_syscall(int number, void *args, inout syscall_result *result) {
+  unused(number, args);
+  result->result = 0;
+  result->err = 0;
+  calls++;
+}
+
+static void reset(void) {
+  calls = 0;
+  sut_errno = 0;
+  RESET_FAKE(trigger_supervisor_call);
+  trigger_supervisor_call_fake.custom_fake = fake_syscall;
+}
+
+UTEST(mqueue, open_is_not_written) {
+  reset();
+  mqd_t ?owned(sut_mq_close) q = sut_mq_open("/q", 0);
+  ASSERT_EQ(-1, (int)q);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(0, calls);
+  unsafe_suppress(leak, q); /* nothing was opened */
+}
+
+UTEST(mqueue, open_with_create_arguments_is_not_written) {
+  reset();
+  struct mq_attr attr = {.mq_maxmsg = 4, .mq_msgsize = 16};
+  /* O_RDWR | O_CREAT | O_EXCL, mode 0600, &attr: libc's numbers */
+  mqd_t ?owned(sut_mq_close) q =
+      sut_mq_open("/q", 02 | 0100 | 0200, 0600, &attr);
+  ASSERT_EQ(-1, (int)q);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(4, (int)attr.mq_maxmsg);
+  ASSERT_EQ(0, calls);
+  unsafe_suppress(leak, q); /* nothing was opened */
+}
+
+UTEST(mqueue, close_is_not_written) {
+  reset();
+  ASSERT_EQ(-1, sut_mq_close(3));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(mqueue, unlink_is_not_written) {
+  reset();
+  ASSERT_EQ(-1, sut_mq_unlink("/q"));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(mqueue, send_is_not_written) {
+  reset();
+  char msg[3] = {'a', 'b', 'c'};
+  ASSERT_EQ(-1, sut_mq_send(3, msg, sizeof msg, 1u));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(mqueue, timedsend_is_not_written) {
+  reset();
+  char msg[1] = {'a'};
+  struct mq_timespec at = {.tv_sec = 1, .tv_nsec = 0};
+  ASSERT_EQ(-1, sut_mq_timedsend(3, msg, sizeof msg, 0u, &at));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(mqueue, receive_is_not_written_and_writes_nothing) {
+  reset();
+  char buf[4] = {'w', 'x', 'y', 'z'};
+  unsigned prio = 77u;
+  ASSERT_EQ(-1, (int)sut_mq_receive(3, buf, sizeof buf, &prio));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ('w', (int)buf[0]);
+  ASSERT_EQ('z', (int)buf[3]);
+  ASSERT_EQ(77, (int)prio);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(mqueue, receive_without_a_priority_is_not_written) {
+  reset();
+  char buf[1] = {'w'};
+  ASSERT_EQ(-1, (int)sut_mq_receive(3, buf, sizeof buf, nullptr));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ('w', (int)buf[0]);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(mqueue, timedreceive_is_not_written_and_writes_nothing) {
+  reset();
+  char buf[2] = {'w', 'x'};
+  unsigned prio = 5u;
+  struct mq_timespec at = {.tv_sec = 1, .tv_nsec = 500};
+  ASSERT_EQ(-1, (int)sut_mq_timedreceive(3, buf, sizeof buf, &prio, &at));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ('w', (int)buf[0]);
+  ASSERT_EQ('x', (int)buf[1]);
+  ASSERT_EQ(5, (int)prio);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(mqueue, getattr_is_not_written_and_writes_nothing) {
+  reset();
+  struct mq_attr attr = {.mq_flags = 1, .mq_maxmsg = 2, .mq_msgsize = 3,
+                         .mq_curmsgs = 4};
+  ASSERT_EQ(-1, sut_mq_getattr(3, &attr));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(1, (int)attr.mq_flags);
+  ASSERT_EQ(4, (int)attr.mq_curmsgs);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(mqueue, setattr_is_not_written_and_writes_nothing) {
+  reset();
+  struct mq_attr want = {.mq_flags = 04000 /* O_NONBLOCK */};
+  struct mq_attr old = {.mq_flags = 9, .mq_maxmsg = 9, .mq_msgsize = 9,
+                        .mq_curmsgs = 9};
+  ASSERT_EQ(-1, sut_mq_setattr(3, &want, &old));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(9, (int)old.mq_flags);
+  ASSERT_EQ(9, (int)old.mq_curmsgs);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_mq_setattr(3, &want, nullptr));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(mqueue, notify_is_not_written) {
+  reset();
+  /* a null notification (remove the registration) is refused the same way */
+  ASSERT_EQ(-1, sut_mq_notify(3, nullptr));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_EQ(0, calls);
+}

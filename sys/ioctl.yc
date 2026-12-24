@@ -1,0 +1,84 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module sys.ioctl;
+
+export public {
+#include <sys/types.h>
+
+  constexpr int TCGETS = 0x5401;
+  constexpr int TCSETS = 0x5402;
+  constexpr int TCSETSW = 0x5403;
+  constexpr int TCSETSF = 0x5404;
+  constexpr int TCGETA = 0x5405;
+  constexpr int TCSETA = 0x5406;
+  constexpr int TCSETAW = 0x5407;
+  constexpr int TCSETAF = 0x5408;
+  constexpr int TCSBRK = 0x5409;
+  constexpr int TCXONC = 0x540A;
+  constexpr int TCFLSH = 0x540B;
+  constexpr int TIOCEXCL = 0x540C;
+  constexpr int TIOCNXCL = 0x540D;
+  constexpr int TIOCSCTTY = 0x540E;
+  constexpr int TIOCGPGRP = 0x540F;
+  constexpr int TIOCSPGRP = 0x5410;
+  constexpr int TIOCOUTQ = 0x5411;
+  constexpr int TIOCSTI = 0x5412;
+  constexpr int TIOCGWINSZ = 0x5413;
+  constexpr int TIOCSWINSZ = 0x5414;
+  constexpr int TIOCMGET = 0x5415;
+  constexpr int TIOCMBIS = 0x5416;
+  constexpr int TIOCMBIC = 0x5417;
+  constexpr int TIOCMSET = 0x5418;
+  constexpr int TIOCGSOFTCAR = 0x5419;
+  constexpr int TIOCSSOFTCAR = 0x541A;
+  constexpr int FIONREAD = 0x541B;
+  constexpr int TIOCLINUX = 0x541C;
+  constexpr int TIOCCONS = 0x541D;
+  constexpr int TIOCGSERIAL = 0x541E;
+  constexpr int TIOCSSERIAL = 0x541F;
+  constexpr int TIOCPKT = 0x5420;
+  constexpr int FIONBIO = 0x5421;
+  constexpr int TIOCNOTTY = 0x5422;
+  constexpr int TIOCSETD = 0x5423;
+  constexpr int TIOCGETD = 0x5424;
+  constexpr int TCSBRKP = 0x5425;
+  constexpr int TIOCTTYGSTRUCT = 0x5426;
+  constexpr int TIOCSBRK = 0x5427;
+  constexpr int TIOCCBRK = 0x5428;
+  constexpr int TIOCGSID = 0x5429;
+  constexpr int TIOCSPTLCK = 0x40045431;
+
+  /* socket-level I/O control calls. */
+  constexpr int FIOSETOWN = 0x8901;
+  constexpr int SIOCSPGRP = 0x8902;
+  constexpr int FIOGETOWN = 0x8903;
+  constexpr int SIOCGPGRP = 0x8904;
+  constexpr int SIOCATMARK = 0x8905;
+  constexpr int SIOCGSTAMP = 0x8906;
+
+  int ioctl(int view fd, int op, ...);
+
+  constexpr unsigned TIOCGPTN = 0x80045430;
+  constexpr int TIOCINQ = FIONREAD;
+}
+
+#include <stdarg.h>
+
+import internal.syscall *;
+
+int ioctl(int view fd, int op, ...) {
+  va_list args;
+  va_start(args, op);
+  ssize_t arg = va_arg(args, ssize_t);
+  va_end(args);
+
+  const ioctl_context context = {
+      .fd = cast<as(int)>(fd),
+      .op = op,
+      .arg = arg,
+  };
+  return trigger_syscall(sys_ioctl, &context);
+}

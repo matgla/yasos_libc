@@ -1,0 +1,174 @@
+// Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module locale;
+
+/* <locale.h> (POSIX.1-2024).  There is one locale, the C locale, under the
+ * names "C", "POSIX" and "" (the native environment: LANG and LC_* are not
+ * read, so they cannot name a locale this libc does not have).  It is
+ * single-byte, so no UTF-8 name ("C.UTF-8") is one of them.  Locale
+ * objects are stubs marked @unimplemented (each call warns,
+ * -Wunimplemented-call), so LC_GLOBAL_LOCALE is the only locale_t. */
+
+export public {
+  import stddef; /* NULL: <locale.h> shall define it, per <stddef.h> */
+
+  typedef unsigned char locale_t;
+
+  /* localeconv()'s answer */
+  struct lconv {
+    const char *c_api(char *) currency_symbol;
+    const char *c_api(char *) decimal_point;
+    char frac_digits;
+    const char *c_api(char *) grouping;
+    const char *c_api(char *) int_curr_symbol;
+    char int_frac_digits;
+    char int_n_cs_precedes;
+    char int_n_sep_by_space;
+    char int_n_sign_posn;
+    char int_p_cs_precedes;
+    char int_p_sep_by_space;
+    char int_p_sign_posn;
+    const char *c_api(char *) mon_decimal_point;
+    const char *c_api(char *) mon_grouping;
+    const char *c_api(char *) mon_thousands_sep;
+    const char *c_api(char *) negative_sign;
+    char n_cs_precedes;
+    char n_sep_by_space;
+    char n_sign_posn;
+    const char *c_api(char *) positive_sign;
+    char p_cs_precedes;
+    char p_sep_by_space;
+    char p_sign_posn;
+    const char *c_api(char *) thousands_sep;
+  };
+
+  /* setlocale() and getlocalename_l() categories */
+  constexpr int LC_NUMERIC = 0;
+  constexpr int LC_CTYPE = 1;
+  constexpr int LC_TIME = 2;
+  constexpr int LC_COLLATE = 3;
+  constexpr int LC_MONETARY = 4;
+  constexpr int LC_MESSAGES = 5;
+  constexpr int LC_ALL = 6;
+
+  /* newlocale() category masks */
+  constexpr int LC_NUMERIC_MASK = 1 << LC_NUMERIC;
+  constexpr int LC_CTYPE_MASK = 1 << LC_CTYPE;
+  constexpr int LC_TIME_MASK = 1 << LC_TIME;
+  constexpr int LC_COLLATE_MASK = 1 << LC_COLLATE;
+  constexpr int LC_MONETARY_MASK = 1 << LC_MONETARY;
+  constexpr int LC_MESSAGES_MASK = 1 << LC_MESSAGES;
+  constexpr int LC_ALL_MASK = (1 << LC_ALL) - 1;
+
+  /* uselocale() and duplocale(): the locale setlocale() sets */
+  constexpr locale_t LC_GLOBAL_LOCALE = 255;
+
+  /* --- the global locale --- */
+  char *?borrows(static) setlocale(int category, char *?locale);
+  struct lconv *borrows(static) localeconv(void);
+
+  /* --- locale objects --- */
+  @unimplemented("only the C locale: no locale objects")
+  locale_t newlocale(int category_mask, char *locale, locale_t base);
+  @unimplemented("only the C locale: no locale objects")
+  locale_t duplocale(locale_t locale);
+  @unimplemented("only the C locale: no locale objects")
+  void freelocale(locale_t locobj);
+  @unimplemented("only the C locale: no locale objects")
+  locale_t uselocale(locale_t locale);
+  const char *?borrows(static) getlocalename_l(int category, locale_t locale);
+}
+
+import errno: errno, ENOSYS;
+import limits: CHAR_MAX;
+import string.str: strcmp;
+
+int known_category(int category) {
+  return category >= LC_NUMERIC && category <= LC_ALL;
+}
+
+int known_name(char *name) {
+  return !strcmp(name, "") || !strcmp(name, "C") || !strcmp(name, "POSIX");
+}
+
+char *?borrows(static) setlocale(int category, char *?locale) {
+  static char c_name[] = "C";
+  if (!known_category(category))
+    return nullptr;
+  if (locale != nullptr && !known_name(locale))
+    return nullptr;
+  return c_name;
+}
+
+struct lconv *borrows(static) localeconv(void) {
+  static struct lconv c_conv = {
+      .currency_symbol = "",
+      .decimal_point = ".",
+      .frac_digits = CHAR_MAX,
+      .grouping = "",
+      .int_curr_symbol = "",
+      .int_frac_digits = CHAR_MAX,
+      .int_n_cs_precedes = CHAR_MAX,
+      .int_n_sep_by_space = CHAR_MAX,
+      .int_n_sign_posn = CHAR_MAX,
+      .int_p_cs_precedes = CHAR_MAX,
+      .int_p_sep_by_space = CHAR_MAX,
+      .int_p_sign_posn = CHAR_MAX,
+      .mon_decimal_point = "",
+      .mon_grouping = "",
+      .mon_thousands_sep = "",
+      .negative_sign = "",
+      .n_cs_precedes = CHAR_MAX,
+      .n_sep_by_space = CHAR_MAX,
+      .n_sign_posn = CHAR_MAX,
+      .positive_sign = "",
+      .p_cs_precedes = CHAR_MAX,
+      .p_sep_by_space = CHAR_MAX,
+      .p_sign_posn = CHAR_MAX,
+      .thousands_sep = "",
+  };
+  return &c_conv;
+}
+
+locale_t newlocale(unused int category_mask, unused char *locale,
+                   unused locale_t base) {
+  errno = ENOSYS;
+  return 0;
+}
+
+locale_t duplocale(unused locale_t locale) {
+  errno = ENOSYS;
+  return 0;
+}
+
+void freelocale(unused locale_t locobj) {}
+
+locale_t uselocale(unused locale_t locale) {
+  errno = ENOSYS;
+  return 0;
+}
+
+const char *?borrows(static) getlocalename_l(int category,
+                                             unused locale_t locale) {
+  if (!known_category(category))
+    return nullptr;
+  return "C";
+}

@@ -1,0 +1,34 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module sys.time;
+
+export public {
+#include <sys/_time.h>
+  import time.clock: clock_gettime;
+
+  int gettimeofday(out struct timeval *?tv, out struct timezone *?tz);
+  int settimeofday(struct timeval *?tv, struct timezone *?tz);
+  int utimes(char *path, struct timeval times[?2]);
+}
+
+import internal.syscall *;
+
+/* The kernel writes both: tz is what the timezone comes back in. */
+int gettimeofday(out struct timeval *?tv, out struct timezone *?tz) {
+  const gettimeofday_context context = {
+      .tv = tv,
+      .tz = tz,
+  };
+  return trigger_syscall(sys_gettimeofday, &context);
+}
+
+int settimeofday(struct timeval *?tv, struct timezone *?tz) {
+  const settimeofday_context context = {
+      .tv = tv,
+      .tz = tz,
+  };
+  return trigger_syscall(sys_settimeofday, &context);
+}

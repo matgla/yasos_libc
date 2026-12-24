@@ -1,0 +1,443 @@
+/* <string.h>'s parts, string/*.yc (yasc: `make qemu` runs this on QEMU) -- memchr, the word-wise
+ * memset/memcpy/memmove paths, the str* functions.
+ * The alignment sweeps are the point: a copy wider than one byte has its own
+ * head, tail and loop at every source/destination byte offset. */
+
+/* Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE. */
+
+#include "utest.h"
+
+#include <string.h>
+
+void *?borrows(s) sut_memchr(void *?s, int c, size_t n);
+void *borrows(dst) sut_mempcpy(out void dst[n], void src[n], size_t n);
+void *borrows(dst) sut_memcpy(out void dst[n], void src[n], size_t n);
+void *borrows(dst) sut_memmove(out void dst[n], void src[n], size_t n);
+void *borrows(s) sut_memset(out void s[n], int v, size_t n);
+char *?borrows(s) sut_strchr(char *s, int c);
+size_t sut_strspn(char *s, char *accept);
+size_t sut_strcspn(char *s, char *reject);
+inout char *?borrows(static, str) sut_strtok(inout char *?str,
+                                             char *delimiters);
+char *?borrows(str, saveptr) sut_strtok_r(inout char *?str, char *delimiters,
+                                          inout char *?view *saveptr);
+char *borrows(dst) sut_stpcpy(out char *dst, char *src);
+char *borrows(dst) sut_stpncpy(out char dst[n], char *src, size_t n);
+void *?borrows(dst) sut_memccpy(inout void *dst, void *src, int c, size_t n);
+int sut_memcmp(void s1[n], void s2[n], size_t n);
+void *?borrows(s) sut_memrchr(void *?s, int c, size_t n);
+void *?borrows(haystack) sut_memmem(void *haystack, size_t haystacklen,
+                                    void *needle, size_t needlelen);
+size_t sut_strlen(char *s);
+size_t sut_strnlen(char *s, size_t n);
+char *borrows(dst) sut_strcpy(out char *dst, char *src);
+int sut_strcmp(char *s1, char *s2);
+int sut_strncmp(char *s1, char *s2, size_t n);
+char *?borrows(s) sut_strrchr(char *s, int c);
+char *?borrows(s) sut_strpbrk(char *s, char *accept);
+char *?owned sut_strndup(char *s, size_t n);
+void sut_free(drop char *?owned p);
+char *borrows(static) sut_strerror(int errnum);
+/* the stubs, without @unimplemented: a call of one would warn */
+char *?borrows(static) sut_strerror_l(int errnum, unsigned char locale);
+int sut_strerror_r(int errnum, ?out char buf[buflen], size_t buflen);
+char *?borrows(static) sut_strsignal(int signum);
+int sut_strcoll(char *s1, char *s2);
+int sut_strcoll_l(char *s1, char *s2, unsigned char locale);
+size_t sut_strxfrm(?out char s1[?n], char *s2, size_t n);
+size_t sut_strxfrm_l(?out char s1[?n], char *s2, size_t n,
+                     unsigned char locale);
+extern int sut_errno;
+
+/* libc's numbers, which newlib's need not match */
+constexpr int LIBC_ENOSYS = 38;
+
+/* utest's macros take typeof(x + 0) of their arguments, which yasc only allows
+   on a typed pointer: these give the mem* results one. */
+static const unsigned char *borrows(p) as_bytes(void *p) {
+  return cast<ptr(const unsigned char *)>(p);
+}
+
+/* where memchr finds C in S, -1 when it does not */
+static long find_byte(unsigned char *s, int c, size_t n) {
+  const unsigned char *?p =
+      cast<ptr(const unsigned char *)>(sut_memchr(s, c, n));
+  if (p == nullptr)
+    return -1;
+  return cast<int(long)>(p - s);
+}
+
+/* the same for a string result: its offset in S, -1 when there is none */
+static long at(char *?p, char *s) {
+  if (p == nullptr)
+    return -1;
+  return cast<int(long)>(p - s);
+}
+
+/* how far into DST memccpy's result is, -1 when it did not find the byte */
+static long copied_to(void *?p, char *dst) {
+  if (p == nullptr)
+    return -1;
+  return cast<ptr(const char *)>(p) - dst;
+}
+
+/* utest's macros cannot hold a null pointer: an empty string stands in */
+static char *borrows(static, p) token(char *?p) {
+  return p == nullptr ? "" : p;
+}
+
+UTEST(string_tests, memchr) {
+  unsigned char bytes[] = {'A', 'B', 0, 'C', 'B'};
+  const size_t len = sizeof bytes;
+
+  ASSERT_EQ(1, find_byte(bytes, 'B', len));
+  ASSERT_EQ(2, find_byte(bytes, 0, len));
+  ASSERT_EQ(-1, find_byte(bytes, 'B', 1));
+  ASSERT_EQ(-1, find_byte(bytes, 'Z', len));
+  ASSERT_EQ(-1, find_byte(bytes, 'A', 0));
+}
+
+UTEST(string_tests, mempcpy) {
+  unsigned char dst[8] = {0};
+  const unsigned char src[] = {'a', 'b', 'c', 'd'};
+
+  ASSERT_EQ(dst + sizeof(src), as_bytes(sut_mempcpy(dst, src, sizeof(src))));
+  ASSERT_EQ(0, memcmp(dst, src, sizeof(src)));
+  ASSERT_EQ(dst, as_bytes(sut_mempcpy(dst, src, 0)));
+}
+
+UTEST(string_tests, memset_alignment_and_stride_sweep) {
+  unsigned char dst[528] = undefined;
+  const int fills[] = {0, 0xa5, -1, 0x1234};
+  for (size_t n = 0; n <= 512; ++n)
+    for (size_t off = 0; off < 8; ++off)
+      for (size_t f = 0; f < sizeof fills / sizeof fills[0]; ++f) {
+        for (size_t i = 0; i < sizeof dst; ++i)
+          dst[i] = 0x5a;
+        const unsigned char want = cast<trunc(unsigned char)>(fills[f]);
+        ASSERT_EQ(dst + off, as_bytes(sut_memset(dst + off, fills[f], n)));
+        for (size_t i = 0; i < sizeof dst; ++i)
+          ASSERT_EQ(i >= off && i < off + n ? want : 0x5a, dst[i]);
+      }
+}
+
+/* memcpy takes a word path once the destination is word-aligned, and the
+   unaligned case now copies words with unaligned loads: every length and
+   every source/destination byte offset has its own head, tail and loop.
+   Compare a full window, so an overwritten guard byte is a failure too. */
+UTEST(string_tests, memcpy_alignment_sweep) {
+  static unsigned char src[64], dst[80], want[80];
+
+  for (size_t n = 0; n <= 40; ++n)
+    for (int so = 0; so < 4; ++so)
+      for (int off = 0; off < 4; ++off) {
+        for (size_t i = 0; i < sizeof src; ++i)
+          src[i] = cast<trunc(unsigned char)>(0x81 + i);
+        for (size_t i = 0; i < sizeof dst; ++i)
+          dst[i] = want[i] = cast<trunc(unsigned char)>(0x3f - (i & 7));
+        for (size_t i = 0; i < n; ++i)
+          want[off + i] = src[so + i];
+        ASSERT_EQ(dst + off, as_bytes(sut_memcpy(dst + off, src + so, n)));
+        ASSERT_EQ(0, memcmp(dst, want, sizeof dst));
+      }
+}
+
+/* memmove's descending half copies backwards from the end, and its
+   ascending half delegates to memcpy: both overlap directions need the
+   same sweep now that copies are wider than one byte. */
+UTEST(string_tests, memmove_overlap_sweep) {
+  static unsigned char buf[96], want[96];
+
+  for (size_t n = 1; n <= 40; ++n)
+    for (int gap = 1; gap < 8; ++gap)
+      for (int off = 0; off < 4; ++off) {
+        for (size_t i = 0; i < sizeof buf; ++i)
+          buf[i] = want[i] = cast<trunc(unsigned char)>(0x21 + i);
+        @discard(memmove(want + off, want + off + gap, n)); /* host reference */
+        @discard(sut_memmove(buf + off, buf + off + gap, n));
+        ASSERT_EQ(0, memcmp(buf, want, sizeof buf));
+
+        for (size_t i = 0; i < sizeof buf; ++i)
+          buf[i] = want[i] = cast<trunc(unsigned char)>(0x51 + i);
+        @discard(memmove(want + off + gap, want + off, n));
+        @discard(sut_memmove(buf + off + gap, buf + off, n));
+        ASSERT_EQ(0, memcmp(buf, want, sizeof buf));
+      }
+}
+
+UTEST(string_tests, strchr) {
+  char str[] = "Wait is this a Hello, World?";
+  ASSERT_EQ(0, at(sut_strchr(str, 'W'), str));
+  ASSERT_EQ(22, at(sut_strchr(str + 1, 'W'), str));
+  ASSERT_EQ(-1, at(sut_strchr(str + 23, 'W'), str));
+}
+
+UTEST(string_tests, strspn) {
+  char str1[] = "Wait is this a Hello, World?";
+  char str2[] = "Wita ";
+  size_t result = sut_strspn(str1, str2);
+  ASSERT_EQ(result, 6u);
+  result = sut_strspn(str1 + 6, str2);
+  ASSERT_EQ(result, 0u);
+  result = sut_strspn(str1 + 22, str2);
+  ASSERT_EQ(result, 1u);
+}
+
+UTEST(string_tests, strcspn) {
+  char str1[] = "Wait is this a Hello, World?";
+  char str2[] = "sh?";
+  size_t result = sut_strcspn(str1, str2);
+  ASSERT_EQ(result, 6u);
+  result = sut_strcspn(str1 + 6, str2);
+  ASSERT_EQ(result, 0u);
+  result = sut_strcspn(str1 + 22, str2);
+  ASSERT_EQ(result, 5u);
+}
+
+UTEST(string_tests, strtok_r_keeps_two_scans_apart) {
+  char a[] = "a b";
+  char b[] = "c,,d";
+  char *?sa = nullptr;
+  char *?sb = nullptr;
+
+  ASSERT_STREQ("a", token(sut_strtok_r(a, " ", &sa)));
+  ASSERT_STREQ("c", token(sut_strtok_r(b, ",", &sb)));
+  ASSERT_STREQ("b", token(sut_strtok_r(nullptr, " ", &sa)));
+  ASSERT_STREQ("d", token(sut_strtok_r(nullptr, ",", &sb)));
+  ASSERT_EQ(-1, at(sut_strtok_r(nullptr, " ", &sa), a));
+  ASSERT_EQ(-1, at(sut_strtok_r(nullptr, ",", &sb), b));
+  /* Finished stays finished */
+  ASSERT_EQ(-1, at(sut_strtok_r(nullptr, " ", &sa), a));
+}
+
+UTEST(string_tests, strtok_r_only_delimiters) {
+  char s[] = " , ";
+  char *?save = nullptr;
+
+  ASSERT_EQ(-1, at(sut_strtok_r(s, " ,", &save), s));
+}
+
+UTEST(string_tests, strtok) {
+  char str[] = "Wait is-this a Hello, World?";
+  const char delimiters[] = " -";
+  char *?result = sut_strtok(str, delimiters);
+  ASSERT_STREQ("Wait", token(result));
+  result = sut_strtok(nullptr, delimiters);
+  ASSERT_STREQ("is", token(result));
+  result = sut_strtok(nullptr, delimiters);
+  ASSERT_STREQ("this", token(result));
+  result = sut_strtok(nullptr, delimiters);
+  ASSERT_STREQ("a", token(result));
+  result = sut_strtok(nullptr, delimiters);
+  ASSERT_STREQ("Hello,", token(result));
+  result = sut_strtok(nullptr, delimiters);
+  ASSERT_STREQ("World?", token(result));
+  result = sut_strtok(nullptr, delimiters);
+  ASSERT_EQ(-1, at(result, str));
+}
+
+UTEST(string_tests, stpcpy_returns_the_end) {
+  char dst[8] = "#######";
+  ASSERT_EQ(3, at(sut_stpcpy(dst, "abc"), dst));
+  ASSERT_STREQ("abc", dst);
+  ASSERT_EQ(0, at(sut_stpcpy(dst, ""), dst));
+  const int first = dst[0]; /* utest prints its operands: keep it an int */
+  ASSERT_EQ(0, first);
+}
+
+UTEST(string_tests, stpncpy_pads_and_returns_the_first_nul) {
+  char dst[8] = undefined;
+  @discard(memset(dst, '#', sizeof dst));
+  ASSERT_EQ(2, at(sut_stpncpy(dst, "ab", 6), dst));
+  ASSERT_EQ(0, memcmp(dst, "ab\0\0\0\0##", 8));
+  /* too long for a nul: N bytes, DST + N */
+  ASSERT_EQ(3, at(sut_stpncpy(dst, "wxyz", 3), dst));
+  ASSERT_EQ(0, memcmp(dst, "wxy\0\0\0##", 8));
+}
+
+UTEST(string_tests, memchr_unbounded_count) {
+  unsigned char bytes[] = {'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'};
+
+  ASSERT_EQ(8, find_byte(bytes, 'i', SIZE_MAX));
+}
+
+UTEST(string_tests, memrchr_finds_the_last_one) {
+  char s[] = "abcab";
+  char high[] = "\x80z";
+
+  ASSERT_EQ(3, copied_to(sut_memrchr(s, 'a', 5), s));
+  ASSERT_EQ(0, copied_to(sut_memrchr(s, 'a', 3), s));
+  ASSERT_EQ(0, copied_to(sut_memrchr(s, 'a', 1), s));
+  ASSERT_EQ(5, copied_to(sut_memrchr(s, 0, 6), s));
+  ASSERT_EQ(-1, copied_to(sut_memrchr(s, 'z', 5), s));
+  ASSERT_EQ(-1, copied_to(sut_memrchr(s, 'a', 0), s));
+  ASSERT_EQ(-1, copied_to(sut_memrchr(nullptr, 'a', 0), s));
+  /* C is converted to unsigned char */
+  ASSERT_EQ(0, copied_to(sut_memrchr(high, -128, 2), high));
+  ASSERT_EQ(1, copied_to(sut_memrchr(s, 'b' + 256, 2), s));
+}
+
+UTEST(string_tests, memccpy_stops_after_the_byte) {
+  char dst[8] = "#######";
+
+  ASSERT_EQ(3, copied_to(sut_memccpy(dst, "abcdef", 'c', 6), dst));
+  ASSERT_EQ(0, memcmp(dst, "abc####", 8));
+  ASSERT_TRUE(sut_memccpy(dst, "xy", 'z', 2) == nullptr);
+  ASSERT_EQ(0, memcmp(dst, "xyc####", 8));
+  ASSERT_TRUE(sut_memccpy(dst, "q", 'q', 0) == nullptr);
+  ASSERT_EQ(0, memcmp(dst, "xyc####", 8));
+}
+
+UTEST(string_tests, memcmp_is_unsigned) {
+  const unsigned char high[] = {1, 0x80};
+  const unsigned char low[] = {1, 0x7f};
+
+  ASSERT_GT(sut_memcmp(high, low, 2), 0);
+  ASSERT_LT(sut_memcmp(low, high, 2), 0);
+  ASSERT_EQ(0, sut_memcmp(high, low, 1));
+  ASSERT_EQ(0, sut_memcmp(high, low, 0));
+}
+
+UTEST(string_tests, strlen_and_strnlen) {
+  ASSERT_EQ(0u, sut_strlen(""));
+  ASSERT_EQ(3u, sut_strlen("abc"));
+  ASSERT_EQ(0u, sut_strnlen("abc", 0));
+  ASSERT_EQ(2u, sut_strnlen("abc", 2));
+  ASSERT_EQ(3u, sut_strnlen("abc", 3));
+  ASSERT_EQ(3u, sut_strnlen("abc", 100));
+}
+
+UTEST(string_tests, strcpy_copies_the_terminator) {
+  char dst[8] = "#######";
+
+  ASSERT_EQ(0, at(sut_strcpy(dst, "ab"), dst));
+  ASSERT_EQ(0, memcmp(dst, "ab\0####", 8));
+}
+
+UTEST(string_tests, strcmp_compares_unsigned_bytes) {
+  ASSERT_EQ(0, sut_strcmp("", ""));
+  ASSERT_EQ(0, sut_strcmp("abc", "abc"));
+  ASSERT_LT(sut_strcmp("ab", "abc"), 0);
+  ASSERT_GT(sut_strcmp("abc", "ab"), 0);
+  ASSERT_GT(sut_strcmp("\x80", "\x7f"), 0);
+}
+
+UTEST(string_tests, strncmp_stops_at_n_or_the_terminator) {
+  ASSERT_EQ(0, sut_strncmp("abc", "xyz", 0));
+  ASSERT_EQ(0, sut_strncmp("abc", "abd", 2));
+  ASSERT_LT(sut_strncmp("abc", "abd", 3), 0);
+  ASSERT_EQ(0, sut_strncmp("ab\0x", "ab\0y", 4));
+  ASSERT_LT(sut_strncmp("ab", "abc", 3), 0);
+  ASSERT_GT(sut_strncmp("\x80", "\x7f", 1), 0);
+}
+
+UTEST(string_tests, strrchr_finds_the_last_one_and_the_terminator) {
+  char s[] = "abcab";
+
+  ASSERT_EQ(3, at(sut_strrchr(s, 'a'), s));
+  ASSERT_EQ(2, at(sut_strrchr(s, 'c'), s));
+  ASSERT_EQ(-1, at(sut_strrchr(s, 'z'), s));
+  ASSERT_EQ(5, at(sut_strrchr(s, 0), s));
+}
+
+UTEST(string_tests, strpbrk) {
+  char s[] = "hello";
+
+  ASSERT_EQ(2, at(sut_strpbrk(s, "ol"), s));
+  ASSERT_EQ(-1, at(sut_strpbrk(s, "xyz"), s));
+  ASSERT_EQ(-1, at(sut_strpbrk(s, ""), s));
+}
+
+UTEST(string_tests, strndup_copies_at_most_n) {
+  char *?owned p = sut_strndup("abcdef", 3);
+  defer sut_free(p);
+  char *?owned q = sut_strndup("ab", 10);
+  defer sut_free(q);
+  if (p == nullptr || q == nullptr) {
+    ASSERT_TRUE(false);
+  } else {
+    char *a = borrow(p);
+    char *b = borrow(q);
+    ASSERT_STREQ("abc", a);
+    ASSERT_STREQ("ab", b);
+  }
+}
+
+UTEST(string_tests, strerror_names_known_numbers) {
+  ASSERT_STREQ("Success", sut_strerror(0));
+  ASSERT_STREQ("No such file or directory", sut_strerror(2));
+  ASSERT_STREQ("Unknown error", sut_strerror(-1));
+  ASSERT_STREQ("Unknown error", sut_strerror(9999));
+  /* past ERANGE too: libc's ENOSYS, ENOTEMPTY, ETIMEDOUT, ENOTRECOVERABLE */
+  ASSERT_STREQ("Function not implemented", sut_strerror(LIBC_ENOSYS));
+  ASSERT_STREQ("Directory not empty", sut_strerror(39));
+  ASSERT_STREQ("Connection timed out", sut_strerror(110));
+  ASSERT_STREQ("State not recoverable", sut_strerror(131));
+  /* every number libc's <errno.h> defines has a message of its own */
+  static const int defined[] = {
+      1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15, 16, 17,
+      18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34,
+      35, 36, 37, 38, 39, 40, 42, 43, 60, 61, 62, 63, 67, 71, 72, 74, 75,
+      84, 88, 89, 90, 91, 92, 93, 95, 97, 98, 99, 100, 101, 102, 103, 104,
+      105, 106, 107, 110, 111, 112, 113, 114, 115, 116, 122, 123, 124, 125,
+      130, 131};
+  for (size_t i = 0; i < sizeof defined / sizeof defined[0]; i++)
+    ASSERT_STRNE("Unknown error", sut_strerror(defined[i]));
+}
+
+UTEST(string_tests, stubs_of_search_and_names_are_not_written) {
+  char hay[] = "abc";
+  char buf[4] = "###";
+
+  sut_errno = 0;
+  ASSERT_TRUE(sut_memmem(hay, 3, "b", 1) == nullptr);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_strsignal(9) == nullptr);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_strerror_l(1, 255) == nullptr);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  /* strerror_r returns its error and leaves errno and the buffer alone */
+  sut_errno = 0;
+  ASSERT_EQ(LIBC_ENOSYS, sut_strerror_r(1, buf, sizeof buf));
+  ASSERT_EQ(0, sut_errno);
+  ASSERT_STREQ("###", buf);
+}
+
+UTEST(string_tests, stubs_of_collation_are_not_written) {
+  char buf[4] = "###";
+
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_strcoll("a", "b"));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_EQ(-1, sut_strcoll_l("a", "b", 255));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_strxfrm(buf, "ab", sizeof buf) == SIZE_MAX);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_strxfrm_l(buf, "ab", sizeof buf, 255) ==
+              SIZE_MAX);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  ASSERT_STREQ("###", buf);
+}

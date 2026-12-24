@@ -1,0 +1,12 @@
+# <grp.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/grp.h.html
+struct group
+gid_t
+size_t
+endgrent                        # [XSI]
+getgrent                        # [XSI]
+getgrgid
+getgrgid_r
+getgrnam
+getgrnam_r
+setgrent                        # [XSI]

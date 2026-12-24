@@ -1,0 +1,48 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// *printf formatting: Copyright (C) 2020 Marcel Rodrigues (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module stdio;
+
+/* <stdio.h>, an umbrella module: it re-exports, by name, what POSIX.1-2024
+ * puts in <stdio.h> from the parts that define it (stdio/), and its C header,
+ * include/stdio.h, written by `make headers`, holds them.  What is not written
+ * yet is a stub marked @unimplemented (each call warns,
+ * -Wunimplemented-call): no stream locks, no pipes to commands, no temporary
+ * files, no growing memory streams.  What no standard puts there stays in its
+ * part's `export private` block.
+ *
+ * Beyond POSIX, kept because programs here use them: P_tmpdir, renameat2 and
+ * the RENAME_* flags.
+ *
+ * A module below <stdio.h> imports the part it needs instead of the
+ * umbrella. */
+
+export public {
+  /* NULL and size_t */
+  import stddef;
+  import stdarg: va_list;
+  import sys.types: off_t, ssize_t;
+  import sys._stdio: EOF, BUFSIZ;
+  import stdio.file: FILE, fpos_t, stdin, stdout, stderr, SEEK_SET, SEEK_CUR,
+                     SEEK_END, _IONBF, _IOLBF, _IOFBF, FILENAME_MAX, FOPEN_MAX,
+                     __STDC_VERSION_STDIO_H__;
+  import stdio.access: fclose, fopen, freopen, fdopen, fmemopen, open_memstream,
+                       popen, pclose, tmpfile, fflush, setvbuf, fseek, fseeko,
+                       ftell, ftello, rewind, fgetpos, fsetpos, ferror,
+                       clearerr, fileno, setbuf;
+  import stdio.scanf: fgetc, getc, getchar, ungetc, fgets, fread, feof,
+                      getdelim, getline, scanf, fscanf, sscanf, vscanf,
+                      vfscanf, vsscanf;
+  import stdio.print: fputc, putc, putchar, fputs, puts, fwrite, perror,
+                      printf, vprintf, fprintf, vfprintf, sprintf, vsprintf,
+                      snprintf, vsnprintf, dprintf, vdprintf, asprintf,
+                      vasprintf, _PRINTF_NAN_LEN_MAX;
+  import stdio.lock: flockfile, ftrylockfile, funlockfile, getc_unlocked,
+                     getchar_unlocked, putc_unlocked, putchar_unlocked;
+  import stdio.fs: remove, rename, renameat, renameat2, tmpnam, ctermid,
+                   L_tmpnam, TMP_MAX, L_ctermid, P_tmpdir, RENAME_NOREPLACE,
+                   RENAME_EXCHANGE, RENAME_WHITEOUT;
+}

@@ -1,0 +1,100 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module uchar;
+
+/* <uchar.h> (C23 7.30, POSIX.1-2024): UTF-8, UTF-16 and UTF-32 characters.
+ * None of the conversions is written yet (<wchar.h> converts wchar_t): each is a
+ * stub marked @unimplemented that fails with (size_t)-1 and ENOSYS. */
+
+export public {
+  import stddef: size_t;
+  import wchar.types: mbstate_t;
+
+  typedef unsigned char char8_t;
+  /* <stdint.h>'s uint_least16_t and uint_least32_t, without its names */
+  typedef __UINT_LEAST16_TYPE__ char16_t;
+  typedef __UINT_LEAST32_TYPE__ char32_t;
+
+  constexpr long __STDC_VERSION_UCHAR_H__ = 202311L;
+
+  /* --- UTF-8 --- */
+  @unimplemented("char8_t conversions are not written yet")
+  size_t mbrtoc8(?out char8_t *?pc8, char s[?n], size_t n,
+                 inout mbstate_t *?ps);
+  @unimplemented("char8_t conversions are not written yet")
+  size_t c8rtomb(?out char *?s, char8_t c8, inout mbstate_t *?ps);
+
+  /* --- UTF-16 --- */
+  @unimplemented("char16_t conversions are not written yet")
+  size_t mbrtoc16(?out char16_t *?pc16, char s[?n], size_t n,
+                  inout mbstate_t *?ps);
+  @unimplemented("char16_t conversions are not written yet")
+  size_t c16rtomb(?out char *?s, char16_t c16, inout mbstate_t *?ps);
+
+  /* --- UTF-32 --- */
+  @unimplemented("char32_t conversions are not written yet")
+  size_t mbrtoc32(?out char32_t *?pc32, char s[?n], size_t n,
+                  inout mbstate_t *?ps);
+  @unimplemented("char32_t conversions are not written yet")
+  size_t c32rtomb(?out char *?s, char32_t c32, inout mbstate_t *?ps);
+}
+
+import errno: errno, ENOSYS;
+import stdint: SIZE_MAX;
+
+size_t mbrtoc8(?out char8_t *?pc8, char s[?n], size_t n,
+               inout mbstate_t *?ps) {
+  unused(pc8, s, n, ps);
+  errno = ENOSYS;
+  return SIZE_MAX; /* (size_t)-1 */
+}
+
+size_t c8rtomb(?out char *?s, char8_t c8, inout mbstate_t *?ps) {
+  unused(s, c8, ps);
+  errno = ENOSYS;
+  return SIZE_MAX; /* (size_t)-1 */
+}
+
+size_t mbrtoc16(?out char16_t *?pc16, char s[?n], size_t n,
+                inout mbstate_t *?ps) {
+  unused(pc16, s, n, ps);
+  errno = ENOSYS;
+  return SIZE_MAX; /* (size_t)-1 */
+}
+
+size_t c16rtomb(?out char *?s, char16_t c16, inout mbstate_t *?ps) {
+  unused(s, c16, ps);
+  errno = ENOSYS;
+  return SIZE_MAX; /* (size_t)-1 */
+}
+
+size_t mbrtoc32(?out char32_t *?pc32, char s[?n], size_t n,
+                inout mbstate_t *?ps) {
+  unused(pc32, s, n, ps);
+  errno = ENOSYS;
+  return SIZE_MAX; /* (size_t)-1 */
+}
+
+size_t c32rtomb(?out char *?s, char32_t c32, inout mbstate_t *?ps) {
+  unused(s, c32, ps);
+  errno = ENOSYS;
+  return SIZE_MAX; /* (size_t)-1 */
+}

@@ -1,0 +1,306 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module string.error;
+
+/* The error and signal messages of <string.h> (POSIX.1-2024).  A part of the
+ * `string` umbrella (string.yc), whose C header holds it. */
+
+export public {
+  import stddef: size_t;
+  import locale: locale_t;
+
+  /* a fixed message, "Unknown error" for an unknown number */
+  char *borrows(static) strerror(int errnum);
+  @unimplemented("only the C locale: use strerror")
+  char *?borrows(static) strerror_l(int errnum, locale_t locale);
+  @unimplemented("not written: use strerror")
+  int strerror_r(int errnum, ?out char buf[buflen], size_t buflen);
+  @unimplemented("signal names are not written")
+  char *?borrows(static) strsignal(int signum);
+}
+
+import errno *;
+
+char *borrows(static) strerror(int errnum) {
+  const char *msg;
+  switch (errnum) {
+  case 0:
+    msg = "Success";
+    break;
+  case EPERM:
+    msg = "Operation not permitted";
+    break;
+  case ENOENT:
+    msg = "No such file or directory";
+    break;
+  case ESRCH:
+    msg = "No such process";
+    break;
+  case EINTR:
+    msg = "Interrupted system call";
+    break;
+  case EIO:
+    msg = "I/O error";
+    break;
+  case ENXIO:
+    msg = "No such device or address";
+    break;
+  case E2BIG:
+    msg = "Argument list too long";
+    break;
+  case ENOEXEC:
+    msg = "Exec format error";
+    break;
+  case EBADF:
+    msg = "Bad file number";
+    break;
+  case ECHILD:
+    msg = "No child processes";
+    break;
+  case EAGAIN:
+    msg = "Try again";
+    break;
+  case ENOMEM:
+    msg = "Out of memory";
+    break;
+  case EACCES:
+    msg = "Permission denied";
+    break;
+  case EFAULT:
+    msg = "Bad address";
+    break;
+  case ENOTBLK:
+    msg = "Block device required";
+    break;
+  case EBUSY:
+    msg = "Device or resource busy";
+    break;
+  case EEXIST:
+    msg = "File exists";
+    break;
+  case EXDEV:
+    msg = "Cross-device link";
+    break;
+  case ENODEV:
+    msg = "No such device";
+    break;
+  case ENOTDIR:
+    msg = "Not a directory";
+    break;
+  case EISDIR:
+    msg = "Is a directory";
+    break;
+  case EINVAL:
+    msg = "Invalid argument";
+    break;
+  case ENFILE:
+    msg = "File table overflow";
+    break;
+  case EMFILE:
+    msg = "Too many open files";
+    break;
+  case ENOTTY:
+    msg = "Not a typewriter";
+    break;
+  case ETXTBSY:
+    msg = "Text file busy";
+    break;
+  case EFBIG:
+    msg = "File too large";
+    break;
+  case ENOSPC:
+    msg = "No space left on device";
+    break;
+  case ESPIPE:
+    msg = "Illegal seek";
+    break;
+  case EROFS:
+    msg = "Read-only file system";
+    break;
+  case EMLINK:
+    msg = "Too many links";
+    break;
+  case EPIPE:
+    msg = "Broken pipe";
+    break;
+  case EDOM:
+    msg = "Math argument out of domain of func";
+    break;
+  case ERANGE:
+    msg = "Math result not representable";
+    break;
+  case ELOOP:
+    msg = "Too many symbolic links encountered";
+    break;
+  case EDEADLK:
+    msg = "Resource deadlock would occur";
+    break;
+  case ENAMETOOLONG:
+    msg = "File name too long";
+    break;
+  case ENOLCK:
+    msg = "No record locks available";
+    break;
+  case ENOSYS:
+    msg = "Function not implemented";
+    break;
+  case ENOTEMPTY:
+    msg = "Directory not empty";
+    break;
+  case ENOMSG:
+    msg = "No message of desired type";
+    break;
+  case EIDRM:
+    msg = "Identifier removed";
+    break;
+  case ENOSTR:
+    msg = "Device not a stream";
+    break;
+  case ENODATA:
+    msg = "No data available";
+    break;
+  case ETIME:
+    msg = "Timer expired";
+    break;
+  case ENOSR:
+    msg = "Out of streams resources";
+    break;
+  case ENOLINK:
+    msg = "Link has been severed";
+    break;
+  case EPROTO:
+    msg = "Protocol error";
+    break;
+  case EMULTIHOP:
+    msg = "Multihop attempted";
+    break;
+  case EBADMSG:
+    msg = "Not a data message";
+    break;
+  case EOVERFLOW:
+    msg = "Value too large for defined data type";
+    break;
+  case EILSEQ:
+    msg = "Illegal byte sequence";
+    break;
+  case ENOTSOCK:
+    msg = "Socket operation on non-socket";
+    break;
+  case EDESTADDRREQ:
+    msg = "Destination address required";
+    break;
+  case EMSGSIZE:
+    msg = "Message too long";
+    break;
+  case EPROTOTYPE:
+    msg = "Protocol wrong type for socket";
+    break;
+  case ENOPROTOOPT:
+    msg = "Protocol not available";
+    break;
+  case EPROTONOSUPPORT:
+    msg = "Protocol not supported";
+    break;
+  case ENOTSUP:
+    msg = "Operation not supported";
+    break;
+  case EAFNOSUPPORT:
+    msg = "Address family not supported by protocol";
+    break;
+  case EADDRINUSE:
+    msg = "Address already in use";
+    break;
+  case EADDRNOTAVAIL:
+    msg = "Cannot assign requested address";
+    break;
+  case ENETDOWN:
+    msg = "Network is down";
+    break;
+  case ENETUNREACH:
+    msg = "Network is unreachable";
+    break;
+  case ENETRESET:
+    msg = "Network dropped connection on reset";
+    break;
+  case ECONNABORTED:
+    msg = "Software caused connection abort";
+    break;
+  case ECONNRESET:
+    msg = "Connection reset by peer";
+    break;
+  case ENOBUFS:
+    msg = "No buffer space available";
+    break;
+  case EISCONN:
+    msg = "Transport endpoint is already connected";
+    break;
+  case ENOTCONN:
+    msg = "Transport endpoint is not connected";
+    break;
+  case ETIMEDOUT:
+    msg = "Connection timed out";
+    break;
+  case ECONNREFUSED:
+    msg = "Connection refused";
+    break;
+  case EHOSTDOWN:
+    msg = "Host is down";
+    break;
+  case EHOSTUNREACH:
+    msg = "No route to host";
+    break;
+  case EALREADY:
+    msg = "Operation already in progress";
+    break;
+  case EINPROGRESS:
+    msg = "Operation now in progress";
+    break;
+  case ESTALE:
+    msg = "Stale file handle";
+    break;
+  case EDQUOT:
+    msg = "Quota exceeded";
+    break;
+  case ENOMEDIUM:
+    msg = "No medium found";
+    break;
+  case EMEDIUMTYPE:
+    msg = "Wrong medium type";
+    break;
+  case ECANCELED:
+    msg = "Operation canceled";
+    break;
+  case EOWNERDEAD:
+    msg = "Owner died";
+    break;
+  case ENOTRECOVERABLE:
+    msg = "State not recoverable";
+    break;
+  default:
+    msg = "Unknown error";
+    break;
+  }
+  /* POSIX keeps strerror's type char * for an interface that predates const:
+     the messages are string literals in flash and stay read-only. */
+  return unsafe_cast<ptr(char *), const>(msg);
+}
+
+char *?borrows(static) strerror_l(int errnum, locale_t locale) {
+  unused(errnum, locale);
+  errno = ENOSYS;
+  return nullptr;
+}
+
+int strerror_r(int errnum, ?out char buf[buflen], size_t buflen) {
+  unused(errnum, buf, buflen);
+  return ENOSYS;
+}
+
+char *?borrows(static) strsignal(int signum) {
+  unused(signum);
+  errno = ENOSYS;
+  return nullptr;
+}

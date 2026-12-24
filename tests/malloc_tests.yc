@@ -1,0 +1,1341 @@
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+#define _GNU_SOURCE
+
+#include "utest.h"
+
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+
+/*
+ * stdlib/malloc.yc is included directly so the tests can reach its internals (msize,
+ * the pools, the bins).  Both are yasc, built in tcc's safe default like the
+ * other tests of libc's yasc sources (only on QEMU: gcc cannot build them).
+ *
+ * The entry points are renamed (test_malloc, ...), so they do not collide with
+ * the harness's libc; the deallocator of what test_malloc returns is
+ * test_free.  fprintf is silenced.
+ *
+ * Two habits the checks ask for:
+ *   - every block is released by a `defer test_free(p)` right where it is
+ *     allocated, so an ASSERT that fails (and returns) leaks nothing; a test
+ *     that frees one itself sets it to nullptr after.  `defer
+ *     reset_allocator_state()` comes first, so it runs after them;
+ *   - values computed with yasc words (cast<>, borrow) go into locals or the
+ *     helpers below before an ASSERT: utest's macros are regular C, and so are
+ *     their arguments.
+ */
+
+/*
+ * mmap/munmap counting shims.
+ *
+ * The production allocator carries no profiling counters (they were removed
+ * to keep per-process .bss at zero on the embedded target). Several tests
+ * still need the "no new mmap happened" signal — i.e. that a request was
+ * served from the pool free list rather than by mapping a fresh pool. We get
+ * that without touching stdlib/malloc.yc by counting the real mmap/munmap calls it
+ * makes. The wrappers are defined *before* the macros so their own bodies
+ * still reach the genuine libc mmap/munmap.  What they return stays as
+ * unchecked as mmap's: stdlib/malloc.yc's unsafe() vouches for it either way.
+ */
+static int prof_mmap_calls;
+static int prof_munmap_calls;
+/* Address space to leave unmapped after each new mapping, so that a pool can
+   grow into it the way it does on the device, whose page allocator places a
+   mapping at the lowest free run -- on the host, what follows a mapping is
+   usually the previous one. */
+static int mmap_room;
+/* The page pool is full: every new mapping fails. */
+static int mmap_fails;
+static inout void *?borrows(static) counting_mmap(inout void *?addr, int len, int prot, int flags, int fd, int off) {
+  prof_mmap_calls++;
+  if (mmap_fails)
+    return unsafe(MAP_FAILED);
+  if (mmap_room != 0 && !addr) {
+    const int mapped = (len + 4095) & ~4095;
+    char *?m = unsafe(mmap(nullptr, mapped + mmap_room, prot, flags, fd, off));
+    if (m && m != MAP_FAILED)
+      @discard(munmap(m + mapped, mmap_room));
+    return m;
+  }
+  return unsafe(mmap(addr, len, prot, flags, fd, off));
+}
+static int counting_munmap(inout void *?addr, int len) {
+  prof_munmap_calls++;
+  return munmap(addr, len);
+}
+/* mremap, or a kernel that cannot resize a mapping (the device's could only
+   extend one until it learned to shrink one too). */
+static int prof_mremap_calls;
+static int mremap_refuses;
+static int mremap_refuses_growth; /* the pages after the mapping are taken */
+static inout void *?borrows(static) counting_mremap(inout void *addr, int old_len, int new_len, int flags) {
+  prof_mremap_calls++;
+  if (mremap_refuses || (mremap_refuses_growth && new_len > old_len))
+    return unsafe(MAP_FAILED);
+  return unsafe(mremap(addr, old_len, new_len, flags));
+}
+
+/* stdlib/malloc.yc's entry points under the test's names (the harness's headers
+   declare its own libc's) */
+void test_free(drop void *?owned v);
+void *?owned(test_free) test_malloc(size_t n);
+void *?owned(test_free) test_calloc(size_t n, size_t sz);
+void *?@(owned(test_free), takes(v)) test_realloc(void *?owned v, size_t sz);
+void *?owned(test_free) memalign(size_t alignment, size_t size);
+size_t malloc_usable_size(void *?v);
+
+#define fprintf(...) (0)
+#define malloc test_malloc
+#define free test_free
+#define calloc test_calloc
+#define realloc test_realloc
+#define mmap(a, l, p, f, fd, o) counting_mmap((a), (l), (p), (f), (fd), (o))
+#define munmap(a, l) counting_munmap((a), (l))
+#define mremap(a, o, n, f) counting_mremap((a), (o), (n), (f))
+#define MALLOC_INCLUDED_AS_SOURCE 1 /* the allocator, not the module */
+/* Its internals are private to the module; as plain source they are globals
+   with no prototype. */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wmissing-prototypes"
+#include "../stdlib/malloc.yc"
+#pragma GCC diagnostic pop
+#undef fprintf
+#undef malloc
+#undef free
+#undef calloc
+#undef realloc
+#undef mmap
+#undef munmap
+#undef mremap
+
+/* What test_malloc hands out: bytes, test_free's to release. */
+typedef unsigned char *?owned(test_free) blk;
+
+/* A block's address, to compare with after the block was freed or moved. */
+static uintptr_t at(void *?p) {
+  return cast<addr(uintptr_t)>(p);
+}
+
+/* The header below a block malloc handed out (small and large alike). */
+static struct mhdr *view hdr_of(void *p) {
+  return cast<ptr(const struct mhdr *)>(p) - 1;
+}
+
+static int moff_of(void *p) {
+  return hdr_of(p)->moff;
+}
+
+/* A large block's mapped length, from its header. */
+static long mapped_of(void *p) {
+  return (cast<ptr(const struct large_hdr *)>(p) - 1)->u.mapped;
+}
+
+/* The byte offset of P from BASE (both in one mapping); -1 for no P. */
+static long off_in(void *?p, void *base) {
+  if (!p)
+    return -1;
+  return cast<ptr(const char *)>(p) - cast<ptr(const char *)>(base);
+}
+
+/* [P, P + N) lies inside [BASE, BASE + LEN). */
+static int inside(void *?p, int n, void *base, int len) {
+  const long off = off_in(p, base);
+  return off >= 0 && off + n <= len;
+}
+
+static int pool_len(void) {
+  return pool ? pool->len : -1;
+}
+
+static int old_pool_len(void) {
+  return old_pools ? old_pools->len : -1;
+}
+
+/* Count entries in a pool's free list. The allocator no longer exposes a
+   helper for this, so walk the singly-linked list of free_node directly. */
+static int freelist_count(struct mset *?m) {
+  int count = 0;
+  if (!m)
+    return 0;
+  for (struct free_node *?fn = m->freelist; fn; fn = fn->next)
+    count++;
+  return count;
+}
+
+static void reset_allocator_state(void) {
+  struct mset *?op = old_pools;
+  while (op) {
+    old_pools = op->next_pool;
+    @discard(counting_munmap(op, op->len));
+    op = old_pools;
+  }
+  struct mset *?spare = pool1;
+  if (spare) {
+    @discard(counting_munmap(spare, spare->len));
+    pool1 = nullptr;
+  }
+  struct mset *?cur = pool;
+  if (cur) {
+    @discard(counting_munmap(cur, cur->len));
+    pool = nullptr;
+  }
+  /* Pools cascade, so the class the previous test left behind would otherwise
+     leak into the next one and change which path an allocation takes. */
+  for (int i = 0; i < LARGE_CACHE_SLOTS; i++) {
+    void *?base = large_cache[i].base;
+    if (base) {
+      @discard(counting_munmap(base, cast<int(int)>(large_cache[i].mapped)));
+      large_cache[i].base = nullptr;
+    }
+  }
+  large_cache_bytes = 0;
+  /* The bins point into the pools just unmapped. */
+  for (int i = 0; i < NBINS; i++)
+    bins[i] = nullptr;
+  @discard(memset(binmap, 0, sizeof binmap));
+  if (retired) {
+    const int bytes = (cap_retired * cast<int(int)>(sizeof(*retired)) + PGMASK) & ~PGMASK;
+    void *old = unsafe(block_back(move(retired)));
+    @discard(counting_munmap(old, bytes));
+  }
+  retired = nullptr;
+  nbinned_pools = cap_retired = 0;
+  pool_len_next = MSETLEN_MIN;
+  large_allocs = 0;
+  prof_mmap_calls = 0;
+  prof_munmap_calls = 0;
+  mmap_room = 0;
+  mmap_fails = 0;
+  mremap_refuses_growth = 0;
+}
+
+/* Drive the class up: forty requests over the starting threshold. */
+static void widen_the_class(void) {
+  blk warm[40] = {};
+  for (int i = 0; i < 40; i++)
+    warm[i] = test_malloc(MSETMAX_MIN + 16);
+  for (int i = 0; i < 40; i++)
+    test_free(warm[i]);
+}
+
+/* ---- out of memory ---- */
+
+/* A failed allocation says why: callers (a Zig program's opendir among them)
+   report errno, and 0 reads as "unexpected" instead of "out of memory". */
+UTEST(malloc_tests, failure_sets_enomem) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+  mmap_fails = 1;
+  errno = 0;
+  blk none = test_malloc(64); /* no pool yet */
+  defer test_free(none);
+  ASSERT_TRUE(none == nullptr);
+  ASSERT_EQ(errno, ENOMEM);
+  errno = 0;
+  blk big = test_malloc(1 << 20); /* a mapping of its own */
+  defer test_free(big);
+  ASSERT_TRUE(big == nullptr);
+  ASSERT_EQ(errno, ENOMEM);
+  mmap_fails = 0;
+  blk p = test_malloc(64);
+  defer test_free(p);
+  ASSERT_TRUE(p != nullptr);
+  mmap_fails = 1;
+  errno = 0;
+  blk q = test_realloc(move(p), 1 << 20);
+  const int err = errno;
+  mmap_fails = 0;
+  if (!q) {
+    /* failed: p is still ours (and its defer frees it) */
+    ASSERT_EQ(err, ENOMEM);
+    return;
+  }
+  p = nullptr;
+  test_free(q);
+  ASSERT_TRUE(0); /* the realloc must fail */
+}
+
+UTEST(malloc_tests, calloc_overflow_sets_enomem) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+  errno = 0;
+  blk p = test_calloc(SIZE_MAX / 2, 4);
+  defer test_free(p);
+  ASSERT_TRUE(p == nullptr);
+  ASSERT_EQ(errno, ENOMEM);
+}
+
+/* ---- msize correctness ---- */
+
+UTEST(malloc_tests, msize_large_alloc_returns_user_size) {
+  /* Large alloc (>= MSETMAX=4096) uses mmap with a header page.
+     msize() must return the *user* size, not size+PGSIZE. */
+  blk p = test_malloc(8136);
+  defer test_free(p);
+  ASSERT_TRUE(p != nullptr);
+  ASSERT_EQ(msize(p), 8136);
+}
+
+UTEST(malloc_tests, msize_large_alloc_exact_page) {
+  blk p = test_malloc(4096);
+  defer test_free(p);
+  ASSERT_TRUE(p != nullptr);
+  ASSERT_EQ(msize(p), 4096);
+}
+
+UTEST(malloc_tests, msize_large_alloc_multi_page) {
+  blk p = test_malloc(16384);
+  defer test_free(p);
+  ASSERT_TRUE(p != nullptr);
+  ASSERT_EQ(msize(p), 16384);
+}
+
+UTEST(malloc_tests, msize_small_alloc) {
+  blk p = test_malloc(128);
+  defer test_free(p);
+  ASSERT_TRUE(p != nullptr);
+  ASSERT_EQ(msize(p), 128);
+}
+
+/* ---- realloc data preservation ---- */
+
+UTEST(malloc_tests, realloc_shrink_preserves_prefix) {
+  /* Allocate a large buffer, fill it, shrink via realloc.
+     Only the first new_size bytes must be copied. */
+  blk p = test_malloc(8192);
+  defer test_free(p);
+  ASSERT_TRUE(p != nullptr);
+  for (int i = 0; i < 8192; i++)
+    p[i] = cast<trunc(unsigned char)>(i);
+
+  blk q = test_realloc(move(p), 100);
+  ASSERT_TRUE(q != nullptr);
+  p = nullptr;
+  defer test_free(q);
+
+  for (int i = 0; i < 100; i++)
+    ASSERT_EQ(q[i], i & 0xff);
+}
+
+UTEST(malloc_tests, realloc_grow_preserves_data) {
+  blk p = test_malloc(5000);
+  defer test_free(p);
+  ASSERT_TRUE(p != nullptr);
+  @discard(memset(borrow(p), 'X', 5000));
+
+  blk q = test_realloc(move(p), 10000);
+  ASSERT_TRUE(q != nullptr);
+  p = nullptr;
+  defer test_free(q);
+
+  for (int i = 0; i < 5000; i++)
+    ASSERT_EQ(q[i], 'X');
+}
+
+UTEST(malloc_tests, realloc_large_to_small_no_overflow) {
+  /* Exact scenario that caused the heap corruption:
+     malloc(8136) → stored_len = 12232, then realloc to < 4096.
+     Old msize() returned 12232 instead of 8136,
+     and old realloc() copied msize() bytes unconditionally. */
+  blk p = test_malloc(8136);
+  defer test_free(p);
+  ASSERT_TRUE(p != nullptr);
+  @discard(memset(borrow(p), 0x42, 8136));
+
+  blk q = test_realloc(move(p), 256);
+  ASSERT_TRUE(q != nullptr);
+  p = nullptr;
+  defer test_free(q);
+
+  for (int i = 0; i < 256; i++)
+    ASSERT_EQ(q[i], 0x42);
+}
+
+/* ---- realloc shrink gives memory back ---- */
+
+UTEST(malloc_tests, realloc_shrink_pool_block_frees_its_tail) {
+  /* Trimming a pool block puts the bytes it no longer needs on the free list,
+     where the next allocation that fits can have them. */
+  reset_allocator_state();
+  defer reset_allocator_state();
+  blk p = test_malloc(512);
+  defer test_free(p);
+  ASSERT_TRUE(p != nullptr);
+  blk guard = test_malloc(64); /* keep the tail off the bump pointer */
+  defer test_free(guard);
+  ASSERT_TRUE(guard != nullptr);
+  @discard(memset(borrow(p), 0x5a, 512));
+
+  const uintptr_t p_at = at(p);
+  blk q = test_realloc(move(p), 64);
+  ASSERT_TRUE(q != nullptr);
+  p = nullptr;
+  defer test_free(q);
+  ASSERT_TRUE(at(q) == p_at);
+  ASSERT_EQ(msize(q), 64);
+  for (int i = 0; i < 64; i++)
+    ASSERT_EQ(q[i], 0x5a);
+
+  blk r = test_malloc(200);
+  defer test_free(r);
+  ASSERT_TRUE(at(r) > at(q) && inside(r, 1, q, 512));
+}
+
+UTEST(malloc_tests, realloc_shrink_too_small_to_split_keeps_block_size) {
+  /* A tail too small to be a block stays with the block (MOFF_SLACK8): the
+     size is the new one, and free() still gives back the whole block. */
+  reset_allocator_state();
+  defer reset_allocator_state();
+  blk p = test_malloc(100);
+  defer test_free(p);
+  blk barrier = test_malloc(8);
+  defer test_free(barrier);
+  ASSERT_TRUE(p != nullptr);
+  ASSERT_TRUE(barrier != nullptr);
+  const uintptr_t p_at = at(p);
+  blk q = test_realloc(move(p), 96);
+  ASSERT_TRUE(q != nullptr);
+  p = nullptr;
+  defer test_free(q);
+  ASSERT_TRUE(at(q) == p_at);
+  ASSERT_EQ(msize(q), 96);
+  test_free(q);
+  q = nullptr;
+  blk r = test_malloc(100);
+  defer test_free(r);
+  ASSERT_TRUE(at(r) == p_at);
+}
+
+UTEST(malloc_tests, realloc_shrink_mapping_gives_back_its_tail_in_place) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+  blk p = test_malloc(64 * 1024);
+  defer test_free(p);
+  ASSERT_TRUE(p != nullptr);
+  for (int i = 0; i < 64 * 1024; i++)
+    p[i] = cast<trunc(unsigned char)>(i * 7);
+
+  const int mmaps = prof_mmap_calls, mremaps = prof_mremap_calls;
+  const uintptr_t p_at = at(p);
+  blk q = test_realloc(move(p), 40 * 1024);
+  ASSERT_TRUE(q != nullptr);
+  p = nullptr;
+  defer test_free(q);
+  ASSERT_TRUE(at(q) == p_at);
+  ASSERT_EQ(prof_mmap_calls, mmaps);
+  ASSERT_EQ(prof_mremap_calls, mremaps + 1);
+  ASSERT_EQ(msize(q), 40 * 1024);
+  /* The header now records the shorter mapping, which free() unmaps. */
+  ASSERT_EQ(mapped_of(q), (40 * 1024 + LARGE_HDR + PGMASK) & ~PGMASK);
+  for (int i = 0; i < 40 * 1024; i++)
+    ASSERT_EQ(q[i], (i * 7) & 0xff);
+}
+
+UTEST(malloc_tests, realloc_shrink_mapping_moves_when_mremap_refuses) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+  blk p = test_malloc(64 * 1024);
+  defer test_free(p);
+  ASSERT_TRUE(p != nullptr);
+  for (int i = 0; i < 64 * 1024; i++)
+    p[i] = cast<trunc(unsigned char)>(i * 7);
+
+  mremap_refuses = 1;
+  const uintptr_t p_at = at(p);
+  blk q = test_realloc(move(p), 40 * 1024);
+  mremap_refuses = 0;
+  ASSERT_TRUE(q != nullptr);
+  p = nullptr;
+  defer test_free(q);
+  ASSERT_TRUE(at(q) != p_at);
+  ASSERT_EQ(msize(q), 40 * 1024);
+  for (int i = 0; i < 40 * 1024; i++)
+    ASSERT_EQ(q[i], (i * 7) & 0xff);
+}
+
+UTEST(malloc_tests, realloc_shrink_mapping_into_pool_range_moves) {
+  /* Small enough for a pool: moving it there frees the whole mapping, where
+     mremap could only cut it down to a page. */
+  reset_allocator_state();
+  defer reset_allocator_state();
+  blk p = test_malloc(64 * 1024);
+  defer test_free(p);
+  ASSERT_TRUE(p != nullptr);
+  @discard(memset(borrow(p), 0x3c, 512));
+  const int mremaps = prof_mremap_calls;
+  const uintptr_t p_at = at(p);
+  blk q = test_realloc(move(p), 512);
+  ASSERT_TRUE(q != nullptr);
+  p = nullptr;
+  defer test_free(q);
+  ASSERT_TRUE(at(q) != p_at);
+  ASSERT_EQ(prof_mremap_calls, mremaps);
+  for (int i = 0; i < 512; i++)
+    ASSERT_EQ(q[i], 0x3c);
+}
+
+UTEST(malloc_tests, realloc_shrink_mapping_stays_when_under_a_page) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+  blk p = test_malloc(64 * 1024);
+  defer test_free(p);
+  ASSERT_TRUE(p != nullptr);
+  /* 64 KiB plus the 16-byte header spills into a 17th page; so does this. */
+  const uintptr_t p_at = at(p);
+  blk q = test_realloc(move(p), 64 * 1024 - 8);
+  ASSERT_TRUE(q != nullptr);
+  p = nullptr;
+  defer test_free(q);
+  ASSERT_TRUE(at(q) == p_at);
+}
+
+UTEST(malloc_tests, realloc_null_acts_as_malloc) {
+  blk p = test_realloc(nullptr, 1000);
+  defer test_free(p);
+  ASSERT_TRUE(p != nullptr);
+}
+
+/* realloc(p, 0) keeps a block (an empty one): a null result would tell a
+   yasc caller (realloc takes(v)) that p is still its own. */
+UTEST(malloc_tests, realloc_to_zero_keeps_an_empty_block) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+  blk p = test_malloc(100);
+  defer test_free(p);
+  ASSERT_TRUE(p != nullptr);
+  blk q = test_realloc(move(p), 0);
+  ASSERT_TRUE(q != nullptr);
+  p = nullptr;
+  defer test_free(q);
+  ASSERT_EQ(msize(q), 0);
+
+  blk big = test_malloc(64 * 1024);
+  defer test_free(big);
+  ASSERT_TRUE(big != nullptr);
+  blk none = test_realloc(move(big), 0);
+  ASSERT_TRUE(none != nullptr);
+  big = nullptr;
+  defer test_free(none);
+  ASSERT_EQ(msize(none), 0);
+}
+
+/* ---- calloc ---- */
+
+UTEST(malloc_tests, calloc_returns_zeroed_memory) {
+  blk p = test_calloc(100, 1);
+  defer test_free(p);
+  ASSERT_TRUE(p != nullptr);
+  for (int i = 0; i < 100; i++)
+    ASSERT_EQ(p[i], 0);
+}
+
+/* ---- basic malloc/free round-trip ---- */
+
+UTEST(malloc_tests, malloc_free_large_roundtrip) {
+  blk p = test_malloc(8192);
+  defer test_free(p);
+  ASSERT_TRUE(p != nullptr);
+  /* writing to the full range must not fault */
+  @discard(memset(borrow(p), 0xAA, 8192));
+}
+
+UTEST(malloc_tests, malloc_free_small_roundtrip) {
+  blk p = test_malloc(64);
+  defer test_free(p);
+  ASSERT_TRUE(p != nullptr);
+  @discard(memset(borrow(p), 0xBB, 64));
+}
+
+UTEST(malloc_tests, small_alloc_never_returns_page_aligned_pointer) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+
+  blk filler = test_malloc(4072);
+  defer test_free(filler);
+  ASSERT_TRUE(filler != nullptr);
+
+  blk p = test_malloc(1);
+  defer test_free(p);
+  ASSERT_TRUE(p != nullptr);
+  ASSERT_NE(at(p) & PGMASK, 0u);
+}
+
+/* ---- free list coalescing ---- */
+
+UTEST(malloc_tests, freelist_coalesces_adjacent_blocks) {
+  /* Bug: without coalescing, freeing many small adjacent blocks produced a
+     free list full of tiny entries (16-24 bytes) that could never satisfy
+     larger allocations (88-144 bytes), causing pool-full → new mmap. */
+  reset_allocator_state();
+  defer reset_allocator_state();
+
+  /* Allocate many small blocks consecutively */
+#define NBLOCKS 40
+  blk ptrs[NBLOCKS] = {};
+  for (int i = 0; i < NBLOCKS; i++) {
+    ptrs[i] = test_malloc(16); /* alloc_size = 24 each */
+    ASSERT_TRUE(ptrs[i] != nullptr);
+  }
+  /* Pin some blocks so pool doesn't reach refs=0 */
+  blk pin = test_malloc(32);
+  defer test_free(pin);
+  ASSERT_TRUE(pin != nullptr);
+
+  /* Free all the small blocks — they should coalesce */
+  for (int i = 0; i < NBLOCKS; i++)
+    test_free(ptrs[i]);
+
+  /* The coalesced free space should serve a larger allocation
+     without needing the bump pointer */
+  const int initial_mmap_calls = prof_mmap_calls;
+  blk big = test_malloc(256);
+  defer test_free(big);
+  ASSERT_TRUE(big != nullptr);
+  /* No new mmap should have occurred — served from free list */
+  ASSERT_EQ(prof_mmap_calls, initial_mmap_calls);
+
+  @discard(memset(borrow(big), 0xCC, 256));
+#undef NBLOCKS
+}
+
+UTEST(malloc_tests, freelist_coalesces_with_both_neighbors) {
+  /* Free B, then A, then C where A-B-C are adjacent — should form one block */
+  reset_allocator_state();
+  defer reset_allocator_state();
+
+  blk a = test_malloc(32);
+  blk b = test_malloc(32);
+  blk c = test_malloc(32);
+  blk pin = test_malloc(16);
+  defer test_free(pin);
+  if (!(a && b && c && pin)) {
+    test_free(a);
+    test_free(b);
+    test_free(c);
+    ASSERT_TRUE(0);
+  }
+
+  /* Free middle, then left, then right */
+  test_free(b);
+  test_free(a);
+  test_free(c);
+
+  /* Coalesced block should serve a 128-byte alloc from free list */
+  const int initial_mmap_calls = prof_mmap_calls;
+  blk big = test_malloc(100);
+  defer test_free(big);
+  ASSERT_TRUE(big != nullptr);
+  ASSERT_EQ(prof_mmap_calls, initial_mmap_calls);
+
+  @discard(memset(borrow(big), 0xDD, 100));
+}
+
+/* ---- block splitting ---- */
+
+UTEST(malloc_tests, split_does_not_create_unusable_fragments) {
+  /* Bug: splitting with threshold sizeof(struct free_node)=8 created 8-byte
+     free list entries that could never be reused (min alloc_size=16).
+     Fix: only split when remainder >= 2*sizeof(struct mhdr) = 16. */
+  reset_allocator_state();
+  defer reset_allocator_state();
+
+  /* Allocate and free a 128-byte block */
+  blk p = test_malloc(128);
+  defer test_free(p);
+  ASSERT_TRUE(p != nullptr);
+  blk pin = test_malloc(16);
+  defer test_free(pin);
+  ASSERT_TRUE(pin != nullptr);
+  test_free(p);
+  p = nullptr;
+
+  /* Now allocate from the free list with a size that would leave a small
+     remainder. alloc_size for malloc(120) = 128 (120+8 aligned).
+     The freed block is 136 bytes (128+8 aligned). Remainder = 8.
+     With the fix, no split occurs — the 8 bytes stay as internal frag. */
+  blk q = test_malloc(120);
+  defer test_free(q);
+  ASSERT_TRUE(q != nullptr);
+  @discard(memset(borrow(q), 0xEE, 120));
+
+  /* Free and check: free list should have at most 1 entry (the block we just
+     freed), not 1 + a useless 8-byte fragment */
+  test_free(q);
+  q = nullptr;
+  ASSERT_LE(freelist_count(pool), 1);
+}
+
+UTEST(malloc_tests, split_creates_usable_remainder) {
+  /* When remainder is large enough (>=16), split should produce a usable
+     second block */
+  reset_allocator_state();
+  defer reset_allocator_state();
+
+  /* Allocate and free a 256-byte block */
+  blk p = test_malloc(256);
+  defer test_free(p);
+  ASSERT_TRUE(p != nullptr);
+  blk pin = test_malloc(16);
+  defer test_free(pin);
+  ASSERT_TRUE(pin != nullptr);
+  test_free(p);
+  p = nullptr;
+
+  /* Allocate 64 bytes from the 264-byte freed block.
+     alloc_size = 72. Remainder = 264-72 = 192 >= 16, so split occurs. */
+  blk q = test_malloc(64);
+  defer test_free(q);
+  ASSERT_TRUE(q != nullptr);
+  @discard(memset(borrow(q), 0xAA, 64));
+
+  /* The remainder should be on the free list and usable */
+  ASSERT_GE(freelist_count(pool), 1);
+
+  /* Allocate from the split remainder — no new mmap */
+  const int initial_mmap_calls = prof_mmap_calls;
+  blk r = test_malloc(100);
+  defer test_free(r);
+  ASSERT_TRUE(r != nullptr);
+  ASSERT_EQ(prof_mmap_calls, initial_mmap_calls);
+  @discard(memset(borrow(r), 0xBB, 100));
+}
+
+/* ---- old pool free list reuse ---- */
+
+UTEST(malloc_tests, retired_pool_holes_are_reused_first) {
+  /* A hole a retired pool's freed block left serves the next request that
+     fits, before the current pool's bump room: bumping past the holes left
+     2.1 MB of a Zig compile's pools free at its peak.  (A pool still drains
+     and is reclaimed once every block in it is free; see the next test.) */
+  reset_allocator_state();
+  defer reset_allocator_state();
+  /* These pools have to run out of room and retire, which a pool that can
+     grow in place does not do until MSETLEN_MAX. */
+  mremap_refuses_growth = 1;
+
+#define FILL_SIZE 48
+#define MAX_PTRS 700
+  blk ptrs[MAX_PTRS] = {};
+  int count = 0;
+
+  /* Fill pool to the brim until a second pool is created */
+  while (count < MAX_PTRS) {
+    blk p = test_malloc(FILL_SIZE);
+    if (!p)
+      break;
+    ptrs[count++] = move(p);
+    if (old_pools)
+      break;
+  }
+  struct mset *?old = old_pools;
+  ASSERT_TRUE(old != nullptr);
+
+  const int refs_after_fill = old->refs;
+
+  /* Free half the blocks from the old pool — refs should decrease */
+  for (int i = 0; i < count / 2 && i < 50; i++) {
+    test_free(ptrs[i]);
+    ptrs[i] = nullptr;
+  }
+  ASSERT_LT(old->refs, refs_after_fill);
+
+  /* The next allocation of that size takes one of those holes */
+  const int old_refs_before = old->refs;
+  blk new_alloc = test_malloc(FILL_SIZE);
+  defer test_free(new_alloc);
+  ASSERT_TRUE(new_alloc != nullptr);
+  ASSERT_EQ(old->refs, old_refs_before + 1);
+  ASSERT_TRUE(inside(new_alloc, 1, old, old->len));
+  test_free(new_alloc);
+  new_alloc = nullptr;
+
+  /* Clean up */
+  for (int i = 0; i < count; i++)
+    if (ptrs[i])
+      test_free(ptrs[i]);
+#undef FILL_SIZE
+#undef MAX_PTRS
+}
+
+UTEST(malloc_tests, old_pool_removed_from_list_when_refs_zero) {
+  /* When all allocations from an old pool are freed, it should be removed
+     from old_pools and recycled (to pool1 or munmap'd). */
+  reset_allocator_state();
+  defer reset_allocator_state();
+  /* These pools have to run out of room and retire, which a pool that can
+     grow in place does not do until MSETLEN_MAX. */
+  mremap_refuses_growth = 1;
+
+  /* Create allocations that fill the first pool */
+#define FILL_SIZE2 48
+#define MAX_PTRS2 700
+  blk ptrs[MAX_PTRS2] = {};
+  int count = 0;
+  while (count < MAX_PTRS2) {
+    ptrs[count] = test_malloc(FILL_SIZE2);
+    if (!ptrs[count])
+      break;
+    count++;
+    if (prof_mmap_calls >= 2)
+      break;
+  }
+  ASSERT_GE(prof_mmap_calls, 2);
+  struct mset *?old = old_pools;
+  ASSERT_TRUE(old != nullptr);
+
+  /* Free ALL allocations that belong to the old pool.
+     We can identify them by the pool pointer: old pool was the first mmap,
+     current pool is the second. Pointers within old pool satisfy:
+     ptr >= (char*)old && ptr < (char*)old + old->len */
+  const int old_len = old->len;
+  for (int i = 0; i < count; i++) {
+    if (inside(ptrs[i], 1, old, old_len)) {
+      test_free(ptrs[i]);
+      ptrs[i] = nullptr;
+    }
+  }
+
+  /* old pool should have been removed from old_pools (refs hit 0) */
+  int found = 0;
+  for (struct mset *?op = old_pools; op; op = op->next_pool)
+    if (op == old)
+      found = 1;
+
+  /* Clean up remaining */
+  for (int i = 0; i < count; i++)
+    if (ptrs[i])
+      test_free(ptrs[i]);
+  ASSERT_EQ(found, 0);
+#undef FILL_SIZE2
+#undef MAX_PTRS2
+}
+
+/* ---- pool cascade ---- */
+
+/* A block must never overrun the mapping it was carved from. With one fixed
+   pool size that was a constant check; with a cascade it is the invariant most
+   at risk, because every reuse path has to prove the candidate pool fits. */
+static int block_inside_its_pool(void *p) {
+  struct mhdr *h = hdr_of(p);
+  if (h->moff == LARGE_MOFF)
+    return 1; /* mapped, not pooled */
+  const struct mset *m = cast<ptr(const struct mset *), align>(cast<ptr(const char *)>(h) - MOFF_OFFSET(h->moff));
+  return inside(p, h->size, m, m->len) && off_in(p, m) >= MSET_SIZE;
+}
+
+UTEST(malloc_tests, first_class_matches_the_old_fixed_behaviour) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+  /* A light process sees exactly what it saw before the cascade: one page of
+     pool, and 2048 as the pooled/mapped boundary. */
+  ASSERT_EQ(cur_msetmax(), MSETMAX_MIN);
+  blk small = test_malloc(MSETMAX_MIN - 64);
+  defer test_free(small);
+  ASSERT_TRUE(small != nullptr);
+  ASSERT_NE(moff_of(small), LARGE_MOFF);
+  ASSERT_EQ(pool_len(), MSETLEN_MIN);
+  test_free(small);
+  small = nullptr;
+
+  blk big = test_malloc(MSETMAX_MIN);
+  defer test_free(big);
+  ASSERT_TRUE(big != nullptr);
+  ASSERT_EQ(moff_of(big), LARGE_MOFF);
+}
+
+UTEST(malloc_tests, light_process_maps_exactly_one_pool) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+  blk p[16] = {};
+  for (int i = 0; i < 16; i++) {
+    p[i] = test_malloc(64);
+    ASSERT_TRUE(p[i] != nullptr);
+  }
+  const int mmaps = prof_mmap_calls, len = pool_len();
+  for (int i = 0; i < 16; i++)
+    test_free(p[i]);
+  ASSERT_EQ(mmaps, 1);
+  ASSERT_EQ(len, MSETLEN_MIN);
+}
+
+UTEST(malloc_tests, mapping_path_widens_the_class_until_capped) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+  blk p[64] = {};
+  int n = 0;
+  /* Each of these takes the mapping path at the starting threshold. Enough of
+     them and the class should widen to its cap. */
+  for (int i = 0; i < 40; i++) {
+    p[n] = test_malloc(MSETMAX_MIN + 16);
+    ASSERT_TRUE(p[n] != nullptr);
+    n++;
+  }
+  const int max = cur_msetmax();
+  for (int i = 0; i < n; i++)
+    test_free(p[i]);
+  ASSERT_EQ(max, MSETMAX_CAP);
+}
+
+UTEST(malloc_tests, widened_class_pools_what_used_to_be_mapped) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+  widen_the_class();
+  ASSERT_EQ(cur_msetmax(), MSETMAX_CAP);
+
+  /* 8 KiB is the size tcc allocates most; at the widened class it must come
+     from a pool, and repeated requests must not each cost a mapping. */
+  prof_mmap_calls = 0;
+  blk p[6] = {};
+  for (int i = 0; i < 6; i++) {
+    blk b = test_malloc(8 * 1024);
+    defer test_free(b);
+    ASSERT_TRUE(b != nullptr);
+    ASSERT_NE(moff_of(b), LARGE_MOFF);
+    ASSERT_TRUE(block_inside_its_pool(b));
+    @discard(memset(borrow(b), 0xA5 + i, 8 * 1024));
+    p[i] = move(b);
+    b = nullptr;
+  }
+  const int mmaps = prof_mmap_calls;
+  for (int i = 0; i < 6; i++) {
+    blk b = move(p[i]);
+    defer test_free(b);
+    ASSERT_TRUE(b != nullptr);
+    ASSERT_EQ(b[0], (0xA5 + i) & 0xff);
+    ASSERT_EQ(b[8 * 1024 - 1], (0xA5 + i) & 0xff);
+    ASSERT_EQ(msize(b), 8 * 1024);
+  }
+  ASSERT_TRUE(mmaps < 6);
+}
+
+UTEST(malloc_tests, cascade_never_hands_back_a_block_past_its_mapping) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+  /* Drive the class up, then hammer sizes straddling every threshold the
+     cascade passes through, checking containment on each block. */
+  widen_the_class();
+
+  static const int sizes[] = {16, 1024, 2047, 2048, 4095, 4096, 8191, 8192, 16383, 16384, 32767};
+  blk live[64] = {};
+  int n = 0;
+  for (unsigned s = 0; s < sizeof(sizes) / sizeof(sizes[0]); s++) {
+    const size_t size = cast<int(size_t)>(sizes[s]);
+    for (int rep = 0; rep < 5; rep++) {
+      blk q = test_malloc(size);
+      defer test_free(q);
+      ASSERT_TRUE(q != nullptr);
+      ASSERT_TRUE(block_inside_its_pool(q));
+      @discard(memset(borrow(q), 0x5A, size));
+      ASSERT_EQ(msize(q), sizes[s]);
+      if (n < 64) {
+        live[n++] = move(q);
+        q = nullptr;
+      }
+    }
+  }
+  for (int i = 0; i < n; i++) {
+    blk b = move(live[i]);
+    defer test_free(b);
+    ASSERT_TRUE(b != nullptr);
+    ASSERT_EQ(b[0], 0x5A);
+  }
+}
+
+UTEST(malloc_tests, realloc_across_the_moving_threshold_preserves_bytes) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+  widen_the_class();
+
+  /* Grow a buffer through the doubling sizes tcc's reallocs use; the block
+     crosses from pooled to mapped and back as the class moves. */
+  size_t sz = 32;
+  blk b = test_malloc(sz);
+  defer test_free(b);
+  ASSERT_TRUE(b != nullptr);
+  @discard(memset(borrow(b), 0x3C, sz));
+  while (sz < 96 * 1024) {
+    const size_t nsz = sz * 2;
+    blk nb = test_realloc(move(b), nsz);
+    ASSERT_TRUE(nb != nullptr);
+    b = move(nb);
+    for (size_t i = 0; i < sz; i++) {
+      if (b[i] != 0x3C) {
+        ASSERT_EQ(b[i], 0x3C); /* reports the first mismatch */
+        break;
+      }
+    }
+    @discard(memset(borrow(b) + sz, 0x3C, nsz - sz));
+    sz = nsz;
+  }
+}
+
+UTEST(malloc_tests, retired_pool_hole_is_filled_before_fresh_pool_space) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+  /* These pools have to run out of room and retire, which a pool that can
+     grow in place does not do until MSETLEN_MAX. */
+  mremap_refuses_growth = 1;
+  widen_the_class();
+
+  /* A block that will become a hole, pinned in place by a neighbour. */
+  blk hole = test_malloc(8 * 1024);
+  defer test_free(hole);
+  blk pin = test_malloc(64);
+  defer test_free(pin);
+  ASSERT_TRUE(hole != nullptr && pin != nullptr);
+  struct mset *?first = pool;
+  ASSERT_TRUE(first != nullptr);
+
+  /* Retire that pool by running it out of bump room. */
+  blk fill[32] = {};
+  int nfill = 0;
+  while (pool == first && nfill < 32)
+    fill[nfill++] = test_malloc(8 * 1024);
+  const int retired_it = pool != first;
+
+  test_free(hole);
+  hole = nullptr;
+  prof_mmap_calls = 0;
+  blk q = test_malloc(4 * 1024);
+  const int in_hole = inside(q, 4 * 1024, first, first->len), mmaps = prof_mmap_calls;
+  if (q)
+    @discard(memset(borrow(q), 0x6B, 4 * 1024));
+  test_free(q);
+  for (int i = 0; i < nfill; i++)
+    test_free(fill[i]);
+  ASSERT_TRUE(retired_it);
+  ASSERT_TRUE(in_hole);
+  ASSERT_EQ(mmaps, 0);
+}
+
+/* A hole 8 bytes larger than a request is handed out whole (8 bytes cannot be
+   a free block).  Its header must still account for those 8 bytes: free() sizes
+   a block from its header, and a block freed 8 bytes short stranded them
+   between two blocks for good.  Repeated, the strands grew into gaps of
+   hundreds of bytes -- 367 KB of a Zig kernel compile's peak. */
+UTEST(malloc_tests, hole_taken_whole_comes_back_whole) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+  blk a = test_malloc(40); /* a 48-byte block */
+  defer test_free(a);
+  blk barrier = test_malloc(8);
+  defer test_free(barrier);
+  ASSERT_TRUE(a != nullptr && barrier != nullptr);
+  const uintptr_t a_at = at(a);
+  test_free(a);
+  a = nullptr;
+  blk c = test_malloc(32); /* needs 40 of the 48 */
+  defer test_free(c);
+  ASSERT_TRUE(c != nullptr);
+  ASSERT_TRUE(at(c) == a_at);
+  ASSERT_EQ(msize(c), 32);
+  @discard(memset(borrow(c), 0x5A, 32));
+  test_free(c);
+  c = nullptr;
+  /* the whole 48 bytes are free again: a 40-byte request fits there */
+  blk d = test_malloc(40);
+  defer test_free(d);
+  ASSERT_TRUE(d != nullptr);
+  ASSERT_TRUE(at(d) == a_at);
+  /* and a shrink into the same 8 bytes of slack keeps the size exact */
+  blk e = test_realloc(move(d), 32);
+  ASSERT_TRUE(e != nullptr);
+  d = nullptr;
+  defer test_free(e);
+  ASSERT_TRUE(at(e) == a_at);
+  ASSERT_EQ(msize(e), 32);
+  test_free(e);
+  e = nullptr;
+  blk f = test_malloc(40);
+  defer test_free(f);
+  ASSERT_TRUE(at(f) == a_at);
+}
+
+UTEST(malloc_tests, retired_pool_bump_tail_goes_on_its_free_list) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+  /* These pools have to run out of room and retire, which a pool that can
+     grow in place does not do until MSETLEN_MAX. */
+  mremap_refuses_growth = 1;
+  widen_the_class();
+
+  blk pin = test_malloc(64);
+  defer test_free(pin);
+  ASSERT_TRUE(pin != nullptr);
+  struct mset *?first = pool;
+  ASSERT_TRUE(first != nullptr);
+
+  /* Run the pool out of bump room with requests that leave a tail behind. */
+  blk fill[64] = {};
+  int nfill = 0, tail_at = 0;
+  while (pool == first && nfill < 64) {
+    tail_at = (first->size + 7) & ~7;
+    fill[nfill++] = test_malloc(7 * 1024);
+  }
+  const int retired_it = pool != first;
+  const int tail = first->len - tail_at;
+
+  /* The tail is free space of the retired pool (coalesced with any free block
+     just below it), and bump room is gone. */
+  const int no_bump_room = first->size == first->len;
+  struct free_node *?fn = first->freelist;
+  while (fn && off_in(fn, first) + fn->block_size != first->len)
+    fn = fn->next;
+  const int tail_free = fn && off_in(fn, first) <= tail_at;
+
+  /* ...and serves a request that fits it, with no new mapping. */
+  prof_mmap_calls = 0;
+  const size_t want = tail > 64 ? cast<int(size_t)>(tail - 64) : 0;
+  blk q = test_malloc(want);
+  const int in_tail = inside(q, tail - 64, first, first->len), mmaps = prof_mmap_calls;
+  if (q)
+    @discard(memset(borrow(q), 0x6B, want));
+  test_free(q);
+  for (int i = 0; i < nfill; i++)
+    test_free(fill[i]);
+  ASSERT_TRUE(retired_it);
+  ASSERT_TRUE(tail >= 1024);
+  ASSERT_TRUE(no_bump_room);
+  ASSERT_TRUE(tail_free);
+  ASSERT_TRUE(in_tail);
+  ASSERT_EQ(mmaps, 0);
+}
+
+UTEST(malloc_tests, retired_pool_gives_back_free_pages_at_its_end) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+  /* The pool has to hold several blocks when it retires: let it grow in
+     place to MSETLEN_MAX and retire there. */
+  mmap_room = 256 * 1024;
+  widen_the_class();
+
+  blk pin = test_malloc(64);
+  defer test_free(pin);
+  ASSERT_TRUE(pin != nullptr);
+  struct mset *?first = pool;
+  ASSERT_TRUE(first != nullptr);
+  blk fill[64] = {};
+  int nfill = 0;
+  while (pool == first && nfill < 64)
+    fill[nfill++] = test_malloc(7 * 1024);
+  const int retired_it = pool != first;
+  /* The last request did not fit, so it came from the new pool; the ones
+     before it are the retired pool's last blocks. */
+  const int len_retired = first->len;
+
+  /* Free the retired pool's last blocks: once free space at its end spans a
+     page, the pages go back and the pool is shorter, still page-sized. */
+  const int mremaps = prof_mremap_calls;
+  for (int i = nfill - 2; i >= 0 && off_in(fill[i], first) > first->len / 2; i--) {
+    test_free(fill[i]);
+    fill[i] = nullptr;
+  }
+  const int len_after = first->len, size_after = first->size, mremaps_after = prof_mremap_calls;
+  /* Every free block still lies inside the shortened pool. */
+  int blocks_inside = 1;
+  for (struct free_node *?fn = first->freelist; fn; fn = fn->next)
+    if (!inside(fn, fn->block_size, first, first->len))
+      blocks_inside = 0;
+
+  for (int i = 0; i < nfill; i++)
+    if (fill[i])
+      test_free(fill[i]);
+  ASSERT_TRUE(retired_it);
+  ASSERT_EQ(len_retired & PGMASK, 0);
+  ASSERT_TRUE(len_after < len_retired);
+  ASSERT_EQ(len_after & PGMASK, 0);
+  ASSERT_TRUE(mremaps_after > mremaps);
+  ASSERT_TRUE(size_after <= len_after);
+  ASSERT_TRUE(blocks_inside);
+}
+
+UTEST(malloc_tests, parked_mapping_is_released_before_a_fresh_one) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+  /* Not whole pages: those are pooled (see header_spills_page). */
+  blk p = test_malloc(8 * 1024 + 512);
+  defer test_free(p);
+  ASSERT_TRUE(p != nullptr);
+  test_free(p);
+  p = nullptr;
+  ASSERT_TRUE(large_cache_bytes > 0);
+
+  /* The same size is served from the cache... */
+  prof_mmap_calls = 0;
+  blk again = test_malloc(8 * 1024 + 512);
+  defer test_free(again);
+  ASSERT_EQ(prof_mmap_calls, 0);
+  test_free(again);
+  again = nullptr;
+
+  /* ...but a size it cannot serve maps fresh memory, and whatever is parked
+     is given back first rather than held alongside it. */
+  prof_munmap_calls = 0;
+  blk q = test_malloc(20 * 1024 + 512);
+  defer test_free(q);
+  ASSERT_TRUE(q != nullptr);
+  ASSERT_EQ(large_cache_bytes, 0);
+  ASSERT_EQ(prof_munmap_calls, 1);
+}
+
+/* ---- pools grow in place ---- */
+
+UTEST(malloc_tests, pool_grows_in_place_instead_of_mapping_another) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+  mmap_room = 256 * 1024;
+  blk p[200] = {};
+  for (int i = 0; i < 200; i++) {
+    blk b = test_malloc(200);
+    defer test_free(b);
+    ASSERT_TRUE(b != nullptr);
+    ASSERT_TRUE(block_inside_its_pool(b));
+    @discard(memset(borrow(b), i, 200));
+    p[i] = move(b);
+    b = nullptr;
+  }
+  /* ~41 KiB of blocks: one mapping, extended a page at a time. */
+  const int mmaps = prof_mmap_calls, len = pool_len();
+  int bytes_kept = 1;
+  for (int i = 0; i < 200; i++) {
+    blk b = move(p[i]);
+    if (!b || b[199] != (i & 0xff))
+      bytes_kept = 0;
+    test_free(b);
+  }
+  ASSERT_EQ(mmaps, 1);
+  ASSERT_TRUE(len > 40 * 1024 && len <= 48 * 1024);
+  ASSERT_EQ(len & PGMASK, 0);
+  /* The class follows the pool, as it would have through replacements. */
+  ASSERT_TRUE(pool_len_next >= len);
+  ASSERT_TRUE(bytes_kept);
+}
+
+UTEST(malloc_tests, pool_growth_stops_at_the_largest_pool) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+  mmap_room = 256 * 1024;
+  blk p[400] = {};
+  int n = 0;
+  /* Until the first pool retires (retiring maps the bins' pool index too, so
+     the mappings are not counted here). */
+  while (old_pools == nullptr && n < 400) {
+    p[n] = test_malloc(400);
+    ASSERT_TRUE(p[n] != nullptr);
+    ASSERT_TRUE(block_inside_its_pool(p[n]));
+    n++;
+  }
+  /* The first pool stopped at MSETLEN_MAX and retired; the new one starts
+     small again. */
+  const int old_len = old_pool_len(), len = pool_len();
+  for (int i = 0; i < n; i++)
+    test_free(p[i]);
+  ASSERT_EQ(old_len, MSETLEN_MAX);
+  ASSERT_TRUE(len < MSETLEN_MAX);
+}
+
+UTEST(malloc_tests, blocked_pool_maps_a_fresh_one_sized_to_the_request) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+  mremap_refuses_growth = 1;
+  blk p[40] = {};
+  for (int i = 0; i < 40; i++) {
+    p[i] = test_malloc(200);
+    ASSERT_TRUE(p[i] != nullptr);
+    ASSERT_TRUE(block_inside_its_pool(p[i]));
+  }
+  /* Nothing could grow, so pools were replaced -- each one page, not a whole
+     class, because the request needed no more. */
+  const int mmaps = prof_mmap_calls, len = pool_len();
+  for (int i = 0; i < 40; i++)
+    test_free(p[i]);
+  ASSERT_TRUE(mmaps >= 2);
+  ASSERT_EQ(len, PGSIZE);
+}
+
+UTEST(malloc_tests, whole_page_requests_are_pooled) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+  mmap_room = 256 * 1024;
+  /* At the starting class a size that fills its last page anyway is still
+     mapped (growing the pool below widens the class, so check it first)... */
+  blk q = test_malloc(4096 + 512);
+  defer test_free(q);
+  ASSERT_TRUE(q != nullptr);
+  ASSERT_EQ(moff_of(q), LARGE_MOFF);
+  /* ...while these would each take one more page for the header than they
+     asked for, so they come from a pool. */
+  static const int sizes[] = {4096, 8192, 16384, 8192 - 8};
+  blk p[4] = {};
+  for (int i = 0; i < 4; i++) {
+    const size_t size = cast<int(size_t)>(sizes[i]);
+    blk b = test_malloc(size);
+    defer test_free(b);
+    ASSERT_TRUE(b != nullptr);
+    ASSERT_NE(moff_of(b), LARGE_MOFF);
+    ASSERT_TRUE(block_inside_its_pool(b));
+    ASSERT_EQ(msize(b), sizes[i]);
+    @discard(memset(borrow(b), 0x77, size));
+    p[i] = move(b);
+    b = nullptr;
+  }
+  /* The pooled ceiling still holds. */
+  blk r = test_malloc(MSETMAX_CAP);
+  defer test_free(r);
+  const int r_moff = r ? moff_of(r) : 0;
+  for (int i = 0; i < 4; i++)
+    test_free(p[i]);
+  ASSERT_TRUE(r != nullptr);
+  ASSERT_EQ(r_moff, LARGE_MOFF);
+}
+
+UTEST(malloc_tests, pool_does_not_grow_inside_the_vfork_window) {
+  reset_allocator_state();
+  defer reset_allocator_state();
+  mmap_room = 256 * 1024;
+  blk keep = test_malloc(64);
+  defer test_free(keep);
+  ASSERT_TRUE(keep != nullptr);
+  struct mset *?parent = pool;
+  ASSERT_TRUE(parent != nullptr);
+  __malloc_vfork_save();
+  const int mremaps = prof_mremap_calls;
+  /* The child's blocks: restore unmaps the pools they are in, so they are
+     never freed. */
+  blk p[40] = {};
+  int all = 1;
+  for (int i = 0; i < 40; i++) {
+    p[i] = test_malloc(200);
+    if (!p[i])
+      all = 0;
+  }
+  /* The child must not extend the parent's mapping. */
+  const int mremaps_child = prof_mremap_calls, parent_len = parent->len;
+  __malloc_vfork_restore();
+  ASSERT_TRUE(all);
+  ASSERT_EQ(mremaps_child, mremaps);
+  ASSERT_EQ(parent_len, MSETLEN_MIN);
+  ASSERT_TRUE(pool == parent);
+}

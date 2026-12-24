@@ -1,0 +1,921 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* <wchar.h> (POSIX.1-2024; wchar.yc and its parts, yasc modules: `make qemu`
+ * runs this on QEMU).  The conversions and array functions that are written,
+ * and one test of every @unimplemented stub: it fails with ENOSYS, writes
+ * nothing and makes no syscall.  libc's types are declared here, since newlib's
+ * <wchar.h> differs: a stub never looks inside a stream or a struct tm. */
+
+#include <stdarg.h>
+#include <stddef.h>
+#include <stdlib.h>
+
+#include "syscalls_stub.h"
+
+#include "utest.h"
+
+typedef struct {
+  int __count;
+  unsigned char __value[4];
+} sut_mbstate_t;
+
+struct sut_file {
+  int untouched;
+};
+
+struct sut_tm {
+  int tm_sec;
+};
+
+typedef unsigned char sut_locale_t;
+
+/* libc's WEOF */
+#define TEST_WEOF 0xffffffffU
+
+extern int sut_errno;
+
+wint_t sut_btowc(int c);
+int sut_wctob(wint_t c);
+int sut_mbsinit(sut_mbstate_t *?ps);
+size_t sut_mbrlen(char *?s, size_t n, inout sut_mbstate_t *?ps);
+size_t sut_mbrtowc(?out wchar_t *?pwc, char *?s, size_t n,
+                   inout sut_mbstate_t *?ps);
+size_t sut_mbsrtowcs(?out wchar_t dst[?len], inout const char *?view *src,
+                     size_t len, inout sut_mbstate_t *?ps);
+size_t sut_mbsnrtowcs(?out wchar_t dst[?len], inout const char *?view *src,
+                      size_t nmc, size_t len, inout sut_mbstate_t *?ps);
+size_t sut_wcsrtombs(?out char dst[?len], inout const wchar_t *?view *src,
+                     size_t len, inout sut_mbstate_t *?ps);
+size_t sut_wcsnrtombs(?out char dst[?len], inout const wchar_t *?view *src,
+                      size_t nwc, size_t len, inout sut_mbstate_t *?ps);
+wchar_t *?borrows(s) sut_wmemchr(wchar_t *?s, wchar_t c, size_t n);
+size_t sut_wcslen(wchar_t *s);
+size_t sut_wcsnlen(wchar_t *s, size_t n);
+wchar_t *borrows(dst) sut_wcscpy(out wchar_t *dst, wchar_t *src);
+wchar_t *borrows(dst) sut_wcpcpy(out wchar_t *dst, wchar_t *src);
+wchar_t *borrows(dst) sut_wcsncpy(out wchar_t dst[n], wchar_t *src, size_t n);
+wchar_t *borrows(dst) sut_wcpncpy(out wchar_t dst[n], wchar_t *src, size_t n);
+wchar_t *borrows(dst) sut_wcscat(inout wchar_t *dst, wchar_t *src);
+wchar_t *borrows(dst) sut_wcsncat(inout wchar_t *dst, wchar_t *src, size_t n);
+size_t sut_wcslcpy(?out wchar_t dst[?n], wchar_t *src, size_t n);
+size_t sut_wcslcat(inout wchar_t dst[?n], wchar_t *src, size_t n);
+wchar_t *?owned(free) sut_wcsdup(wchar_t *s);
+int sut_wcscmp(wchar_t *a, wchar_t *b);
+int sut_wcsncmp(wchar_t *a, wchar_t *b, size_t n);
+int sut_wcscasecmp(wchar_t *a, wchar_t *b);
+int sut_wcscasecmp_l(wchar_t *a, wchar_t *b, sut_locale_t locale);
+int sut_wcsncasecmp(wchar_t *a, wchar_t *b, size_t n);
+int sut_wcsncasecmp_l(wchar_t *a, wchar_t *b, size_t n, sut_locale_t locale);
+int sut_wcscoll(wchar_t *a, wchar_t *b);
+int sut_wcscoll_l(wchar_t *a, wchar_t *b, sut_locale_t locale);
+size_t sut_wcsxfrm(?out wchar_t dst[?n], wchar_t *src, size_t n);
+size_t sut_wcsxfrm_l(?out wchar_t dst[?n], wchar_t *src, size_t n,
+                     sut_locale_t locale);
+wchar_t *?borrows(s) sut_wcschr(wchar_t *s, wchar_t c);
+wchar_t *?borrows(s) sut_wcsrchr(wchar_t *s, wchar_t c);
+wchar_t *?borrows(s) sut_wcspbrk(wchar_t *s, wchar_t *other);
+wchar_t *?borrows(s) sut_wcsstr(wchar_t *s, wchar_t *other);
+size_t sut_wcsspn(wchar_t *s, wchar_t *set);
+size_t sut_wcscspn(wchar_t *s, wchar_t *set);
+wchar_t *?borrows(str, saveptr) sut_wcstok(inout wchar_t *?str,
+                                           wchar_t *delimiters,
+                                           inout wchar_t *?view *saveptr);
+int sut_wcswidth(wchar_t s[?n], size_t n);
+size_t sut_wcsftime(?out wchar_t s[n], size_t n, wchar_t *format,
+                    struct sut_tm *timeptr);
+long sut_wcstol(wchar_t *nptr,
+                out const? wchar_t *borrows(nptr) *?endptr, int base);
+long long sut_wcstoll(wchar_t *nptr,
+                      out const? wchar_t *borrows(nptr) *?endptr, int base);
+unsigned long sut_wcstoul(wchar_t *nptr,
+                          out const? wchar_t *borrows(nptr) *?endptr, int base);
+unsigned long long sut_wcstoull(wchar_t *nptr,
+                                out const? wchar_t *borrows(nptr) *?endptr,
+                                int base);
+double sut_wcstod(wchar_t *nptr,
+                  out const? wchar_t *borrows(nptr) *?endptr);
+float sut_wcstof(wchar_t *nptr,
+                 out const? wchar_t *borrows(nptr) *?endptr);
+long double sut_wcstold(wchar_t *nptr,
+                        out const? wchar_t *borrows(nptr) *?endptr);
+wint_t sut_fgetwc(inout struct sut_file *stream);
+wint_t sut_getwc(inout struct sut_file *stream);
+wint_t sut_ungetwc(wint_t wc, inout struct sut_file *stream);
+wint_t sut_fputwc(wchar_t wc, inout struct sut_file *stream);
+wint_t sut_putwc(wchar_t wc, inout struct sut_file *stream);
+int sut_fwide(inout struct sut_file *stream, int mode);
+wint_t sut_getwchar(void);
+wint_t sut_putwchar(wchar_t wc);
+wchar_t *?borrows(ws) sut_fgetws(?out wchar_t ws[n], int n,
+                                 inout struct sut_file *stream);
+int sut_fputws(wchar_t *ws, inout struct sut_file *stream);
+struct sut_file *?borrows(static) sut_open_wmemstream(
+    ?out wchar_t *?*bufp, ?out size_t *sizep);
+int sut_wprintf(wchar_t *format, ...);
+int sut_fwprintf(inout struct sut_file *stream, wchar_t *format, ...);
+int sut_swprintf(?out wchar_t ws[?n], size_t n, wchar_t *format, ...);
+int sut_wscanf(wchar_t *format, ...);
+int sut_fwscanf(inout struct sut_file *stream, wchar_t *format, ...);
+int sut_swscanf(wchar_t *s, wchar_t *format, ...);
+int sut_vwprintf(wchar_t *format, va_list ap);
+int sut_vwscanf(wchar_t *format, va_list ap);
+int sut_vfwprintf(inout struct sut_file *stream, wchar_t *format,
+                  va_list ap);
+int sut_vfwscanf(inout struct sut_file *stream, wchar_t *format,
+                 va_list ap);
+int sut_vswprintf(?out wchar_t ws[?n], size_t n, wchar_t *format,
+                  va_list ap);
+int sut_vswscanf(wchar_t *s, wchar_t *format, va_list ap);
+size_t sut_wcrtomb(?out char *?s, wchar_t wc, inout sut_mbstate_t *?ps);
+int sut_wcwidth(wchar_t wc);
+wchar_t *borrows(dst) sut_wmemcpy(out wchar_t dst[n], wchar_t src[n], size_t n);
+wchar_t *borrows(dst) sut_wmemmove(out wchar_t dst[n], wchar_t src[n],
+                                   size_t n);
+wchar_t *borrows(dst) sut_wmemset(out wchar_t dst[n], wchar_t c, size_t n);
+int sut_wmemcmp(wchar_t a[n], wchar_t b[n], size_t n);
+
+static void reset(void) {
+  sut_errno = 0;
+  RESET_FAKE(trigger_supervisor_call);
+}
+
+static int calls(void) {
+  return cast<int(int)>(trigger_supervisor_call_fake.call_count);
+}
+
+static int call_vwprintf(wchar_t *format, ...) {
+  va_list ap;
+  va_start(ap, format);
+  int r = sut_vwprintf(format, ap);
+  va_end(ap);
+  return r;
+}
+
+static int call_vwscanf(wchar_t *format, ...) {
+  va_list ap;
+  va_start(ap, format);
+  int r = sut_vwscanf(format, ap);
+  va_end(ap);
+  return r;
+}
+
+static int call_vfwprintf(inout struct sut_file *f, wchar_t *format, ...) {
+  va_list ap;
+  va_start(ap, format);
+  int r = sut_vfwprintf(f, format, ap);
+  va_end(ap);
+  return r;
+}
+
+static int call_vfwscanf(inout struct sut_file *f, wchar_t *format, ...) {
+  va_list ap;
+  va_start(ap, format);
+  int r = sut_vfwscanf(f, format, ap);
+  va_end(ap);
+  return r;
+}
+
+static int call_vswprintf(?out wchar_t ws[?n], size_t n, wchar_t *format, ...) {
+  va_list ap;
+  va_start(ap, format);
+  int r = sut_vswprintf(ws, n, format, ap);
+  va_end(ap);
+  return r;
+}
+
+static int call_vswscanf(wchar_t *s, wchar_t *format, ...) {
+  va_list ap;
+  va_start(ap, format);
+  int r = sut_vswscanf(s, format, ap);
+  va_end(ap);
+  return r;
+}
+
+UTEST(wchar, btowc_is_not_written) {
+  reset();
+  ASSERT_TRUE(sut_btowc('a') == TEST_WEOF);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wctob_is_not_written) {
+  reset();
+  ASSERT_TRUE(sut_wctob(97u) == -1);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, mbsinit_is_not_written) {
+  reset();
+  ASSERT_TRUE(sut_mbsinit(nullptr) == 0);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, mbrlen_is_not_written) {
+  reset();
+  sut_mbstate_t st = {};
+  ASSERT_TRUE(sut_mbrlen("a", 1, &st) == (size_t)-1);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, mbrtowc_is_not_written) {
+  reset();
+  wchar_t wc = 7;
+  ASSERT_TRUE(sut_mbrtowc(&wc, "a", 1, nullptr) == (size_t)-1);
+  ASSERT_TRUE(wc == 7);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, mbsrtowcs_is_not_written) {
+  reset();
+  wchar_t out[4] = {7, 7, 7, 7};
+  const char *p = "a";
+  ASSERT_TRUE(sut_mbsrtowcs(out, &p, 4, nullptr) == (size_t)-1);
+  ASSERT_TRUE(out[0] == 7 && out[3] == 7);
+  ASSERT_TRUE(p != nullptr);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, mbsnrtowcs_is_not_written) {
+  reset();
+  wchar_t out[4] = {7, 7, 7, 7};
+  const char *p = "a";
+  ASSERT_TRUE(sut_mbsnrtowcs(out, &p, 1, 4, nullptr) == (size_t)-1);
+  ASSERT_TRUE(out[0] == 7 && out[3] == 7);
+  ASSERT_TRUE(p != nullptr);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcsrtombs_is_not_written) {
+  reset();
+  char out[4] = {7, 7, 7, 7};
+  wchar_t src[2] = {1, 0};
+  const wchar_t *p = src;
+  ASSERT_TRUE(sut_wcsrtombs(out, &p, 4, nullptr) == (size_t)-1);
+  ASSERT_TRUE(out[0] == 7 && out[3] == 7);
+  ASSERT_TRUE(p != nullptr);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcsnrtombs_is_not_written) {
+  reset();
+  char out[4] = {7, 7, 7, 7};
+  wchar_t src[2] = {1, 0};
+  const wchar_t *p = src;
+  ASSERT_TRUE(sut_wcsnrtombs(out, &p, 1, 4, nullptr) == (size_t)-1);
+  ASSERT_TRUE(out[0] == 7 && out[3] == 7);
+  ASSERT_TRUE(p != nullptr);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wmemchr_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wmemchr(src, 1, 2) == nullptr);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcslen_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wcslen(src) == 0);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcsnlen_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wcsnlen(src, 2) == 0);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcscpy_is_not_written) {
+  reset();
+  wchar_t out[4] = {7, 7, 7, 7};
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wcscpy(out, src) == out);
+  ASSERT_TRUE(out[0] == 7 && out[3] == 7);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcpcpy_is_not_written) {
+  reset();
+  wchar_t out[4] = {7, 7, 7, 7};
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wcpcpy(out, src) == out);
+  ASSERT_TRUE(out[0] == 7 && out[3] == 7);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcsncpy_is_not_written) {
+  reset();
+  wchar_t out[4] = {7, 7, 7, 7};
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wcsncpy(out, src, 4) == out);
+  ASSERT_TRUE(out[0] == 7 && out[3] == 7);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcpncpy_is_not_written) {
+  reset();
+  wchar_t out[4] = {7, 7, 7, 7};
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wcpncpy(out, src, 4) == out);
+  ASSERT_TRUE(out[0] == 7 && out[3] == 7);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcscat_is_not_written) {
+  reset();
+  wchar_t out[4] = {7, 7, 7, 7};
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wcscat(out, src) == out);
+  ASSERT_TRUE(out[0] == 7 && out[3] == 7);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcsncat_is_not_written) {
+  reset();
+  wchar_t out[4] = {7, 7, 7, 7};
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wcsncat(out, src, 2) == out);
+  ASSERT_TRUE(out[0] == 7 && out[3] == 7);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcslcpy_is_not_written) {
+  reset();
+  wchar_t out[4] = {7, 7, 7, 7};
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wcslcpy(out, src, 4) == (size_t)-1);
+  ASSERT_TRUE(out[0] == 7 && out[3] == 7);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcslcat_is_not_written) {
+  reset();
+  wchar_t out[4] = {7, 7, 7, 7};
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wcslcat(out, src, 4) == (size_t)-1);
+  ASSERT_TRUE(out[0] == 7 && out[3] == 7);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcsdup_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  wchar_t *?owned(free) copy = sut_wcsdup(src);
+  EXPECT_TRUE(copy == nullptr);
+  free(move(copy));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcscmp_is_not_written) {
+  reset();
+  wchar_t a[2] = {1, 0};
+  ASSERT_TRUE(sut_wcscmp(a, a) == -1);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcsncmp_is_not_written) {
+  reset();
+  wchar_t a[2] = {1, 0};
+  ASSERT_TRUE(sut_wcsncmp(a, a, 1) == -1);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcscasecmp_is_not_written) {
+  reset();
+  wchar_t a[2] = {1, 0};
+  ASSERT_TRUE(sut_wcscasecmp(a, a) == -1);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcscasecmp_l_is_not_written) {
+  reset();
+  wchar_t a[2] = {1, 0};
+  ASSERT_TRUE(sut_wcscasecmp_l(a, a, 0) == -1);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcsncasecmp_is_not_written) {
+  reset();
+  wchar_t a[2] = {1, 0};
+  ASSERT_TRUE(sut_wcsncasecmp(a, a, 1) == -1);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcsncasecmp_l_is_not_written) {
+  reset();
+  wchar_t a[2] = {1, 0};
+  ASSERT_TRUE(sut_wcsncasecmp_l(a, a, 1, 0) == -1);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcscoll_is_not_written) {
+  reset();
+  wchar_t a[2] = {1, 0};
+  ASSERT_TRUE(sut_wcscoll(a, a) == -1);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcscoll_l_is_not_written) {
+  reset();
+  wchar_t a[2] = {1, 0};
+  ASSERT_TRUE(sut_wcscoll_l(a, a, 0) == -1);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcsxfrm_is_not_written) {
+  reset();
+  wchar_t out[4] = {7, 7, 7, 7};
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wcsxfrm(out, src, 4) == (size_t)-1);
+  ASSERT_TRUE(out[0] == 7 && out[3] == 7);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcsxfrm_l_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wcsxfrm_l(nullptr, src, 0, 0) == (size_t)-1);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcschr_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wcschr(src, 1) == nullptr);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcsrchr_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wcsrchr(src, 1) == nullptr);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcspbrk_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wcspbrk(src, src) == nullptr);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcsstr_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wcsstr(src, src) == nullptr);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcsspn_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wcsspn(src, src) == 0);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcscspn_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wcscspn(src, src) == 0);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcstok_is_not_written) {
+  reset();
+  wchar_t s[2] = {3, 0};
+  wchar_t *?save = nullptr;
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wcstok(s, src, &save) == nullptr);
+  ASSERT_TRUE(s[0] == 3 && save == nullptr);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcswidth_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wcswidth(src, 2) == -1);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcsftime_is_not_written) {
+  reset();
+  wchar_t out[4] = {7, 7, 7, 7};
+  wchar_t src[3] = {1, 2, 0};
+  struct sut_tm t = {};
+  ASSERT_TRUE(sut_wcsftime(out, 4, src, &t) == 0);
+  ASSERT_TRUE(out[0] == 7 && out[3] == 7);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcstol_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  wchar_t *?end = nullptr;
+  ASSERT_TRUE(sut_wcstol(src, &end, 10) == 0);
+  ASSERT_TRUE(end == src);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcstoll_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  wchar_t *?end = nullptr;
+  ASSERT_TRUE(sut_wcstoll(src, &end, 10) == 0);
+  ASSERT_TRUE(end == src);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcstoul_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  wchar_t *?end = nullptr;
+  ASSERT_TRUE(sut_wcstoul(src, &end, 10) == 0);
+  ASSERT_TRUE(end == src);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcstoull_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  wchar_t *?end = nullptr;
+  ASSERT_TRUE(sut_wcstoull(src, &end, 10) == 0);
+  ASSERT_TRUE(end == src);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcstod_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  wchar_t *?end = nullptr;
+  ASSERT_TRUE(sut_wcstod(src, &end) == 0);
+  ASSERT_TRUE(end == src);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcstof_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  wchar_t *?end = nullptr;
+  ASSERT_TRUE(sut_wcstof(src, &end) == 0);
+  ASSERT_TRUE(end == src);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcstold_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  wchar_t *?end = nullptr;
+  ASSERT_TRUE(sut_wcstold(src, &end) == 0);
+  ASSERT_TRUE(end == src);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, fgetwc_is_not_written) {
+  reset();
+  struct sut_file f = {};
+  ASSERT_TRUE(sut_fgetwc(&f) == TEST_WEOF);
+  ASSERT_EQ(0, f.untouched);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, getwc_is_not_written) {
+  reset();
+  struct sut_file f = {};
+  ASSERT_TRUE(sut_getwc(&f) == TEST_WEOF);
+  ASSERT_EQ(0, f.untouched);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, ungetwc_is_not_written) {
+  reset();
+  struct sut_file f = {};
+  ASSERT_TRUE(sut_ungetwc(97u, &f) == TEST_WEOF);
+  ASSERT_EQ(0, f.untouched);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, fputwc_is_not_written) {
+  reset();
+  struct sut_file f = {};
+  ASSERT_TRUE(sut_fputwc(97, &f) == TEST_WEOF);
+  ASSERT_EQ(0, f.untouched);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, putwc_is_not_written) {
+  reset();
+  struct sut_file f = {};
+  ASSERT_TRUE(sut_putwc(97, &f) == TEST_WEOF);
+  ASSERT_EQ(0, f.untouched);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, fwide_is_not_written) {
+  reset();
+  struct sut_file f = {};
+  ASSERT_TRUE(sut_fwide(&f, 1) == 0);
+  ASSERT_EQ(0, f.untouched);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, getwchar_is_not_written) {
+  reset();
+  ASSERT_TRUE(sut_getwchar() == TEST_WEOF);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, putwchar_is_not_written) {
+  reset();
+  ASSERT_TRUE(sut_putwchar(97) == TEST_WEOF);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, fgetws_is_not_written) {
+  reset();
+  wchar_t out[4] = {7, 7, 7, 7};
+  struct sut_file f = {};
+  ASSERT_TRUE(sut_fgetws(out, 4, &f) == nullptr);
+  ASSERT_TRUE(out[0] == 7 && out[3] == 7);
+  ASSERT_EQ(0, f.untouched);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, fputws_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  struct sut_file f = {};
+  ASSERT_TRUE(sut_fputws(src, &f) == -1);
+  ASSERT_EQ(0, f.untouched);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, open_wmemstream_is_not_written) {
+  reset();
+  wchar_t *?buf = nullptr;
+  size_t size = 123;
+  ASSERT_TRUE(sut_open_wmemstream(&buf, &size) == nullptr);
+  ASSERT_TRUE(buf == nullptr && size == 123);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wprintf_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wprintf(src) == -1);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, fwprintf_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  struct sut_file f = {};
+  ASSERT_TRUE(sut_fwprintf(&f, src) == -1);
+  ASSERT_EQ(0, f.untouched);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, swprintf_is_not_written) {
+  reset();
+  wchar_t out[4] = {7, 7, 7, 7};
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_swprintf(out, 4, src) == -1);
+  ASSERT_TRUE(out[0] == 7 && out[3] == 7);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wscanf_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_wscanf(src) == -1);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, fwscanf_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  struct sut_file f = {};
+  ASSERT_TRUE(sut_fwscanf(&f, src) == -1);
+  ASSERT_EQ(0, f.untouched);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, swscanf_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_TRUE(sut_swscanf(src, src) == -1);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, vwprintf_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_EQ(-1, call_vwprintf(src));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, vwscanf_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_EQ(-1, call_vwscanf(src));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, vfwprintf_is_not_written) {
+  reset();
+  struct sut_file f = {};
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_EQ(-1, call_vfwprintf(&f, src));
+  ASSERT_EQ(0, f.untouched);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, vfwscanf_is_not_written) {
+  reset();
+  struct sut_file f = {};
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_EQ(-1, call_vfwscanf(&f, src));
+  ASSERT_EQ(0, f.untouched);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, vswprintf_is_not_written) {
+  reset();
+  wchar_t out[4] = {7, 7, 7, 7};
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_EQ(-1, call_vswprintf(out, 4, src));
+  ASSERT_TRUE(out[0] == 7 && out[3] == 7);
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, vswscanf_is_not_written) {
+  reset();
+  wchar_t src[3] = {1, 2, 0};
+  ASSERT_EQ(-1, call_vswscanf(src, src));
+  ASSERT_EQ(38 /* libc's ENOSYS */, sut_errno);
+  ASSERT_EQ(0, calls());
+}
+
+UTEST(wchar, wcrtomb_writes_one_byte) {
+  reset();
+  char s[2] = {7, 7};
+  ASSERT_TRUE(sut_wcrtomb(s, 97, nullptr) == 1);
+  ASSERT_TRUE(s[0] == 'a');
+  ASSERT_TRUE(s[1] == 7);
+  ASSERT_TRUE(sut_wcrtomb(s, 0, nullptr) == 1);
+  ASSERT_TRUE(s[0] == 0);
+  ASSERT_TRUE(sut_wcrtomb(s, 0xff, nullptr) == 1);
+  ASSERT_TRUE(s[0] == (char)0xff);
+  ASSERT_EQ(0, sut_errno);
+}
+
+UTEST(wchar, wcrtomb_null_buffer_ignores_the_character) {
+  reset();
+  ASSERT_TRUE(sut_wcrtomb(nullptr, 0x100, nullptr) == 1);
+  ASSERT_EQ(0, sut_errno);
+}
+
+UTEST(wchar, wcrtomb_rejects_what_is_no_byte) {
+  reset();
+  char s[1] = {7};
+  ASSERT_TRUE(sut_wcrtomb(s, 0x100, nullptr) == (size_t)-1);
+  ASSERT_EQ(84 /* libc's EILSEQ */, sut_errno);
+  ASSERT_TRUE(s[0] == 7);
+}
+
+UTEST(wchar, wcwidth_of_printable_ascii_and_null) {
+  ASSERT_EQ(1, sut_wcwidth('a'));
+  ASSERT_EQ(1, sut_wcwidth(' '));
+  ASSERT_EQ(1, sut_wcwidth('~'));
+  ASSERT_EQ(0, sut_wcwidth(0));
+}
+
+UTEST(wchar, wcwidth_of_what_is_not_printable_is_minus_one) {
+  ASSERT_EQ(-1, sut_wcwidth('\n'));
+  ASSERT_EQ(-1, sut_wcwidth(0x7f));
+  ASSERT_EQ(-1, sut_wcwidth(0x80));
+  ASSERT_EQ(-1, sut_wcwidth(0x10000));
+}
+
+UTEST(wchar, wmemcpy_copies_n_and_returns_dst) {
+  wchar_t src[3] = {1, 2, 3};
+  wchar_t dst[4] = {7, 7, 7, 7};
+  ASSERT_TRUE(sut_wmemcpy(dst, src, 3) == dst);
+  ASSERT_TRUE(dst[0] == 1 && dst[2] == 3 && dst[3] == 7);
+  ASSERT_TRUE(sut_wmemcpy(dst + 3, src, 0) == dst + 3);
+  ASSERT_TRUE(dst[3] == 7);
+}
+
+UTEST(wchar, wmemmove_handles_overlap_both_ways) {
+  wchar_t up[4] = {1, 2, 3, 4};
+  ASSERT_TRUE(sut_wmemmove(up + 1, up, 3) == up + 1);
+  ASSERT_TRUE(up[1] == 1 && up[2] == 2 && up[3] == 3);
+  wchar_t down[4] = {1, 2, 3, 4};
+  ASSERT_TRUE(sut_wmemmove(down, down + 1, 3) == down);
+  ASSERT_TRUE(down[0] == 2 && down[1] == 3 && down[2] == 4);
+}
+
+UTEST(wchar, wmemset_fills_n) {
+  wchar_t dst[3] = {7, 7, 7};
+  ASSERT_TRUE(sut_wmemset(dst, 0x12345, 2) == dst);
+  ASSERT_TRUE(dst[0] == 0x12345 && dst[1] == 0x12345 && dst[2] == 7);
+  ASSERT_TRUE(sut_wmemset(dst + 2, 1, 0) == dst + 2);
+  ASSERT_TRUE(dst[2] == 7);
+}
+
+UTEST(wchar, wmemcmp_orders_by_the_first_difference) {
+  wchar_t a[3] = {1, 0, 5};
+  wchar_t b[3] = {1, 0, 6};
+  ASSERT_EQ(0, sut_wmemcmp(a, b, 2));
+  ASSERT_EQ(-1, sut_wmemcmp(a, b, 3));
+  ASSERT_EQ(1, sut_wmemcmp(b, a, 3));
+  ASSERT_EQ(0, sut_wmemcmp(a, b, 0));
+}

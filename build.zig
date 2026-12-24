@@ -22,9 +22,9 @@
 //! no kernel beneath it, the YasOS kernel first of all. The userspace build is
 //! the Makefile; this one only ever produces the freestanding variant.
 //!
-//! What changes from userspace is the bottom layer. noos/syscalls.c stands in
+//! What changes from userspace is the bottom layer. noos/syscalls.yc stands in
 //! for syscalls.c with newlib-style porting hooks (_read, _write, _sbrk, _exit,
-//! ...) that the embedding program overrides, and noos/malloc.c for the mmap
+//! ...) that the embedding program overrides, and noos/malloc.yc for the mmap
 //! allocator with one grown through _sbrk. Everything above that -- string,
 //! stdio, stdlib, ctype, scanf -- is the same source userspace runs.
 //!
@@ -34,37 +34,34 @@
 const std = @import("std");
 
 /// The portable part of libc: the same files userspace builds, picked for
-/// needing nothing from the OS beyond what noos/syscalls.c provides.
+/// needing nothing from the OS beyond what noos/syscalls.yc provides.  The
+/// .yc ones are yasc, which only tcc compiles (build/kernel_tcc.zig).
 const portable_sources = [_][]const u8{
-    // atoi.c is yasc too (strto*'s `out char * borrows(s) * view` end
-    // pointer), and the kernel calls none of it: the image dropped every
-    // function in it at --gc-sections (stdlib.c's atoll, which calls
-    // strtoll, with them).
-    "bitops.c",
-    "byteswap.c",
-    "ctype.c",
-    "errno.c",
-    "fcntl.c",
-    "fnmatch.c",
-    // libgen.c is yasc (slices: `#pragma yasc`), which clang cannot build;
-    // nothing without an OS calls dirname/basename (Makefile: YASC_SRCS).
-    "localtime.c",
-    "qsort.c",
-    "rand.c",
-    "scanf.c",
-    "stdio.c",
-    "stdlib.c",
-    "strftime.c",
-    "string.c",
-    "stringc.c",
-    "strings.c",
-    "wchar.c",
-    "wctype.c",
+    "errno.yc",
+    "stdio/access.yc",
+    "stdio/file.yc",
+    "stdio/fs.yc",
+    "stdio/lock.yc",
+    "stdio/print.yc",
+    "stdio/scanf.yc",
+    "stdio/stream.c",
+    "stdlib/arith.yc",
+    "stdlib/conv.yc",
+    "stdlib/process.yc", // exit(), over noos's _exit()
+    "stdlib/rand.yc",
+    "stdlib/sort.yc",
+    "string/collate.yc",
+    "string/dup.yc",
+    "string/error.yc",
+    "string/mem.yc",
+    "string/str.yc",
+    "strings.yc",
+    "time/format.yc",
 };
 
 const noos_sources = [_][]const u8{
-    "noos/malloc.c",
-    "noos/syscalls.c",
+    "noos/malloc.yc",
+    "noos/syscalls.yc",
 };
 
 pub fn build(b: *std.Build) void {
@@ -84,10 +81,9 @@ pub fn build(b: *std.Build) void {
     const flags = [_][]const u8{
         "-std=gnu11",
         "-DYASLIBC_NOOS",
-        // libc's own sources are never fortified (sys/_fortify.h; the Makefile
-        // undefines it too): zig's clang defines _FORTIFY_SOURCE when it
-        // optimizes, and <string.h>'s macros would rewrite strcpy's own
-        // definition into a __builtin___strcpy_chk call.
+        // libc's own sources get no _FORTIFY_SOURCE (the Makefile undefines
+        // it too): zig's clang defines it when it optimizes, and the string
+        // routines are the functions such checks are about.
         "-U_FORTIFY_SOURCE",
         // The string routines are the loops a compiler would otherwise turn
         // back into calls to themselves.
@@ -99,13 +95,16 @@ pub fn build(b: *std.Build) void {
     lib.root_module.addCSourceFiles(.{ .files = &portable_sources, .flags = &flags });
     lib.root_module.addCSourceFiles(.{ .files = &noos_sources, .flags = &flags });
     if (target.result.cpu.arch.isArm() or target.result.cpu.arch.isThumb()) {
-        lib.root_module.addCSourceFiles(.{ .files = &.{"noos/aeabi_mem.c"}, .flags = &flags });
+        lib.root_module.addCSourceFiles(.{ .files = &.{"noos/aeabi_mem.yc"}, .flags = &flags });
     }
+    lib.root_module.addIncludePath(b.path("include"));
+    // Where the .yc sources' imports find their modules (tinycc builds .yc;
+    // clang cannot, so -Dkernel_cc=llvm does not build these).
     lib.root_module.addIncludePath(b.path("."));
     // Like newlib, which this replaces: libc is not where a sanitizer's traps
     // belong -- the word-wise copies type-pun on purpose.
     lib.root_module.sanitize_c = .off;
 
     b.installArtifact(lib);
-    b.addNamedLazyPath("include", b.path("."));
+    b.addNamedLazyPath("include", b.path("include"));
 }

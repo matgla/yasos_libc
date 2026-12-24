@@ -1,0 +1,7 @@
+# <stdarg.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/stdarg.h.html
+va_list
+va_start
+va_arg
+va_copy
+va_end

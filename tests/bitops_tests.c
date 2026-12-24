@@ -25,9 +25,6 @@
 int sut_ffs(int value);
 int sut_ffsl(long value);
 int sut_ffsll(long long value);
-/* libgcc's __clz/__ctz/__popcount/__parity{si,di}2 are the compiler
-   runtime's now, not this libc's (tinycc lib/builtin.c, tested there by
-   tests/ir_tests/911_libgcc_bit_helpers.c) */
 
 UTEST(bitops_tests, first_set_bit_family) {
   ASSERT_EQ(0, sut_ffs(0));

@@ -1,0 +1,277 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* The system-call layer of the no-OS build (YASLIBC_NOOS), which replaces the
+ * POSIX parts of <unistd.h>, <fcntl.h> and their kin there: this libc linked
+ * into something with no kernel beneath it -- the kernel itself, first of all.
+ *
+ * It follows newlib's porting model. The POSIX calls below forward to
+ * underscore-prefixed hooks (_read, _write, _sbrk, _exit, ...) that the
+ * embedding program defines; every hook has a weak default that fails with
+ * ENOSYS, so anything that is never wired up still links and reports itself
+ * at run time instead of at link time.
+ *
+ * The rest of libc reaches the kernel through trigger_syscall(). Here that is a
+ * weak ENOSYS stub as well: the files that use it (stdio's rename, fcntl, ...)
+ * build unchanged, and a program that has a real syscall path can supply its
+ * own.
+ *
+ * Not a module, and it imports none that declares what it defines: the
+ * definitions carry those modules' contracts word for word. */
+
+import stdarg *;
+
+import errno *;
+import stdint: intptr_t;
+import stddef: size_t;
+import sys.types: off_t, pid_t, ssize_t, time_t;
+import sys._time: timeval, timezone;
+
+/* only passed through to the hook: <sys/stat.h>'s, which importing would also
+   declare fstat() */
+struct stat;
+
+/* <fcntl.h>'s, which importing would also declare open() */
+constexpr int O_CREAT = 00100;
+
+/* ── The calls libc declares ──────────────────────────────────────────── */
+
+int trigger_syscall(int number, void *?args);
+ssize_t read(int view fd, out void buf[?n], size_t n);
+ssize_t write(int view fd, void buf[?n], size_t n);
+int ?owned(close) open(char *pathname, int flags, ...);
+int close(int drop ?owned(close) fd);
+off_t lseek(int view fd, off_t offset, int whence);
+int fstat(int view fd, out struct stat *buf);
+int isatty(int view fd);
+int unlink(char *pathname);
+int kill(pid_t pid, int sig);
+pid_t getpid(void);
+int gettimeofday(out struct timeval *?tv, out struct timezone *?tz);
+time_t time(out time_t *?timep);
+inout void *?borrows(static) sbrk(intptr_t increment);
+void __libc_init_array(void);
+
+/* ── Porting hooks ────────────────────────────────────────────────────── */
+
+/* The embedding program implements these, in whatever language it is written
+ * in, to the C conventions of newlib's: regular C, as a yasc word would be a
+ * promise nothing checks -- a failing _read writes no buffer. */
+#pragma tcc c_begin
+static int nosys(void) {
+  errno = ENOSYS;
+  return -1;
+}
+
+ssize_t _read(int fd, void *buf, size_t count);
+ssize_t _write(int fd, const void *buf, size_t count);
+int _open(const char *path, int flags, int mode);
+int _close(int fd);
+off_t _lseek(int fd, off_t offset, int whence);
+int _fstat(int fd, struct stat *st);
+int _isatty(int fd);
+int _unlink(const char *path);
+int _kill(pid_t pid, int sig);
+pid_t _getpid(void);
+int _gettimeofday(struct timeval *tv, struct timezone *tz);
+void *_sbrk(intptr_t increment);
+_Noreturn void _exit(int status);
+
+__attribute__((weak)) ssize_t _read(int fd, void *buf, size_t count) {
+  (void)fd;
+  (void)buf;
+  (void)count;
+  return nosys();
+}
+
+__attribute__((weak)) ssize_t _write(int fd, const void *buf, size_t count) {
+  (void)fd;
+  (void)buf;
+  (void)count;
+  return nosys();
+}
+
+__attribute__((weak)) int _open(const char *path, int flags, int mode) {
+  (void)path;
+  (void)flags;
+  (void)mode;
+  return nosys();
+}
+
+__attribute__((weak)) int _close(int fd) {
+  (void)fd;
+  return nosys();
+}
+
+__attribute__((weak)) off_t _lseek(int fd, off_t offset, int whence) {
+  (void)fd;
+  (void)offset;
+  (void)whence;
+  return nosys();
+}
+
+__attribute__((weak)) int _fstat(int fd, struct stat *st) {
+  (void)fd;
+  (void)st;
+  return nosys();
+}
+
+/* isatty answers 0, not -1, with errno saying why */
+__attribute__((weak)) int _isatty(int fd) {
+  (void)fd;
+  errno = ENOSYS;
+  return 0;
+}
+
+__attribute__((weak)) int _unlink(const char *path) {
+  (void)path;
+  return nosys();
+}
+
+__attribute__((weak)) int _kill(pid_t pid, int sig) {
+  (void)pid;
+  (void)sig;
+  return nosys();
+}
+
+/* one program, so getpid() has an answer without a hook */
+__attribute__((weak)) pid_t _getpid(void) {
+  return 1;
+}
+
+__attribute__((weak)) int _gettimeofday(struct timeval *tv,
+                                        struct timezone *tz) {
+  (void)tv;
+  (void)tz;
+  return nosys();
+}
+
+/* No heap until the program provides one: malloc returns NULL. */
+__attribute__((weak)) void *_sbrk(intptr_t increment) {
+  (void)increment;
+  errno = ENOMEM;
+  return (void *)-1;
+}
+
+__attribute__((weak)) _Noreturn void _exit(int status) {
+  (void)status;
+  for (;;) {
+  }
+}
+#pragma tcc c_end
+
+__attribute__((weak)) int trigger_syscall(int number, void *?args) {
+  unused(number, args);
+  errno = ENOSYS;
+  return -1;
+}
+
+/* ── POSIX front ends ─────────────────────────────────────────────────── */
+
+ssize_t read(int view fd, out void buf[?n], size_t n) {
+  return _read(fd, buf, n);
+}
+
+ssize_t write(int view fd, void buf[?n], size_t n) {
+  return _write(fd, buf, n);
+}
+
+/* The mode is there only with O_CREAT. */
+int ?owned(close) open(char *pathname, int flags, ...) {
+  int mode = 0;
+  if (flags & O_CREAT) {
+    va_list args;
+    va_start(args, flags);
+    mode = va_arg(args, int);
+    va_end(args);
+  }
+  /* the number the hook answers is a descriptor: a handle begins here */
+  return unsafe(_open(pathname, flags, mode));
+}
+
+int close(int drop ?owned(close) fd) {
+  return _close(move(fd));
+}
+
+off_t lseek(int view fd, off_t offset, int whence) {
+  return _lseek(fd, offset, whence);
+}
+
+int fstat(int view fd, out struct stat *buf) {
+  return _fstat(fd, buf);
+}
+
+int isatty(int view fd) {
+  return _isatty(fd);
+}
+
+int unlink(char *pathname) {
+  return _unlink(pathname);
+}
+
+int kill(pid_t pid, int sig) {
+  return _kill(pid, sig);
+}
+
+pid_t getpid(void) {
+  return _getpid();
+}
+
+int gettimeofday(out struct timeval *?tv, out struct timezone *?tz) {
+  return _gettimeofday(tv, tz);
+}
+
+time_t time(out time_t *?timep) {
+  struct timeval tv = undefined;
+  time_t now = cast<int(time_t)>(-1);
+  if (_gettimeofday(&tv, nullptr) >= 0)
+    now = tv.tv_sec;
+  /* C: the result is stored too, the failure's -1 included */
+  if (timep)
+    *timep = now;
+  return now;
+}
+
+inout void *?borrows(static) sbrk(intptr_t increment) {
+  /* the break the program answers: raw memory, the caller's heap */
+  return unsafe(_sbrk(increment));
+}
+
+/* ── Static constructors ──────────────────────────────────────────────── */
+
+/* Run by the startup code once .data and .bss are in place. The bounds come
+ * from the linker script; they are weak so an image without constructors
+ * links too. Unlike newlib's this does not call _init(): nothing here links
+ * crti.o, so there is no .init section for it to run. */
+typedef void (*init_fn)(void);
+extern init_fn __preinit_array_start[] __attribute__((weak));
+extern init_fn __preinit_array_end[] __attribute__((weak));
+extern init_fn __init_array_start[] __attribute__((weak));
+extern init_fn __init_array_end[] __attribute__((weak));
+
+void __libc_init_array(void) {
+  /* two linker symbols bound each table: no array yasc can see the length of */
+  unsafe {
+    for (init_fn *f = __preinit_array_start; f < __preinit_array_end; ++f)
+      (*f)();
+    for (init_fn *f = __init_array_start; f < __init_array_end; ++f)
+      (*f)();
+  }
+}

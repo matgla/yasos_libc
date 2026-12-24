@@ -1,0 +1,44 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* The stream constants of <stdio.h> that both worlds need.
+
+ * A module's own #defines reach only its generated C header: a yasc part
+ * (stdio.scanf) cannot import its umbrella and gets the macros of a module
+ * only through a legacy header the importing module #includes at file scope,
+ * which the interface records and re-includes.  So stdio.file includes this
+ * header at file scope: C users get these macros through <stdio.h>, which
+ * names it, and the parts that import stdio.file get them as yasc does. */
+
+module sys._stdio;
+
+export public {
+  /* C requires EOF in <stdio.h> as well as POSIX's <unistd.h>. */
+  constexpr int EOF = (-1);
+
+  /* FILE's istat: what feof()/ferror() report. */
+  constexpr int _FILE_EOF = 1; /* a read found the end of the input */
+  constexpr int _FILE_ERR = 2; /* a read or write failed */
+
+  /* Embedded target: 256 B is plenty for line/block buffering and keeps the
+   * three static stream buffers (stdin/stdout/stderr) + every fopen buffer
+   * small.  Trade: slightly more read/write syscalls on bulk I/O. */
+  constexpr int BUFSIZ = 256;
+}

@@ -1,0 +1,71 @@
+# <fcntl.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/fcntl.h.html
+struct f_owner_ex
+struct flock
+mode_t
+off_t
+pid_t
+F_DUPFD
+F_DUPFD_CLOEXEC
+F_DUPFD_CLOFORK
+F_GETFD
+F_SETFD
+F_GETFL
+F_SETFL
+F_GETLK
+F_SETLK
+F_SETLKW
+F_OFD_GETLK
+F_OFD_SETLK
+F_OFD_SETLKW
+F_GETOWN
+F_GETOWN_EX
+F_SETOWN
+F_SETOWN_EX
+FD_CLOEXEC
+FD_CLOFORK
+F_RDLCK
+F_UNLCK
+F_WRLCK
+F_OWNER_PID
+F_OWNER_PGRP
+O_CLOEXEC
+O_CLOFORK
+O_CREAT
+O_DIRECTORY
+O_EXCL
+O_NOCTTY
+O_NOFOLLOW
+O_TRUNC
+O_TTY_INIT
+O_APPEND
+O_DSYNC
+O_NONBLOCK
+O_RSYNC
+O_SYNC
+O_ACCMODE
+O_EXEC
+O_RDONLY
+O_RDWR
+O_SEARCH
+O_WRONLY
+AT_FDCWD
+AT_EACCESS
+AT_SYMLINK_NOFOLLOW
+AT_SYMLINK_FOLLOW
+AT_REMOVEDIR
+POSIX_FADV_DONTNEED             # [ADV]
+POSIX_FADV_NOREUSE              # [ADV]
+POSIX_FADV_NORMAL               # [ADV]
+POSIX_FADV_RANDOM               # [ADV]
+POSIX_FADV_SEQUENTIAL           # [ADV]
+POSIX_FADV_WILLNEED             # [ADV]
+creat
+fcntl
+open
+openat
+posix_fadvise                   # [ADV]
+posix_fallocate                 # [ADV]
+SEEK_SET
+SEEK_CUR
+SEEK_END

@@ -1,0 +1,5 @@
+# <sys/times.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/sys_times.h.html
+struct tms
+clock_t
+times

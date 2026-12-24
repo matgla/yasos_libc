@@ -1,0 +1,117 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+
+/* <utmpx.h> (utmpx.yc, a yasc module: `make qemu` runs this on QEMU) against
+ * POSIX.1-2024.  The system keeps no user accounting database, so all six
+ * functions are @unimplemented stubs: the lookups and pututxline answer a null
+ * pointer with ENOSYS, setutxent and endutxent (no result) leave errno alone,
+ * none writes through its argument and none makes a system call.  The struct is
+ * libc's (include/utmpx.h): newlib has its own <utmpx.h>. */
+
+#include <string.h>
+
+#include "syscalls_stub.h"
+
+#include "utest.h"
+
+#include "../include/utmpx.h"
+
+extern int sut_errno;
+
+/* utmpx.yc's declarations with the symbols the suite links against (every libc
+ * symbol is renamed sut_*). */
+void sut_setutxent(void);
+void sut_endutxent(void);
+struct utmpx *?borrows(static) sut_getutxent(void);
+struct utmpx *?borrows(static) sut_getutxid(struct utmpx *id);
+struct utmpx *?borrows(static) sut_getutxline(struct utmpx *line);
+struct utmpx *?borrows(static) sut_pututxline(struct utmpx *utmpx);
+
+static int calls;
+
+static void fake_syscall(int number, void *args, inout syscall_result *result) {
+  unused(number, args);
+  calls++;
+  result->result = 0;
+  result->err = 0;
+}
+
+static void reset(void) {
+  calls = 0;
+  sut_errno = 0;
+  trigger_supervisor_call_fake.custom_fake = fake_syscall;
+}
+
+static struct utmpx entry(void) {
+  struct utmpx e = {};
+  e.ut_type = USER_PROCESS;
+  e.ut_pid = 42;
+  @discard(memcpy(e.ut_user, "root", 5u));
+  @discard(memcpy(e.ut_line, "tty1", 5u));
+  return e;
+}
+
+static bool unchanged(struct utmpx *e) {
+  return e->ut_type == USER_PROCESS && e->ut_pid == 42 &&
+      strcmp(e->ut_user, "root") == 0 && strcmp(e->ut_line, "tty1") == 0;
+}
+
+UTEST(utmpx, getutxent_is_not_written) {
+  reset();
+  ASSERT_TRUE(sut_getutxent() == nullptr);
+  ASSERT_EQ(38 /* libc's ENOSYS (include/errno.h): newlib numbers it apart */,
+            sut_errno);
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(utmpx, getutxid_is_not_written) {
+  reset();
+  struct utmpx id = entry();
+  ASSERT_TRUE(sut_getutxid(&id) == nullptr);
+  ASSERT_EQ(38, sut_errno);
+  ASSERT_TRUE(unchanged(&id));
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(utmpx, getutxline_is_not_written) {
+  reset();
+  struct utmpx line = entry();
+  ASSERT_TRUE(sut_getutxline(&line) == nullptr);
+  ASSERT_EQ(38, sut_errno);
+  ASSERT_TRUE(unchanged(&line));
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(utmpx, pututxline_is_not_written) {
+  reset();
+  struct utmpx e = entry();
+  ASSERT_TRUE(sut_pututxline(&e) == nullptr);
+  ASSERT_EQ(38, sut_errno);
+  ASSERT_TRUE(unchanged(&e));
+  ASSERT_EQ(0, calls);
+}
+
+UTEST(utmpx, setutxent_and_endutxent_do_nothing) {
+  reset();
+  sut_errno = 7;
+  sut_setutxent();
+  sut_endutxent();
+  ASSERT_EQ(7, sut_errno);
+  ASSERT_EQ(0, calls);
+}

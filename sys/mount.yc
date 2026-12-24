@@ -1,0 +1,85 @@
+// Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module sys.mount;
+
+export public {
+  /* mount(2) / umount2(2), with Linux's flag values so ported tools (toybox
+   * mount, umount, df) need no translation. The yasos kernel honours MS_RDONLY,
+   * MS_BIND and MS_REMOUNT's absence; the rest are accepted and recorded in
+   * /proc/mounts' option column where they mean something. */
+
+  constexpr int MS_RDONLY = 1;
+  constexpr int MS_NOSUID = 2;
+  constexpr int MS_NODEV = 4;
+  constexpr int MS_NOEXEC = 8;
+  constexpr int MS_SYNCHRONOUS = 16;
+  constexpr int MS_REMOUNT = 32;
+  constexpr int MS_MANDLOCK = 64;
+  constexpr int MS_DIRSYNC = 128;
+  constexpr int MS_NOSYMFOLLOW = 256;
+  constexpr int MS_NOATIME = 1024;
+  constexpr int MS_NODIRATIME = 2048;
+  constexpr int MS_BIND = 4096;
+  constexpr int MS_MOVE = 8192;
+  constexpr int MS_REC = 16384;
+  constexpr int MS_SILENT = 32768;
+  constexpr int MS_POSIXACL = (1 << 16);
+  constexpr int MS_UNBINDABLE = (1 << 17);
+  constexpr int MS_PRIVATE = (1 << 18);
+  constexpr int MS_SLAVE = (1 << 19);
+  constexpr int MS_SHARED = (1 << 20);
+  constexpr int MS_RELATIME = (1 << 21);
+  constexpr int MS_KERNMOUNT = (1 << 22);
+  constexpr int MS_I_VERSION = (1 << 23);
+  constexpr int MS_STRICTATIME = (1 << 24);
+  constexpr int MS_LAZYTIME = (1 << 25);
+  constexpr int MS_NOREMOTELOCK = (1 << 27);
+  constexpr int MS_NOSEC = (1 << 28);
+  constexpr int MS_BORN = (1 << 29);
+  constexpr int MS_ACTIVE = (1 << 30);
+
+  constexpr int MNT_FORCE = 1;
+  constexpr int MNT_DETACH = 2;
+  constexpr int MNT_EXPIRE = 4;
+  constexpr int UMOUNT_NOFOLLOW = 8;
+
+  /* Block device ioctls, Linux numbering (_IO(0x12, n) / _IOR(0x12, n, size_t)
+   * on a 32-bit target). */
+  constexpr int BLKROSET = 0x125d;
+  constexpr int BLKROGET = 0x125e;
+  constexpr int BLKRRPART = 0x125f;  /* re-read the partition table */
+  constexpr int BLKGETSIZE = 0x1260; /* size in 512-byte sectors, unsigned long */
+  constexpr int BLKFLSBUF = 0x1261;
+  constexpr int BLKRASET = 0x1262;
+  constexpr int BLKRAGET = 0x1263;
+  constexpr int BLKSSZGET = 0x1268; /* logical sector size, int */
+  constexpr int BLKBSZSET = 0x40041271;
+
+  int mount(char *?source, char *target, char *?filesystemtype,
+            unsigned long mountflags, void *?data);
+  int umount(char *target);
+  int umount2(char *target, int flags);
+  constexpr unsigned MS_NOUSER = (1U << 31);
+  constexpr unsigned MS_MGC_VAL = 0xC0ED0000;
+  constexpr unsigned MS_MGC_MSK = 0xffff0000;
+  constexpr unsigned BLKBSZGET = 0x80041270;
+  constexpr unsigned BLKGETSIZE64 = 0x80041272; /* size in bytes, uint64_t */
+}

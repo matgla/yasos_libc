@@ -1,0 +1,16 @@
+# <glob.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/glob.h.html
+glob_t
+size_t
+GLOB_APPEND
+GLOB_DOOFFS
+GLOB_ERR
+GLOB_MARK
+GLOB_NOCHECK
+GLOB_NOESCAPE
+GLOB_NOSORT
+GLOB_ABORTED
+GLOB_NOMATCH
+GLOB_NOSPACE
+glob
+globfree

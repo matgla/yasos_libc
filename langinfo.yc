@@ -1,0 +1,205 @@
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module langinfo;
+
+/* <langinfo.h> (POSIX.1-2024): the items nl_langinfo() answers. Only the C
+ * locale exists, so every item has one fixed answer. */
+
+export public {
+  /* the categories each item belongs to, as POSIX lists them */
+  import locale: locale_t, LC_CTYPE, LC_TIME, LC_NUMERIC, LC_MESSAGES,
+                 LC_MONETARY;
+  import nl_types: nl_item;
+
+  /* LC_CTYPE */
+  constexpr int CODESET = 1;
+
+  /* LC_TIME: formats */
+  constexpr int D_T_FMT = 2;
+  constexpr int D_FMT = 3;
+  constexpr int T_FMT = 4;
+  constexpr int T_FMT_AMPM = 5;
+  constexpr int AM_STR = 6;
+  constexpr int PM_STR = 7;
+
+  /* LC_TIME: days */
+  constexpr int DAY_1 = 8;
+  constexpr int DAY_2 = 9;
+  constexpr int DAY_3 = 10;
+  constexpr int DAY_4 = 11;
+  constexpr int DAY_5 = 12;
+  constexpr int DAY_6 = 13;
+  constexpr int DAY_7 = 14;
+  constexpr int ABDAY_1 = 15;
+  constexpr int ABDAY_2 = 16;
+  constexpr int ABDAY_3 = 17;
+  constexpr int ABDAY_4 = 18;
+  constexpr int ABDAY_5 = 19;
+  constexpr int ABDAY_6 = 20;
+  constexpr int ABDAY_7 = 21;
+
+  /* LC_TIME: months */
+  constexpr int MON_1 = 22;
+  constexpr int MON_2 = 23;
+  constexpr int MON_3 = 24;
+  constexpr int MON_4 = 25;
+  constexpr int MON_5 = 26;
+  constexpr int MON_6 = 27;
+  constexpr int MON_7 = 28;
+  constexpr int MON_8 = 29;
+  constexpr int MON_9 = 30;
+  constexpr int MON_10 = 31;
+  constexpr int MON_11 = 32;
+  constexpr int MON_12 = 33;
+  constexpr int ABMON_1 = 34;
+  constexpr int ABMON_2 = 35;
+  constexpr int ABMON_3 = 36;
+  constexpr int ABMON_4 = 37;
+  constexpr int ABMON_5 = 38;
+  constexpr int ABMON_6 = 39;
+  constexpr int ABMON_7 = 40;
+  constexpr int ABMON_8 = 41;
+  constexpr int ABMON_9 = 42;
+  constexpr int ABMON_10 = 43;
+  constexpr int ABMON_11 = 44;
+  constexpr int ABMON_12 = 45;
+
+  /* LC_NUMERIC */
+  constexpr int RADIXCHAR = 46;
+  constexpr int THOUSEP = 47;
+
+  /* LC_MESSAGES */
+  constexpr int YESEXPR = 48;
+  constexpr int NOEXPR = 49;
+
+  /* LC_MONETARY */
+  constexpr int CRNCYSTR = 50;
+
+  /* LC_TIME: eras and alternative digits */
+  constexpr int ERA = 51;
+  constexpr int ERA_D_FMT = 52;
+  constexpr int ALT_DIGITS = 53;
+  constexpr int ERA_D_T_FMT = 54;
+  constexpr int ERA_T_FMT = 55;
+
+  /* LC_TIME: alternative month names (%OB, %Ob) */
+  constexpr int ALTMON_1 = 56;
+  constexpr int ALTMON_2 = 57;
+  constexpr int ALTMON_3 = 58;
+  constexpr int ALTMON_4 = 59;
+  constexpr int ALTMON_5 = 60;
+  constexpr int ALTMON_6 = 61;
+  constexpr int ALTMON_7 = 62;
+  constexpr int ALTMON_8 = 63;
+  constexpr int ALTMON_9 = 64;
+  constexpr int ALTMON_10 = 65;
+  constexpr int ALTMON_11 = 66;
+  constexpr int ALTMON_12 = 67;
+  constexpr int ABALTMON_1 = 68;
+  constexpr int ABALTMON_2 = 69;
+  constexpr int ABALTMON_3 = 70;
+  constexpr int ABALTMON_4 = 71;
+  constexpr int ABALTMON_5 = 72;
+  constexpr int ABALTMON_6 = 73;
+  constexpr int ABALTMON_7 = 74;
+  constexpr int ABALTMON_8 = 75;
+  constexpr int ABALTMON_9 = 76;
+  constexpr int ABALTMON_10 = 77;
+  constexpr int ABALTMON_11 = 78;
+  constexpr int ABALTMON_12 = 79;
+
+  /* --- items --- */
+  const char *@(borrows(static), c_api(char *)) nl_langinfo(nl_item item);
+  const char *@(borrows(static), c_api(char *))
+  nl_langinfo_l(nl_item item, locale_t locale);
+}
+
+#include "internal/rorel.h"
+
+/* The C locale's answer for each item (POSIX, XBD 7.3). Items it leaves empty
+ * or does not have (eras, ALTMON_x, ABALTMON_x) and unknown ones answer "".
+ * The locale is single-byte (MB_CUR_MAX 1, stdlib/mb.yc), never UTF-8. */
+const char *ROREL const c_locale_items[] = {
+    [CODESET] = "US-ASCII",
+    [D_T_FMT] = "%a %b %e %H:%M:%S %Y",
+    [D_FMT] = "%m/%d/%y",
+    [T_FMT] = "%H:%M:%S",
+    [T_FMT_AMPM] = "%I:%M:%S %p",
+    [AM_STR] = "AM",
+    [PM_STR] = "PM",
+    [DAY_1] = "Sunday",
+    [DAY_2] = "Monday",
+    [DAY_3] = "Tuesday",
+    [DAY_4] = "Wednesday",
+    [DAY_5] = "Thursday",
+    [DAY_6] = "Friday",
+    [DAY_7] = "Saturday",
+    [ABDAY_1] = "Sun",
+    [ABDAY_2] = "Mon",
+    [ABDAY_3] = "Tue",
+    [ABDAY_4] = "Wed",
+    [ABDAY_5] = "Thu",
+    [ABDAY_6] = "Fri",
+    [ABDAY_7] = "Sat",
+    [MON_1] = "January",
+    [MON_2] = "February",
+    [MON_3] = "March",
+    [MON_4] = "April",
+    [MON_5] = "May",
+    [MON_6] = "June",
+    [MON_7] = "July",
+    [MON_8] = "August",
+    [MON_9] = "September",
+    [MON_10] = "October",
+    [MON_11] = "November",
+    [MON_12] = "December",
+    [ABMON_1] = "Jan",
+    [ABMON_2] = "Feb",
+    [ABMON_3] = "Mar",
+    [ABMON_4] = "Apr",
+    [ABMON_5] = "May",
+    [ABMON_6] = "Jun",
+    [ABMON_7] = "Jul",
+    [ABMON_8] = "Aug",
+    [ABMON_9] = "Sep",
+    [ABMON_10] = "Oct",
+    [ABMON_11] = "Nov",
+    [ABMON_12] = "Dec",
+    [RADIXCHAR] = ".",
+    [THOUSEP] = "",
+    [YESEXPR] = "^[yY]",
+    [NOEXPR] = "^[nN]",
+    [CRNCYSTR] = "-",
+};
+
+const char *@(borrows(static), c_api(char *)) nl_langinfo(nl_item item) {
+  if (item < 0 ||
+      item >= cast<int(nl_item)>(sizeof(c_locale_items) /
+                                 sizeof(c_locale_items[0])) ||
+      !c_locale_items[item])
+    return "";
+  return c_locale_items[item];
+}
+
+const char *@(borrows(static), c_api(char *))
+nl_langinfo_l(nl_item item, unused locale_t locale) {
+  return nl_langinfo(item);
+}

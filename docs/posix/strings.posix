@@ -1,0 +1,11 @@
+# <strings.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/strings.h.html
+ffs                             # [XSI]
+ffsl                            # [XSI]
+ffsll                           # [XSI]
+strcasecmp
+strcasecmp_l
+strncasecmp
+strncasecmp_l
+locale_t
+size_t

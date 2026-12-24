@@ -1,0 +1,4 @@
+# <devctl.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/devctl.h.html
+size_t
+posix_devctl

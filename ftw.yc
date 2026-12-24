@@ -1,0 +1,67 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module ftw;
+
+/* <ftw.h> (POSIX.1-2024, XSI): file tree walks.  Not written yet: nftw is a
+ * stub marked @unimplemented. */
+
+export public {
+  import sys.stat *;
+
+  struct FTW {
+    int base;
+    int level;
+  };
+
+  /* the callback's typeflag */
+  constexpr int FTW_F = 0;
+  constexpr int FTW_D = 1;
+  constexpr int FTW_DNR = 2;
+  constexpr int FTW_DP = 3;
+  constexpr int FTW_NS = 4;
+  constexpr int FTW_SL = 5;
+  constexpr int FTW_SLN = 6;
+
+  /* nftw() flags */
+  constexpr int FTW_PHYS = 1;
+  constexpr int FTW_MOUNT = 2;
+  constexpr int FTW_CHDIR = 4;
+  constexpr int FTW_DEPTH = 8;
+  constexpr int FTW_XDEV = 16;
+
+  /* --- walks --- */
+  @unimplemented("nftw is not written yet")
+  int nftw(char *path,
+           int (*fn)(char *path, struct stat *sb, int typeflag,
+                     inout struct FTW *ftwbuf),
+           int fd_limit, int flags);
+}
+
+import errno *;
+
+int nftw(char *path,
+         int (*fn)(char *path, struct stat *sb, int typeflag,
+                   inout struct FTW *ftwbuf),
+         int fd_limit, int flags) {
+  unused(path, fn, fd_limit, flags);
+  errno = ENOSYS;
+  return -1;
+}

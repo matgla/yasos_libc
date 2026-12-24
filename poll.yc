@@ -1,0 +1,77 @@
+// Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+module poll;
+
+/* <poll.h> (POSIX.1-2024): poll waits until one of a set of open files can
+ * perform I/O.  ppoll is not written yet: an @unimplemented stub. */
+
+export public {
+  import sys._time: timespec;
+  import sys.ucontext: sigset_t;
+
+  struct pollfd {
+    int fd;
+    short events;
+    short revents;
+  };
+  typedef unsigned int nfds_t;
+
+  /* events and revents bits */
+  constexpr int POLLIN = 0x0001;
+  constexpr int POLLPRI = 0x0002;
+  constexpr int POLLOUT = 0x0004;
+  constexpr int POLLERR = 0x0008;
+  constexpr int POLLHUP = 0x0010;
+  constexpr int POLLNVAL = 0x0020;
+  constexpr int POLLRDNORM = 0x0040;
+  constexpr int POLLRDBAND = 0x0080;
+  constexpr int POLLWRNORM = 0x0100;
+  constexpr int POLLWRBAND = 0x0200;
+
+  int poll(inout struct pollfd *?ufds, nfds_t nfds, int timeout);
+
+  @unimplemented("not written yet: use poll")
+  int ppoll(inout struct pollfd *?ufds, nfds_t nfds, struct timespec *?tmo,
+            sigset_t *?sigmask);
+}
+
+import errno *;
+import internal.syscall.core: trigger_syscall, sys_poll;
+import internal.syscall.io: poll_context;
+
+/* The kernel does the waiting (`sys_poll`): it owns the per-file readiness the
+ * answer depends on, and one sleeping process there covers the whole descriptor
+ * set. `revents` is written back through `ufds` in place. */
+int poll(inout struct pollfd *?ufds, nfds_t nfds, int timeout) {
+  const poll_context context = {
+      .fds = ufds,
+      .nfds = nfds,
+      .timeout = timeout,
+  };
+  return trigger_syscall(sys_poll, &context);
+}
+
+int ppoll(inout struct pollfd *?ufds, nfds_t nfds, struct timespec *?tmo,
+          sigset_t *?sigmask) {
+  unused(ufds, nfds, tmo, sigmask);
+  errno = ENOSYS;
+  return -1;
+}

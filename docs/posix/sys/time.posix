@@ -1,0 +1,13 @@
+# <sys/time.h>, POSIX.1-2024. Written by generate.py from
+# https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/sys_time.h.html
+fd_set
+struct timeval
+time_t
+suseconds_t
+select
+utimes
+FD_CLR
+FD_ISSET
+FD_SET
+FD_ZERO
+FD_SETSIZE

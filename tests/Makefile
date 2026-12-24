@@ -4,19 +4,27 @@ CC = gcc
 # provide unconditionally.
 CFLAGS = -Wall -pedantic -g -std=c11 -D_DEFAULT_SOURCE
 
-# Standalone host reproducers: each has its own main() and #includes malloc.c
+# Standalone host reproducers: each has its own main() and #includes stdlib/malloc.yc
 # directly, so they cannot be linked into the unified utest binary (duplicate
 # main / allocator symbols). They are slow O(n^2)-audit stress drivers meant to
 # be run on demand via `make stress`, not as part of the routine suite.
 STANDALONE = malloc_overlap_repro malloc_overlap_devbackend malloc_bins_test malloc_replay
 
-# libc's sources written in yasc (../Makefile)
-YASC_SRCS = $(shell sed -n 's/^YASC_SRCS *:*= *//p' ../Makefile)
-# Their tests (NAME_tests.c tests ../NAME.c) are yasc as well, which gcc cannot
-# build: `make qemu` runs them on QEMU (below), in tcc's safe default.
-YASC_TESTS = $(patsubst %.c,%_tests,$(YASC_SRCS))
+# libc's yasc modules, topologically sorted by their import graph (../Makefile)
+MODULE_SRCS := $(shell $(MAKE) -C .. -s --no-print-directory module-sources 2>/dev/null)
+# Tests written in yasc are .yc files (NAME_tests.yc, mostly of a yasc
+# ../NAME.yc), which gcc cannot build: `make qemu` runs them on QEMU (below),
+# in tcc's safe default.  The *.c below never sees them.
 
-SRCS = $(filter-out $(addsuffix .c,$(STANDALONE) $(YASC_TESTS)) qemu_shim.c qemu_suite.sh, $(wildcard *.c))
+# Tests of functions a yasc source defines, themselves regular C: the host's
+# libc_sut.a has none of them (gcc leaves the .yc sources out), so they run
+# on QEMU only.  strto_tests: strto*/atoi/atol are atoi.yc's;
+# reallocarray_tests: reallocarray is reallocarray.yc's; sscanf_tests: the scanf family and the stream's read side
+# (fgetc/fgets/fread/feof/getline) are the scanf module's; env_tests: getenv/setenv/unsetenv/putenv
+# and environ are stdlib.yc's; bitops_tests: ffs/ffsl/ffsll are strings.yc's.
+HOST_SKIP = strto_tests reallocarray_tests sscanf_tests env_tests bitops_tests
+
+SRCS = $(filter-out $(addsuffix .c,$(STANDALONE) $(HOST_SKIP)) qemu_shim.c qemu_suite.sh, $(wildcard *.c))
 OBJS = $(patsubst %.c, build/%.o, $(SRCS))
 
 
@@ -28,10 +36,16 @@ LIBC_BUILD = ../build-host
 LIBC_STATIC = $(LIBC_BUILD)/libc.a
 LIBC_TEST_STATIC = build/libc_sut.a
 SYMBOLS_REDEFINES = symbols_redefines.txt
-LIBC_SRCS = $(wildcard ../*.c) $(wildcard ../*.h)
+LIBC_SRCS = $(wildcard ../*.c ../sys/*.c ../arpa/*.c ../stdio/*.c ../internal/*.h ../include/*.h ../include/*/*.h ../include/*/*/*.h ../include/*/*/*/*.h)
 
 # Rules
-all: $(TARGET) test
+# `make` / `make test`: every suite -- the host one (gcc, against glibc's
+# answers), the header annotations (tcc) and libc on QEMU at every level (tcc,
+# the target's answers and the only run of the yasc sources' tests).  The slow
+# allocator drivers stay on demand: `make stress`.
+all: test
+
+test: host annotations qemu
 
 build/%.o: %.c
 	mkdir -p build
@@ -47,18 +61,19 @@ $(LIBC_TEST_STATIC): $(LIBC_STATIC)
 $(TARGET): $(OBJS) $(LIBC_TEST_STATIC)
 	$(CC) $(CFLAGS) $^ -o $@
 
-test: $(TARGET)
+# the host suite alone
+host: $(TARGET)
 	./$(TARGET)
 
 build_tests: $(TARGET)
 
 # Standalone allocator stress reproducers (slow; run on demand).
-build/%: %.c ../malloc.c
+build/%: %.c ../stdlib/malloc.yc
 	mkdir -p build
 	$(CC) $(CFLAGS) -O2 -DPUNCH_MIN_PAGES=1 $< -o $@
 
 # The bins test again at the device's sizes (4-byte pointers and long).
-build/malloc_bins_test32: malloc_bins_test.c ../malloc.c
+build/malloc_bins_test32: malloc_bins_test.c ../stdlib/malloc.yc
 	mkdir -p build
 	$(CC) $(CFLAGS) -O2 -m32 -DTILING_SLACK=8 -DPUNCH_MIN_PAGES=1 $< -o $@
 
@@ -70,7 +85,7 @@ stress: $(addprefix build/, $(STANDALONE)) build/malloc_bins_test32
 # ---- the tests on QEMU -------------------------------------------------------
 # Every *_tests.c against libc built by tcc for the target, bare metal on QEMU
 # (qemu_suite.sh says how), at every level the rootfs could build libc at --
-# the only run of the yasc sources' tests (YASC_TESTS), and the 32-bit target's
+# the only run of the yasc tests (*_tests.yc), and the 32-bit target's
 # answers for the rest.  Needs the cross, arm-none-eabi-gcc and qemu-system-arm.
 # `make qemu-O2` runs one level; logs in build/qemu/<level>/.
 TINYCC ?= $(abspath ../../tinycc)
@@ -89,14 +104,18 @@ QEMU_BUILD = $(abspath build/qemu)
 # Left out on QEMU: they check libc against the host's glibc (the same input
 # must give the same answer), which bare-metal newlib cannot stand in for --
 # its strptime is another implementation, its struct tm has no tm_gmtoff or
-# tm_zone, it has no regcomp -- and tz_tests also serves the host's
+# tm_zone -- and tz_tests also serves the host's
 # /usr/share/zoneinfo.
-QEMU_SKIP = tz_tests.c strptime_tests.c regex_tests.c
+QEMU_SKIP = tz_tests.c strptime_tests.c
 # Built against libc's headers: their types and constants must be libc's
 # (struct rlimit, which newlib does not have; O_CREAT, which it numbers apart)
-QEMU_LIBC_HEADERS = resource_tests.c stdio_tests.c
+QEMU_LIBC_HEADERS = resource_tests.c stdio_tests.c limits_tests.c
 
 qemu: $(addprefix qemu-,$(QEMU_OPTS))
+
+# the header annotations (sys/_attrs.h, the modules' C headers): annotations/check.sh says how
+annotations: qemu-check-cc
+	@sh ./annotations/check.sh "$(QEMU_CC)"
 
 qemu-check-cc:
 	@test -n "$(QEMU_CC)" || { echo "no host-runnable armv8m-tcc in $(TINYCC) or $(TINYCC)/bin: build_rootfs.sh or make -C $(TINYCC) cross"; exit 1; }
@@ -105,10 +124,10 @@ qemu-%: qemu-check-cc
 	@QEMU_CC="$(QEMU_CC)" TINYCC="$(TINYCC)" YASOS_SYS_INCLUDE="$(YASOS_SYS_INCLUDE)" \
 	  QEMU_BUILD="$(QEMU_BUILD)" QEMU_HARNESS="$(QEMU_HARNESS)" QEMU_MACHINE="$(QEMU_MACHINE)" \
 	  QEMU_ARCH="$(QEMU_ARCH)" QEMU_TIMEOUT="$(QEMU_TIMEOUT)" QEMU_NEWLIB_BUILD="$(QEMU_NEWLIB_BUILD)" \
-	  YASC_SRCS="$(YASC_SRCS)" QEMU_SKIP="$(QEMU_SKIP)" QEMU_LIBC_HEADERS="$(QEMU_LIBC_HEADERS)" \
+	  MODULE_SRCS="$(MODULE_SRCS)" QEMU_SKIP="$(QEMU_SKIP)" QEMU_LIBC_HEADERS="$(QEMU_LIBC_HEADERS)" \
 	  sh ./qemu_suite.sh $*
 
-.PHONY: qemu qemu-check-cc
+.PHONY: all test host build_tests stress annotations qemu qemu-check-cc clean
 
 clean:
 	rm -rf build

@@ -1,0 +1,200 @@
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* <libintl.h> (libintl.yc) against the POSIX.1-2024 pages of gettext, dgettext,
+ * dcgettext, ngettext, dngettext, dcngettext and their _l forms, and of textdomain,
+ * bindtextdomain, bind_textdomain_codeset.  There is one locale ("C" / "POSIX") and
+ * no message catalog, so the pages' fallback is the whole answer: msgid, or msgid_plural
+ * for n != 1; the domain state is not kept, so those three fail with ENOSYS.
+ *
+ * The _l forms are called with LC_GLOBAL_LOCALE, which the same pages make undefined:
+ * locale.yc has no locale objects, so no valid locale_t can be named here.  What these
+ * tests therefore check is that the call still answers the fallback way and leaves errno
+ * alone, not a POSIX-defined result. */
+
+#include "utest.h"
+
+import locale as lc;
+
+/* libc's number (errno.yc); newlib's differs */
+#define LIBC_ENOSYS 38
+
+extern int sut_errno;
+
+char *?borrows(static) sut_textdomain(char *?domainname);
+char *?borrows(static) sut_bindtextdomain(char *?domainname, char *?dirname);
+char *?borrows(static) sut_bind_textdomain_codeset(char *?domainname,
+                                                   char *?codeset);
+char *borrows(msgid) sut_gettext(char *msgid);
+char *borrows(msgid) sut_gettext_l(char *msgid, lc.locale_t locale);
+char *borrows(msgid) sut_dgettext(char *?domainname, char *msgid);
+char *borrows(msgid) sut_dgettext_l(char *?domainname, char *msgid,
+                                    lc.locale_t locale);
+char *borrows(msgid) sut_dcgettext(char *?domainname, char *msgid,
+                                   int category);
+char *borrows(msgid) sut_dcgettext_l(char *?domainname, char *msgid,
+                                     int category, lc.locale_t locale);
+char *borrows(msgid, msgid_plural)
+sut_ngettext(char *msgid, char *msgid_plural, unsigned long n);
+char *borrows(msgid, msgid_plural)
+sut_ngettext_l(char *msgid, char *msgid_plural, unsigned long n,
+               lc.locale_t locale);
+char *borrows(msgid, msgid_plural)
+sut_dngettext(char *?domainname, char *msgid, char *msgid_plural,
+              unsigned long n);
+char *borrows(msgid, msgid_plural)
+sut_dngettext_l(char *?domainname, char *msgid, char *msgid_plural,
+                unsigned long n, lc.locale_t locale);
+char *borrows(msgid, msgid_plural)
+sut_dcngettext(char *?domainname, char *msgid, char *msgid_plural,
+               unsigned long n, int category);
+char *borrows(msgid, msgid_plural)
+sut_dcngettext_l(char *?domainname, char *msgid, char *msgid_plural,
+                 unsigned long n, int category, lc.locale_t locale);
+
+/* the pages' fallback: with no messages object the argument is the answer */
+UTEST(libintl, gettext_gives_its_argument) {
+  sut_errno = LIBC_ENOSYS;
+  ASSERT_STREQ("recipient", sut_gettext("recipient"));
+  ASSERT_STREQ("", sut_gettext(""));
+  /* POSIX: the gettext family shall not modify errno */
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+}
+
+UTEST(libintl, gettext_l_gives_its_argument) {
+  sut_errno = LIBC_ENOSYS;
+  ASSERT_STREQ("recipient", sut_gettext_l("recipient", lc.LC_GLOBAL_LOCALE));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+}
+
+UTEST(libintl, dgettext_ignores_the_domain_it_has_none_of) {
+  sut_errno = LIBC_ENOSYS;
+  ASSERT_STREQ("recipient", sut_dgettext(nullptr, "recipient"));
+  ASSERT_STREQ("recipient", sut_dgettext("", "recipient"));
+  ASSERT_STREQ("recipient", sut_dgettext("mail", "recipient"));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+}
+
+UTEST(libintl, dgettext_l_ignores_the_domain_and_the_locale) {
+  sut_errno = LIBC_ENOSYS;
+  ASSERT_STREQ("recipient",
+               sut_dgettext_l("mail", "recipient", lc.LC_GLOBAL_LOCALE));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+}
+
+UTEST(libintl, dcgettext_ignores_the_category_too) {
+  sut_errno = LIBC_ENOSYS;
+  ASSERT_STREQ("recipient",
+               sut_dcgettext("mail", "recipient", lc.LC_MESSAGES));
+  ASSERT_STREQ("recipient",
+               sut_dcgettext(nullptr, "recipient", lc.LC_CTYPE));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+}
+
+UTEST(libintl, dcgettext_l_ignores_the_category_and_the_locale) {
+  sut_errno = LIBC_ENOSYS;
+  ASSERT_STREQ("recipient",
+               sut_dcgettext_l("mail", "recipient", lc.LC_TIME,
+                               lc.LC_GLOBAL_LOCALE));
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+}
+
+/* the plural forms: msgid for n == 1, msgid_plural otherwise, whatever n is */
+UTEST(libintl, ngettext_chooses_by_n) {
+  ASSERT_STREQ("recipient", sut_ngettext("recipient", "recipients", 1));
+  ASSERT_STREQ("recipients", sut_ngettext("recipient", "recipients", 0));
+  ASSERT_STREQ("recipients", sut_ngettext("recipient", "recipients", 2));
+  ASSERT_STREQ("recipients",
+               sut_ngettext("recipient", "recipients", ~0UL));
+}
+
+UTEST(libintl, ngettext_l_chooses_by_n) {
+  ASSERT_STREQ("recipient",
+               sut_ngettext_l("recipient", "recipients", 1,
+                              lc.LC_GLOBAL_LOCALE));
+  ASSERT_STREQ("recipients",
+               sut_ngettext_l("recipient", "recipients", 3,
+                              lc.LC_GLOBAL_LOCALE));
+}
+
+UTEST(libintl, dngettext_chooses_by_n) {
+  ASSERT_STREQ("recipient",
+               sut_dngettext("mail", "recipient", "recipients", 1));
+  ASSERT_STREQ("recipients",
+               sut_dngettext(nullptr, "recipient", "recipients", 4));
+}
+
+UTEST(libintl, dngettext_l_chooses_by_n) {
+  ASSERT_STREQ("recipient",
+               sut_dngettext_l("mail", "recipient", "recipients", 1,
+                               lc.LC_GLOBAL_LOCALE));
+  ASSERT_STREQ("recipients",
+               sut_dngettext_l(nullptr, "recipient", "recipients", 40,
+                               lc.LC_GLOBAL_LOCALE));
+}
+
+UTEST(libintl, dcngettext_chooses_by_n) {
+  ASSERT_STREQ("recipient",
+               sut_dcngettext("mail", "recipient", "recipients", 1,
+                              lc.LC_MESSAGES));
+  ASSERT_STREQ("recipients",
+               sut_dcngettext(nullptr, "recipient", "recipients", 5,
+                              lc.LC_CTYPE));
+}
+
+UTEST(libintl, dcngettext_l_chooses_by_n) {
+  ASSERT_STREQ("recipient",
+               sut_dcngettext_l("mail", "recipient", "recipients", 1,
+                                lc.LC_MESSAGES, lc.LC_GLOBAL_LOCALE));
+  ASSERT_STREQ("recipients",
+               sut_dcngettext_l("mail", "recipient", "recipients", 60,
+                                lc.LC_TIME, lc.LC_GLOBAL_LOCALE));
+}
+
+/* the domain state is not kept: each stub reports failure the POSIX way */
+UTEST(libintl, textdomain_is_not_written) {
+  sut_errno = 0;
+  ASSERT_TRUE(sut_textdomain(nullptr) == nullptr);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_textdomain("") == nullptr);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_textdomain("mail") == nullptr);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+}
+
+UTEST(libintl, bindtextdomain_is_not_written) {
+  sut_errno = 0;
+  ASSERT_TRUE(sut_bindtextdomain("mail", "/here") == nullptr);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_bindtextdomain(nullptr, nullptr) == nullptr);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+}
+
+UTEST(libintl, bind_textdomain_codeset_is_not_written) {
+  sut_errno = 0;
+  ASSERT_TRUE(sut_bind_textdomain_codeset("mail", "UTF-8") == nullptr);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+  sut_errno = 0;
+  ASSERT_TRUE(sut_bind_textdomain_codeset("mail", nullptr) == nullptr);
+  ASSERT_EQ(LIBC_ENOSYS, sut_errno);
+}

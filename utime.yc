@@ -1,0 +1,37 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
+
+module utime;
+
+/* <utime.h> (POSIX.1-2017): set a file's access and modification times.
+ * POSIX.1-2024 removed utime() and this header in favour of utimensat() and
+ * futimens() (<sys/stat.h>); kept because programs here include it. */
+
+export public {
+  import sys.types: time_t;
+
+  struct utimbuf {
+    time_t actime;
+    time_t modtime;
+  };
+
+  /* null TIMES: both are now */
+  int utime(char *path, struct utimbuf *?times);
+}
+
+import fcntl: AT_FDCWD;
+import sys._time: timespec;
+import sys.stat: utimensat;
+
+int utime(char *path, struct utimbuf *?times) {
+  if (times == nullptr)
+    return utimensat(AT_FDCWD, path, nullptr, 0);
+
+  const struct timespec spec[2] = {
+      {.tv_sec = times->actime, .tv_nsec = 0},
+      {.tv_sec = times->modtime, .tv_nsec = 0},
+  };
+  return utimensat(AT_FDCWD, path, spec, 0);
+}

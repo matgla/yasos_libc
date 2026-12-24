@@ -1,0 +1,57 @@
+// Copyright (C) 2010-2020 Ali Gholami Rudi <ali at rudi dot ir> (neatlibc)
+// Please check the LICENCE section of README for copying conditions.
+// Modified by:
+// Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
+
+module ctype;
+
+/* Only the C locale exists, so each classifier is a range test. inline: yasc
+ * importers take the body (no PLT call, no R9 reload); the module still
+ * defines every function, for C callers and for `&isdigit`. */
+export public {
+  inline int isascii(int c) {
+    return cast<trunc(unsigned)>(c) < 128u;
+  }
+  inline int isblank(int c) {
+    return c == ' ' || c == '\t';
+  }
+  inline int isspace(int c) {
+    return cast<trunc(unsigned)>(c - 9) < 5u || c == ' ';
+  }
+  inline int isalpha(int c) {
+    return cast<trunc(unsigned)>((c | 0x20) - 'a') < 26u;
+  }
+  inline int isdigit(int c) {
+    return cast<trunc(unsigned)>(c - '0') < 10u;
+  }
+  inline int isalnum(int c) {
+    return isalpha(c) || isdigit(c);
+  }
+  inline int isupper(int c) {
+    return cast<trunc(unsigned)>(c - 'A') < 26u;
+  }
+  inline int islower(int c) {
+    return cast<trunc(unsigned)>(c - 'a') < 26u;
+  }
+  inline int isprint(int c) {
+    return cast<trunc(unsigned)>(c - 32) < 95u;
+  }
+  inline int isgraph(int c) {
+    return cast<trunc(unsigned)>(c - 33) < 94u;
+  }
+  inline int ispunct(int c) {
+    return isgraph(c) && !isalnum(c);
+  }
+  inline int iscntrl(int c) {
+    return cast<trunc(unsigned)>(c) < 32u || c == 127;
+  }
+  inline int isxdigit(int c) {
+    return isdigit(c) || cast<trunc(unsigned)>((c | 0x20) - 'a') < 6u;
+  }
+  inline int tolower(int c) {
+    return isupper(c) ? c + ('a' - 'A') : c;
+  }
+  inline int toupper(int c) {
+    return islower(c) ? c - ('a' - 'A') : c;
+  }
+}

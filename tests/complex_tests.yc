@@ -1,0 +1,379 @@
+// Copyright (c) 2025 Mateusz Stadnik <matgla@live.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+/* <complex.h> (C23 7.3, POSIX.1-2024 XBD complex.h), against what this libc
+ * writes: creal, cimag and conj on ordinary values and with an infinite or NaN
+ * part (C23 7.3.9 says the parts are the value's own, kept as they are), the
+ * imaginary unit I and CMPLX in an expression, in a static initializer and
+ * converting its arguments (7.3.1p5, 7.3.9.3).
+ *
+ * The other 57 names of <complex.h> are @unimplemented stubs in complex.yc:
+ * every one is called here to pin its answer - NaN in both parts, or NaN for
+ * the ones that answer a real number - and that it leaves errno alone.  That is
+ * all a stub promises until its function is written.
+ *
+ * Results are observed through a union rather than through __real__/__imag__, so
+ * an observation does not depend on the mechanism the implementation uses. */
+
+#include "utest.h"
+#include <complex.h>
+
+typedef union {
+  float _Complex value;
+  struct {
+    float real;
+    float imag;
+  } parts;
+} float_complex_parts;
+
+typedef union {
+  double _Complex value;
+  struct {
+    double real;
+    double imag;
+  } parts;
+} double_complex_parts;
+
+typedef union {
+  long double _Complex value;
+  struct {
+    long double real;
+    long double imag;
+  } parts;
+} long_double_complex_parts;
+
+/* NaN is the only value unequal to itself. */
+#define ASSERT_IS_NAN(x) ASSERT_TRUE((x) != (x))
+/* a stub's answer: NaN in both parts of a complex result */
+#define ASSERT_STUB_ANSWERS_NO_NUMBER(parts_type, call) \
+  {                                                    \
+    parts_type no_number = {.value = (call)};          \
+    ASSERT_TRUE(no_number.parts.real !=                \
+                no_number.parts.real);                 \
+    ASSERT_TRUE(no_number.parts.imag !=                \
+                no_number.parts.imag);                 \
+  }
+
+/* complex.yc's declarations with the symbol the suite links against (every libc
+ * symbol is renamed sut_*): a test's own declaration carries no @unimplemented
+ * word, so calling a stub here builds under -Werror and says what it answers. */
+float _Complex sut_conjf(float _Complex value);
+double _Complex sut_conj(double _Complex value);
+long double _Complex sut_conjl(long double _Complex value);
+float sut_crealf(float _Complex value);
+double sut_creal(double _Complex value);
+long double sut_creall(long double _Complex value);
+float sut_cimagf(float _Complex value);
+double sut_cimag(double _Complex value);
+long double sut_cimagl(long double _Complex value);
+
+extern int sut_errno;
+
+/* the trigonometric stubs */
+double _Complex sut_cacos(double _Complex z);
+float _Complex sut_cacosf(float _Complex z);
+long double _Complex sut_cacosl(long double _Complex z);
+double _Complex sut_casin(double _Complex z);
+float _Complex sut_casinf(float _Complex z);
+long double _Complex sut_casinl(long double _Complex z);
+double _Complex sut_catan(double _Complex z);
+float _Complex sut_catanf(float _Complex z);
+long double _Complex sut_catanl(long double _Complex z);
+double _Complex sut_ccos(double _Complex z);
+float _Complex sut_ccosf(float _Complex z);
+long double _Complex sut_ccosl(long double _Complex z);
+double _Complex sut_csin(double _Complex z);
+float _Complex sut_csinf(float _Complex z);
+long double _Complex sut_csinl(long double _Complex z);
+double _Complex sut_ctan(double _Complex z);
+float _Complex sut_ctanf(float _Complex z);
+long double _Complex sut_ctanl(long double _Complex z);
+
+/* the hyperbolic stubs */
+double _Complex sut_cacosh(double _Complex z);
+float _Complex sut_cacoshf(float _Complex z);
+long double _Complex sut_cacoshl(long double _Complex z);
+double _Complex sut_casinh(double _Complex z);
+float _Complex sut_casinhf(float _Complex z);
+long double _Complex sut_casinhl(long double _Complex z);
+double _Complex sut_catanh(double _Complex z);
+float _Complex sut_catanhf(float _Complex z);
+long double _Complex sut_catanhl(long double _Complex z);
+double _Complex sut_ccosh(double _Complex z);
+float _Complex sut_ccoshf(float _Complex z);
+long double _Complex sut_ccoshl(long double _Complex z);
+double _Complex sut_csinh(double _Complex z);
+float _Complex sut_csinhf(float _Complex z);
+long double _Complex sut_csinhl(long double _Complex z);
+double _Complex sut_ctanh(double _Complex z);
+float _Complex sut_ctanhf(float _Complex z);
+long double _Complex sut_ctanhl(long double _Complex z);
+
+/* the exponential and logarithmic stubs */
+double _Complex sut_cexp(double _Complex z);
+float _Complex sut_cexpf(float _Complex z);
+long double _Complex sut_cexpl(long double _Complex z);
+double _Complex sut_clog(double _Complex z);
+float _Complex sut_clogf(float _Complex z);
+long double _Complex sut_clogl(long double _Complex z);
+
+/* the power, absolute-value and remaining manipulation stubs: cabs and carg
+ * answer a real number, so they are checked on their own */
+double sut_cabs(double _Complex z);
+float sut_cabsf(float _Complex z);
+long double sut_cabsl(long double _Complex z);
+double _Complex sut_cpow(double _Complex x, double _Complex y);
+float _Complex sut_cpowf(float _Complex x, float _Complex y);
+long double _Complex sut_cpowl(long double _Complex x,
+                               long double _Complex y);
+double _Complex sut_csqrt(double _Complex z);
+float _Complex sut_csqrtf(float _Complex z);
+long double _Complex sut_csqrtl(long double _Complex z);
+double sut_carg(double _Complex z);
+float sut_cargf(float _Complex z);
+long double sut_cargl(long double _Complex z);
+double _Complex sut_cproj(double _Complex z);
+float _Complex sut_cprojf(float _Complex z);
+long double _Complex sut_cprojl(long double _Complex z);
+
+UTEST(complex_tests, conj_returns_complex_conjugate) {
+  float_complex_parts float_value = {.value = 0.0f + 0.0fi};
+  double_complex_parts double_value = {.value = 0.0 + 0.0i};
+  long_double_complex_parts long_double_value = {.value = 0.0L + 0.0iL};
+
+  float_value.value = sut_conjf(1.5f + 2.25fi);
+  ASSERT_EQ(1.5f, float_value.parts.real);
+  ASSERT_EQ(-2.25f, float_value.parts.imag);
+
+  double_value.value = sut_conj(3.0 + 4.5i);
+  ASSERT_EQ(3.0, double_value.parts.real);
+  ASSERT_EQ(-4.5, double_value.parts.imag);
+
+  long_double_value.value = sut_conjl(5.0L + 6.75iL);
+  ASSERT_EQ(5.0L, long_double_value.parts.real);
+  ASSERT_EQ(-6.75L, long_double_value.parts.imag);
+}
+
+UTEST(complex_tests, real_and_imag_extract_components) {
+  ASSERT_EQ(7.5f, sut_crealf(7.5f + 8.5fi));
+  ASSERT_EQ(8.5f, sut_cimagf(7.5f + 8.5fi));
+
+  ASSERT_EQ(9.25, sut_creal(9.25 + 10.75i));
+  ASSERT_EQ(10.75, sut_cimag(9.25 + 10.75i));
+
+  ASSERT_EQ(11.125L, sut_creall(11.125L + 12.875iL));
+  ASSERT_EQ(12.875L, sut_cimagl(11.125L + 12.875iL));
+}
+
+/* C23 7.3.9: the parts are the value's own, so an infinite or NaN part stays
+ * as it is - x + y * I would answer a NaN real part instead. */
+UTEST(complex_tests, conj_and_the_accessors_keep_infinite_and_nan_parts) {
+  double_complex_parts value = {.value = sut_conj(CMPLX(1.0, __builtin_inf()))};
+  ASSERT_EQ(1.0, value.parts.real);
+  ASSERT_EQ(-__builtin_inf(), value.parts.imag);
+
+  float_complex_parts neg_inf = {.value = sut_conjf(CMPLXF(-2.5f, -__builtin_inff()))};
+  ASSERT_EQ(-2.5f, neg_inf.parts.real);
+  ASSERT_EQ(__builtin_inff(), neg_inf.parts.imag);
+
+  double_complex_parts nan_part = {.value = sut_conj(CMPLX(2.5, __builtin_nan("")))};
+  ASSERT_EQ(2.5, nan_part.parts.real);
+  ASSERT_IS_NAN(nan_part.parts.imag);
+
+  /* An infinite or NaN long double is spelled by arithmetic here: the builtins
+   * of that name carry a type this build does not use elsewhere
+   * (docs/bugs/long-double-fp-builtins-and-folded-constants-have-a-bare-ldouble-type.md),
+   * and a _Complex read out of a constant union answers one half only at -O1 up
+   * (docs/bugs/complex-argument-from-a-constant-aggregate-member-passes-one-value.md). */
+  long double infinite_part = 1.0L / 0.0L;
+  long double _Complex infinite_pair = CMPLXL(infinite_part, -infinite_part);
+  ASSERT_EQ(infinite_part, sut_creall(infinite_pair));
+  ASSERT_EQ(-infinite_part, sut_cimagl(infinite_pair));
+
+  float _Complex nan_floats = CMPLXF(__builtin_nanf(""), 3.5f);
+  ASSERT_IS_NAN(sut_crealf(nan_floats));
+  ASSERT_EQ(3.5f, sut_cimagf(nan_floats));
+}
+
+UTEST(complex_tests, i_is_the_imaginary_unit) {
+  float_complex_parts value = {.value = 2.0f * I};
+  ASSERT_EQ(0.0f, value.parts.real);
+  ASSERT_EQ(2.0f, value.parts.imag);
+  /* C names the unit _Complex_I and I after it: both are the same unit */
+  float_complex_parts named = {.value = 1.0f * _Complex_I};
+  ASSERT_EQ(0.0f, named.parts.real);
+  ASSERT_EQ(1.0f, named.parts.imag);
+}
+
+UTEST(complex_tests, cmplx_keeps_an_infinite_imaginary_part) {
+  double_complex_parts double_value = {.value = CMPLX(1.0, __builtin_inf())};
+  ASSERT_EQ(1.0, double_value.parts.real);
+  ASSERT_EQ(__builtin_inf(), double_value.parts.imag);
+
+  float_complex_parts float_value = {.value = CMPLXF(2.5f, -3.5f)};
+  ASSERT_EQ(2.5f, float_value.parts.real);
+  ASSERT_EQ(-3.5f, float_value.parts.imag);
+
+  long_double_complex_parts long_double_value = {.value = CMPLXL(4.0L, 5.0L)};
+  ASSERT_EQ(4.0L, long_double_value.parts.real);
+  ASSERT_EQ(5.0L, long_double_value.parts.imag);
+}
+
+/* C23 7.3.9.3: CMPLX in an initializer of static storage */
+static double complex static_value = CMPLX(6, __builtin_inf());
+
+UTEST(complex_tests, cmplx_initializes_a_static_object) {
+  double_complex_parts value = {.value = static_value};
+  ASSERT_EQ(6.0, value.parts.real);
+  ASSERT_EQ(__builtin_inf(), value.parts.imag);
+}
+
+UTEST(complex_tests, cmplx_converts_its_arguments) {
+  int re = 7;
+  float im = __builtin_nanf("");
+  double_complex_parts value = {.value = CMPLX(re, im)};
+  ASSERT_EQ(7.0, value.parts.real);
+  ASSERT_IS_NAN(value.parts.imag);
+}
+
+UTEST(complex_tests, the_trigonometric_stubs_answer_no_number) {
+  ASSERT_STUB_ANSWERS_NO_NUMBER(double_complex_parts, sut_cacos(CMPLX(1.0, 2.0)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(float_complex_parts,
+                                sut_cacosf(CMPLXF(1.5f, 2.5f)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(long_double_complex_parts,
+                                sut_cacosl(CMPLXL(2.0L, 3.0L)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(double_complex_parts, sut_casin(CMPLX(1.0, 2.0)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(float_complex_parts,
+                                sut_casinf(CMPLXF(1.5f, 2.5f)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(long_double_complex_parts,
+                                sut_casinl(CMPLXL(2.0L, 3.0L)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(double_complex_parts, sut_catan(CMPLX(1.0, 2.0)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(float_complex_parts,
+                                sut_catanf(CMPLXF(1.5f, 2.5f)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(long_double_complex_parts,
+                                sut_catanl(CMPLXL(2.0L, 3.0L)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(double_complex_parts, sut_ccos(CMPLX(1.0, 2.0)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(float_complex_parts,
+                                sut_ccosf(CMPLXF(1.5f, 2.5f)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(long_double_complex_parts,
+                                sut_ccosl(CMPLXL(2.0L, 3.0L)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(double_complex_parts, sut_csin(CMPLX(1.0, 2.0)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(float_complex_parts,
+                                sut_csinf(CMPLXF(1.5f, 2.5f)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(long_double_complex_parts,
+                                sut_csinl(CMPLXL(2.0L, 3.0L)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(double_complex_parts, sut_ctan(CMPLX(1.0, 2.0)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(float_complex_parts,
+                                sut_ctanf(CMPLXF(1.5f, 2.5f)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(long_double_complex_parts,
+                                sut_ctanl(CMPLXL(2.0L, 3.0L)));
+}
+
+UTEST(complex_tests, the_hyperbolic_stubs_answer_no_number) {
+  ASSERT_STUB_ANSWERS_NO_NUMBER(double_complex_parts,
+                                sut_cacosh(CMPLX(1.0, 2.0)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(float_complex_parts,
+                                sut_cacoshf(CMPLXF(1.5f, 2.5f)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(long_double_complex_parts,
+                                sut_cacoshl(CMPLXL(2.0L, 3.0L)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(double_complex_parts,
+                                sut_casinh(CMPLX(1.0, 2.0)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(float_complex_parts,
+                                sut_casinhf(CMPLXF(1.5f, 2.5f)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(long_double_complex_parts,
+                                sut_casinhl(CMPLXL(2.0L, 3.0L)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(double_complex_parts,
+                                sut_catanh(CMPLX(1.0, 2.0)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(float_complex_parts,
+                                sut_catanhf(CMPLXF(1.5f, 2.5f)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(long_double_complex_parts,
+                                sut_catanhl(CMPLXL(2.0L, 3.0L)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(double_complex_parts, sut_ccosh(CMPLX(1.0, 2.0)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(float_complex_parts,
+                                sut_ccoshf(CMPLXF(1.5f, 2.5f)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(long_double_complex_parts,
+                                sut_ccoshl(CMPLXL(2.0L, 3.0L)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(double_complex_parts, sut_csinh(CMPLX(1.0, 2.0)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(float_complex_parts,
+                                sut_csinhf(CMPLXF(1.5f, 2.5f)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(long_double_complex_parts,
+                                sut_csinhl(CMPLXL(2.0L, 3.0L)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(double_complex_parts, sut_ctanh(CMPLX(1.0, 2.0)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(float_complex_parts,
+                                sut_ctanhf(CMPLXF(1.5f, 2.5f)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(long_double_complex_parts,
+                                sut_ctanhl(CMPLXL(2.0L, 3.0L)));
+}
+
+UTEST(complex_tests, the_exponential_and_logarithmic_stubs_answer_no_number) {
+  ASSERT_STUB_ANSWERS_NO_NUMBER(double_complex_parts, sut_cexp(CMPLX(1.0, 2.0)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(float_complex_parts,
+                                sut_cexpf(CMPLXF(1.5f, 2.5f)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(long_double_complex_parts,
+                                sut_cexpl(CMPLXL(2.0L, 3.0L)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(double_complex_parts, sut_clog(CMPLX(1.0, 2.0)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(float_complex_parts,
+                                sut_clogf(CMPLXF(1.5f, 2.5f)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(long_double_complex_parts,
+                                sut_clogl(CMPLXL(2.0L, 3.0L)));
+}
+
+UTEST(complex_tests, the_power_and_root_stubs_answer_no_number) {
+  ASSERT_STUB_ANSWERS_NO_NUMBER(double_complex_parts,
+                                sut_csqrt(CMPLX(-1.0, 0.0)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(float_complex_parts,
+                                sut_csqrtf(CMPLXF(-1.5f, 0.0f)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(long_double_complex_parts,
+                                sut_csqrtl(CMPLXL(-2.0L, 0.0L)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(double_complex_parts,
+                                sut_cpow(CMPLX(1.0, 2.0), CMPLX(3.0, 4.0)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(float_complex_parts,
+                                sut_cpowf(CMPLXF(1.5f, 2.5f), CMPLXF(3.5f, 4.5f)));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(long_double_complex_parts,
+                                sut_cpowl(CMPLXL(1.0L, 2.0L), CMPLXL(3.0L, 4.0L)));
+}
+
+UTEST(complex_tests, the_remaining_manipulation_stubs_answer_no_number) {
+  ASSERT_STUB_ANSWERS_NO_NUMBER(double_complex_parts,
+                                sut_cproj(CMPLX(1.0, __builtin_inf())));
+  ASSERT_STUB_ANSWERS_NO_NUMBER(float_complex_parts,
+                                sut_cprojf(CMPLXF(1.5f, -__builtin_inff())));
+  long double infinite_part = 1.0L / 0.0L;
+  ASSERT_STUB_ANSWERS_NO_NUMBER(long_double_complex_parts,
+                                sut_cprojl(CMPLXL(2.0L, infinite_part)));
+  /* cabs and carg answer a real number: NaN is their answer too */
+  ASSERT_IS_NAN(sut_cabs(CMPLX(3.0, 4.0)));
+  ASSERT_IS_NAN(sut_cabsf(CMPLXF(3.5f, 4.5f)));
+  ASSERT_IS_NAN(sut_cabsl(CMPLXL(3.0L, 4.0L)));
+  ASSERT_IS_NAN(sut_carg(CMPLX(-1.0, 2.0)));
+  ASSERT_IS_NAN(sut_cargf(CMPLXF(-1.5f, 2.5f)));
+  ASSERT_IS_NAN(sut_cargl(CMPLXL(-2.0L, 3.0L)));
+}
+
+/* the stubs only answer: they do not set errno, as nothing in <complex.h> does
+ * (C23 7.3 gives these functions no errno) */
+UTEST(complex_tests, the_stubs_leave_errno_alone) {
+  sut_errno = 7;
+  double_complex_parts ignored = {.value = sut_clog(CMPLX(-1.0, 0.0))};
+  ASSERT_IS_NAN(ignored.parts.real);
+  double complex also_ignored = CMPLX(1.0, 2.0);
+  ASSERT_IS_NAN(sut_cabs(also_ignored));
+  ASSERT_EQ(7, sut_errno);
+}
