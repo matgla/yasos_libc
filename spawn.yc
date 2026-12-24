@@ -137,7 +137,7 @@ import internal.syscall.proc: sigaction_context;
 import limits: PATH_MAX;
 import signal: NSIG, sigismember;
 import stdlib.env: getenv;
-import stdlib.malloc: realloc, free;
+import stdlib.malloc: reallocarray, free;
 import string.dup: strdup;
 import string.str: strchr, strlen;
 import sys.wait: waitpid;
@@ -396,7 +396,8 @@ int add(inout posix_spawn_file_actions_t *file_actions, int kind, int fd,
   struct __spawn_action *?owned(free) old = move(file_actions->__actions);
   file_actions->__actions = nullptr;
   struct __spawn_action *?owned(free) bigger =
-      realloc(move(old), cast<int(size_t)>(n + 1) * sizeof(struct __spawn_action));
+      reallocarray(move(old), cast<int(size_t)>(n + 1),
+                   sizeof(struct __spawn_action));
   if (!bigger) {
     file_actions->__actions = move(old);
     free(move(copy));

@@ -123,7 +123,7 @@ export public {
 import ctype: isalnum, isalpha, isblank, iscntrl, isdigit, isgraph, islower,
               isprint, ispunct, isspace, isupper, isxdigit, tolower, toupper;
 import limits: INT_MAX, RE_DUP_MAX;
-import stdlib.malloc: free, malloc;
+import stdlib.malloc: free, malloc, reallocarray;
 import string.mem: memcmp, memcpy, memmove;
 import string.str: strlen;
 
@@ -1009,9 +1009,9 @@ struct regex_program *?owned(free) build(struct parser *ps, int root) {
   if (size > MAX_CODE)
     return nullptr;
   struct inst *?owned(free) code =
-      malloc(cast<int(size_t)>(size) * sizeof(struct inst));
+      reallocarray(nullptr, cast<int(size_t)>(size), sizeof(struct inst));
   int *?owned(free) tag_of =
-      malloc(cast<int(size_t)>(ps->ngroups + 1) * sizeof(int));
+      reallocarray(nullptr, cast<int(size_t)>(ps->ngroups + 1), sizeof(int));
   const size_t sets = cast<int(size_t)>(ps->nsets) * sizeof(struct set);
   struct regex_program *?owned(free) prog =
       malloc(sizeof(struct regex_program) + sets);
@@ -1061,8 +1061,8 @@ int regcomp(out regex_t owned(regfree) *preg, char *regex, int cflags) {
   for (size_t i = 0; i < len; i++)
     nsets += regex[i] == '[' || regex[i] == '\\';
 
-  struct node *?owned(free) nodes = malloc((3 * len + 8) * sizeof(struct node));
-  struct set *?owned(free) sets = malloc((nsets + 1) * sizeof(struct set));
+  struct node *?owned(free) nodes = reallocarray(nullptr, 3 * len + 8, sizeof(struct node));
+  struct set *?owned(free) sets = reallocarray(nullptr, nsets + 1, sizeof(struct set));
   if (!nodes || !sets) {
     free(nodes);
     free(sets);
@@ -1326,7 +1326,7 @@ int run_parallel(inout struct search *m) {
   const size_t list = cast<int(size_t)>(ncode) * cast<int(size_t)>(2 + ncap);
   const size_t total =
       2 * list + 2 * cast<int(size_t)>(ncode) + 2 * cast<int(size_t)>(ncap);
-  regoff_t *?owned(free) mem = malloc(total * sizeof(regoff_t));
+  regoff_t *?owned(free) mem = reallocarray(nullptr, total, sizeof(regoff_t));
   if (!mem)
     return REG_ESPACE;
   for (size_t i = 0; i < total; i++)
@@ -1475,7 +1475,7 @@ int run_ordered(inout struct search *m) {
   const size_t list = cast<int(size_t)>(ncode) * cast<int(size_t)>(2 + ncap);
   const size_t stack = 4 * cast<int(size_t)>(ncode) + 2;
   const size_t total = 2 * list + stack + cast<int(size_t)>(ncap);
-  regoff_t *?owned(free) mem = malloc(total * sizeof(regoff_t));
+  regoff_t *?owned(free) mem = reallocarray(nullptr, total, sizeof(regoff_t));
   if (!mem)
     return REG_ESPACE;
   for (size_t i = 0; i < total; i++)
@@ -1545,7 +1545,7 @@ bool push(inout struct backtrack *b, int kind, regoff_t what, regoff_t value) {
   if (b->depth + 3 > b->room) {
     /* twice the room: copied over, the old stack freed */
     const size_t room = b->room ? 2 * b->room : 192;
-    regoff_t *?owned(free) bigger = malloc(room * sizeof(regoff_t));
+    regoff_t *?owned(free) bigger = reallocarray(nullptr, room, sizeof(regoff_t));
     if (!bigger)
       return false;
     regoff_t *?old = b->stack;
@@ -1692,7 +1692,7 @@ bool backtrack_from(inout struct backtrack *b, long start) {
 int run_backtracking(inout struct search *m) {
   const size_t slots =
       cast<int(size_t)>(m->ncap) + cast<int(size_t)>(m->prog->nregs);
-  regoff_t *?owned(free) mem = malloc((slots + 1) * sizeof(regoff_t));
+  regoff_t *?owned(free) mem = reallocarray(nullptr, slots + 1, sizeof(regoff_t));
   if (!mem)
     return REG_ESPACE;
   struct backtrack b = {.m = m, .caps = mem, .regs = mem + m->ncap, .stack = nullptr, .depth = 0, .room = 0};
@@ -1728,7 +1728,7 @@ int regexec(regex_t *preg, char *string, size_t nmatch,
   const int ncap = quick && !prog->backrefs ? 2 : 2 * prog->ntags;
 
   regoff_t *?owned(free) best =
-      malloc(cast<int(size_t)>(ncap) * sizeof(regoff_t));
+      reallocarray(nullptr, cast<int(size_t)>(ncap), sizeof(regoff_t));
   if (!best)
     return REG_ESPACE;
   unset(best, ncap);
