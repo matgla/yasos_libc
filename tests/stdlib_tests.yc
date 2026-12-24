@@ -180,6 +180,77 @@ UTEST(stdlib, float_conversions) {
   ASSERT_EQ(-5000000000LL, sut_atoll(" -5000000000"));
 }
 
+/* the bits of what TEXT reads as */
+static unsigned long long dbits(char *text) {
+  union {
+    double d;
+    unsigned long long u;
+  } v = undefined;
+  v.d = sut_strtod(text, nullptr);
+  return v.u;
+}
+
+static unsigned fbits(char *text) {
+  union {
+    float f;
+    unsigned u;
+  } v = undefined;
+  v.f = sut_strtof(text, nullptr);
+  return v.u;
+}
+
+/* C 7.24.1.5 recommends the nearest value, ties to even: DBL_MAX read 3 ulp
+ * low, and the tcc on the device compiled it so. */
+UTEST(stdlib, float_conversions_round_correctly) {
+  ASSERT_EQ(0x7fefffffffffffffULL, dbits("1.7976931348623157e308"));
+  ASSERT_EQ(0x7feffffffffffffeULL, dbits("1.7976931348623155e308"));
+  ASSERT_EQ(0x7ff0000000000000ULL, dbits("1.7976931348623159e308"));
+  ASSERT_EQ(0xfff0000000000000ULL, dbits("-1e999999999"));
+  ASSERT_EQ(0x0010000000000000ULL, dbits("2.2250738585072014e-308"));
+  ASSERT_EQ(0x000fffffffffffffULL, dbits("2.2250738585072009e-308"));
+  /* rounds up into the smallest normal */
+  ASSERT_EQ(0x0010000000000000ULL, dbits("2.2250738585072012e-308"));
+  ASSERT_EQ(1ULL, dbits("4.9406564584124654e-324"));
+  /* either side of half the smallest subnormal */
+  ASSERT_EQ(0ULL, dbits("2.4703282292062327e-324"));
+  ASSERT_EQ(1ULL, dbits("2.4703282292062328e-324"));
+  ASSERT_EQ(0x8000000000000000ULL, dbits("-1e-99999"));
+  ASSERT_EQ(0ULL, dbits("0e99999"));
+  ASSERT_EQ(0x44b52d02c7e14af6ULL, dbits("1e23"));
+  ASSERT_EQ(0x3fb999999999999aULL, dbits("0.1"));
+  ASSERT_EQ(0x3fb999999999999aULL, dbits("0.1000000000000000055511151231257827"));
+  /* a tie goes to even, a digit far behind it breaks the tie */
+  ASSERT_EQ(0x4340000000000000ULL, dbits("9007199254740993"));
+  ASSERT_EQ(0x4340000000000001ULL, dbits("9007199254740993.00000000000000001"));
+  ASSERT_EQ(0x4340000000000002ULL, dbits("9007199254740995"));
+  char far[1002] = undefined;
+  @discard(memset(far, '0', 1000));
+  @discard(memcpy(far, "9007199254740993.", 17));
+  far[1000] = '1';
+  far[1001] = '\0';
+  ASSERT_EQ(0x4340000000000001ULL, dbits(far));
+
+  ASSERT_EQ(0x7f7fffffU, fbits("3.4028234663852886e38"));
+  ASSERT_EQ(0x7f800000U, fbits("3.4028236e38"));
+  ASSERT_EQ(1U, fbits("1.401298464324817e-45"));
+  ASSERT_EQ(0x3dcccccdU, fbits("0.1"));
+  /* just below a tie between floats, the tie itself as a double */
+  ASSERT_EQ(0x3f800001U, fbits("1.00000017881393432617187499"));
+}
+
+UTEST(stdlib, float_conversions_end_where_the_number_ends) {
+  const char *?end = nullptr;
+  char *none = " .e5";
+  ASSERT_TRUE(sut_strtod(none, &end) == 0.0);
+  ASSERT_TRUE(end == none);
+  char *bare = "3.e+";
+  ASSERT_TRUE(sut_strtod(bare, &end) == 3.0);
+  ASSERT_TRUE(end == bare + 2);
+  char *frac = "+.5e1,";
+  ASSERT_TRUE(sut_strtod(frac, &end) == 5.0);
+  ASSERT_TRUE(end == frac + 5);
+}
+
 /* Each block is freed before anything is asserted: a failing ASSERT returns,
  * and would leak it. */
 UTEST(stdlib, calloc_zeroes_and_refuses_overflow) {

@@ -323,113 +323,276 @@ double atof(char *s) {
   return strtod(s, nullptr);
 }
 
-double strtod(char *s, out const? char *borrows(s) *?endptr) {
-  int sign = 1;
+/*
+ * strtod and strtof are correctly rounded (nearest, ties to even): tcc reads
+ * its floating literals with them, and a constant compiled on the device must
+ * be the one the host cross writes.
+ *
+ * A short number is one exact multiply or divide by a power of ten.  Any other
+ * is the exact fraction DIGITS * 10^EXP10 of two big integers, divided one
+ * quotient bit at a time; the remainder decides the rounding.
+ */
 
-  /* Skip leading whitespace: the same set <ctype.h>'s isspace knows. */
-  while (*s == ' ' || *s == '\t' || *s == '\n' || *s == '\r' ||
-         *s == '\v' || *s == '\f')
-    s++;
+/* A tie between two doubles has at most 767 digits: of the digits behind
+ * these, only "one of them is not 0" matters. */
+constexpr int DEC_DIGITS = 768;
 
-  /* Sign */
-  if (*s == '-') {
-    sign = -1;
-    s++;
-  } else if (*s == '+') {
-    s++;
+/* 10^769, or 5^(769 + 324) under a subnormal, and the bit a doubling adds */
+constexpr int BIG_WORDS = 84;
+
+/* w[0] is the lowest word; w[n - 1] is not 0 */
+struct big {
+  int n;
+  unsigned w[BIG_WORDS];
+};
+
+/* What the text of a number says: DIGITS significant digits from text[FIRST]
+ * on (a '.' may stand between them), times 10^EXP10 */
+struct decimal {
+  long first;
+  int digits;
+  int exp10;
+  unsigned long long mant; /* the number of the first 19 digits */
+  int neg;
+};
+
+void big_muladd(inout struct big *b, unsigned mul, unsigned add) {
+  unsigned long long carry = add;
+
+  for (int i = 0; i < b->n; i++) {
+    carry += 1ULL * b->w[i] * mul;
+    b->w[i] = cast<int(unsigned)>(carry & 0xffffffffu);
+    carry >>= 32;
   }
+  if (carry)
+    b->w[b->n++] = cast<int(unsigned)>(carry);
+}
 
-  /* Accumulate the mantissa as an exact 64-bit integer and track the decimal
-   * exponent separately; scale once at the end with correctly-rounded IEEE
-   * multiplies/divides by exact powers of ten.  A digit-by-digit
-   * `frac *= 0.1` accumulation is ~1 ulp low on most fractions (0.1 is not
-   * representable), which broke FP literal parsing in the on-target tcc:
-   * "1.25" parsed to the double just below 1.25. */
-  unsigned long long mant = 0;
-  int dec_exp = 0;
-  int digits = 0;
+void big_mul_pow5(inout struct big *b, int e) {
+  for (; e >= 13; e -= 13)
+    big_muladd(b, 1220703125u, 0);
+  for (; e > 0; e--)
+    big_muladd(b, 5, 0);
+}
 
-  /* Integer part */
-  while (*s >= '0' && *s <= '9') {
-    if (mant != 0 || *s != '0') {
-      if (digits < 19) {
-        mant = mant * 10 + cast<int(unsigned long long)>(*s - '0');
-        digits++;
-      } else {
-        dec_exp++;
-      }
-    }
-    s++;
+int big_bits(struct big *b) {
+  return 32 * b->n - __builtin_clz(b->w[b->n - 1]);
+}
+
+void big_shl(inout struct big *b, int k) {
+  int words = k / 32;
+
+  if (k % 32)
+    big_muladd(b, 1u << (k % 32), 0);
+  if (words == 0)
+    return;
+  for (int i = b->n - 1; i >= 0; i--)
+    b->w[i + words] = b->w[i];
+  for (int i = 0; i < words; i++)
+    b->w[i] = 0;
+  b->n += words;
+}
+
+int big_cmp(struct big *a, struct big *b) {
+  if (a->n != b->n)
+    return a->n < b->n ? -1 : 1;
+  for (int i = a->n - 1; i >= 0; i--)
+    if (a->w[i] != b->w[i])
+      return a->w[i] < b->w[i] ? -1 : 1;
+  return 0;
+}
+
+/* A -= B, which is not above A */
+void big_sub(inout struct big *a, struct big *b) {
+  unsigned borrow = 0;
+
+  for (int i = 0; i < a->n; i++) {
+    unsigned long long d = 1ULL * a->w[i] - (i < b->n ? b->w[i] : 0) - borrow;
+    a->w[i] = cast<int(unsigned)>(d & 0xffffffffu);
+    borrow = d >> 32 ? 1 : 0;
   }
+  while (a->n > 0 && a->w[a->n - 1] == 0)
+    a->n--;
+}
 
-  /* Fractional part */
-  if (*s == '.') {
-    s++;
-    while (*s >= '0' && *s <= '9') {
-      if (mant == 0 && *s == '0') {
-        dec_exp--; /* leading fractional zero: pure scale-down */
-      } else if (digits < 19) {
-        mant = mant * 10 + cast<int(unsigned long long)>(*s - '0');
-        digits++;
-        dec_exp--;
-      }
-      s++;
+/* The bits of |D| (not 0), read from S, in the binary format with PREC significant bits and
+ * the smallest normal exponent EMIN */
+unsigned long long dec_round(char *s, struct decimal *d, int prec, int emin) {
+  /* the exponent of the first digit, out of reach either way */
+  int top = d->digits + d->exp10;
+  unsigned long long inf = cast<int(unsigned long long)>(2 - 2 * emin + 1)
+                           << (prec - 1);
+  if (top > 310)
+    return inf;
+  if (top < -324)
+    return 0;
+
+  struct big num = {0}, den = {0};
+  int exp10 = d->exp10, used = 0;
+  const char *p = s + d->first;
+  for (int i = 0; i < d->digits; p++) {
+    if (*p == '.')
+      continue;
+    i++;
+    if (used < DEC_DIGITS) {
+      big_muladd(&num, 10, cast<int(unsigned)>(*p - '0'));
+      used++;
+    } else if (*p != '0') {
+      big_muladd(&num, 10, 1);
+      used++;
+      break;
     }
   }
+  exp10 += d->digits - used;
+  den.w[0] = 1;
+  den.n = 1;
+  if (exp10 >= 0)
+    big_mul_pow5(&num, exp10);
+  else
+    big_mul_pow5(&den, -exp10);
 
-  /* Exponent part (only if at least one digit follows the 'e'/sign) */
-  if (*s == 'e' || *s == 'E') {
-    char *e_start = s;
-    s++;
-    int exp_sign = 1;
-    if (*s == '-') {
-      exp_sign = -1;
-      s++;
-    } else if (*s == '+') {
-      s++;
+  /* |D| = num / den * 2^e, 1 <= num / den < 2 */
+  int shift = big_bits(&num) - big_bits(&den);
+  int e = exp10 + shift;
+  if (shift > 0)
+    big_shl(&den, shift);
+  else
+    big_shl(&num, -shift);
+  if (big_cmp(&num, &den) < 0) {
+    big_shl(&num, 1);
+    e--;
+  }
+  if (e > 1 - emin)
+    return inf;
+
+  /* a subnormal has fewer bits; below half the smallest there is none */
+  int bits = e < emin ? prec - (emin - e) : prec;
+  if (bits < 0)
+    return 0;
+  unsigned long long q = 0;
+  for (int i = 0; i < bits; i++) {
+    q <<= 1;
+    if (big_cmp(&num, &den) >= 0) {
+      big_sub(&num, &den);
+      q |= 1;
     }
-    if (*s >= '0' && *s <= '9') {
-      int exp_val = 0;
-      while (*s >= '0' && *s <= '9') {
-        if (exp_val < 100000)
-          exp_val = exp_val * 10 + (*s - '0');
-        s++;
-      }
-      dec_exp += exp_sign * exp_val;
-    } else {
-      s = e_start; /* bare 'e' is not part of the number */
+    big_shl(&num, 1);
+  }
+  int half = big_cmp(&num, &den);
+  if (half > 0 || (half == 0 && (q & 1)))
+    q++;
+  /* the leading bit of Q adds the last 1 to the exponent field, and so does a
+   * carry out of the rounding */
+  if (e > emin)
+    q += cast<int(unsigned long long)>(e - emin) << (prec - 1);
+  return q;
+}
+
+/* Reads S into *D; returns where the number ended, S when there is none */
+const char *borrows(s) dec_scan(char *s, out struct decimal *d) {
+  const char *p = s;
+  int point = 0, any = 0;
+
+  *d = (struct decimal){0};
+  while (isspace(*p))
+    p++;
+  if (*p == '-' || *p == '+')
+    d->neg = *p++ == '-';
+
+  for (;; p++) {
+    if (*p == '.' && !point) {
+      point = 1;
+      continue;
+    }
+    if (*p < '0' || *p > '9')
+      break;
+    any = 1;
+    if (point)
+      d->exp10--;
+    if (d->digits == 0) {
+      if (*p == '0')
+        continue;
+      d->first = p - s;
+    }
+    if (d->digits++ < 19)
+      d->mant = d->mant * 10 + cast<int(unsigned long long)>(*p - '0');
+  }
+  if (!any)
+    return s;
+
+  /* an 'e' with no digit behind it is not part of the number */
+  if (*p == 'e' || *p == 'E') {
+    const char *q = p + 1;
+    int neg = 0, exp = 0;
+    if (*q == '-' || *q == '+')
+      neg = *q++ == '-';
+    if (*q >= '0' && *q <= '9') {
+      for (; *q >= '0' && *q <= '9'; q++)
+        if (exp < 100000000)
+          exp = exp * 10 + (*q - '0');
+      d->exp10 += neg ? -exp : exp;
+      p = q;
     }
   }
+  return p;
+}
 
-  /* 10^0..10^22 are exactly representable as doubles, so a single multiply
-   * or divide below is correctly rounded.  Larger exponents step in chunks
-   * (rare; may cost an extra rounding). */
+/* The value of D in *V when one multiply or divide of exact doubles gives it:
+ * MANT up to MAX_MANT, a power of ten up to MAX_POW */
+int dec_exact(struct decimal *d, unsigned long long max_mant, int max_pow,
+              out double *v) {
   static const double pow10tab[23] = {1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7,
                                       1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14,
                                       1e15, 1e16, 1e17, 1e18, 1e19, 1e20,
                                       1e21, 1e22};
-  double result = cast<float(double)>(mant);
-  if (result != 0.0) {
-    int e = dec_exp;
-    while (e > 0) {
-      int step = e > 22 ? 22 : e;
-      result *= pow10tab[step];
-      e -= step;
-    }
-    while (e < 0) {
-      int step = e < -22 ? 22 : -e;
-      result /= pow10tab[step];
-      e += step;
-    }
-  }
+  int e = d->exp10;
 
-  if (endptr)
-    *endptr = s;
-  return sign < 0 ? -result : result;
+  *v = cast<float(double)>(d->mant);
+  if (d->mant == 0)
+    return 1;
+  if (d->digits > 19 || d->mant > max_mant || e > max_pow || e < -max_pow)
+    return 0;
+  if (e < 0)
+    *v /= pow10tab[-e];
+  else
+    *v *= pow10tab[e];
+  return 1;
 }
 
+double strtod(char *s, out const? char *borrows(s) *?endptr) {
+  struct decimal d = undefined;
+  const char *end = dec_scan(s, &d);
+  union {
+    double f;
+    unsigned long long bits;
+  } v = undefined;
+
+  if (endptr)
+    *endptr = end;
+  if (!dec_exact(&d, 1ULL << 53, 22, &v.f))
+    v.bits = dec_round(s, &d, 53, -1022);
+  return d.neg ? -v.f : v.f;
+}
+
+/* Not through strtod: a second rounding can land on the other neighbour.  In
+ * the exact case it cannot: the product is exact in a double, and a quotient
+ * of 24-bit numbers is never that close to a tie. */
 float strtof(char *s, out const? char *borrows(s) *?endptr) {
-  return cast<float(float)>(strtod(s, endptr));
+  struct decimal d = undefined;
+  const char *end = dec_scan(s, &d);
+  double exact = 0;
+  union {
+    float f;
+    unsigned bits;
+  } v = undefined;
+
+  if (endptr)
+    *endptr = end;
+  if (dec_exact(&d, 1ULL << 24, 10, &exact))
+    v.f = cast<float(float)>(exact);
+  else
+    v.bits = cast<int(unsigned)>(dec_round(s, &d, 24, -126));
+  return d.neg ? -v.f : v.f;
 }
 
 long double strtold(char *s, out const? char *borrows(s) *?endptr) {
