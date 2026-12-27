@@ -238,6 +238,66 @@ UTEST(stdlib, float_conversions_round_correctly) {
   ASSERT_EQ(0x3f800001U, fbits("1.00000017881393432617187499"));
 }
 
+/* C 7.24.1.5: hexadecimal numbers, rounded as the decimal ones */
+UTEST(stdlib, float_conversions_read_hexadecimal) {
+  ASSERT_EQ(0x3ff0000000000000ULL, dbits("0x1p0"));
+  ASSERT_EQ(0xc02e800000000000ULL, dbits("-0XF.4"));
+  ASSERT_EQ(0x3fc0000000000000ULL, dbits("0x.2"));
+  ASSERT_EQ(0x3f20000000000000ULL, dbits("0x1p-13"));
+  ASSERT_EQ(0x7fefffffffffffffULL, dbits("0x1.fffffffffffffp1023"));
+  ASSERT_EQ(0x7ff0000000000000ULL, dbits("0x1.fffffffffffff8p1023"));
+  ASSERT_EQ(0x7ff0000000000000ULL, dbits("0x1p999999999999"));
+  ASSERT_EQ(0ULL, dbits("0x0p5"));
+  ASSERT_EQ(0ULL, dbits("0x1p-999999999999"));
+  /* 53 bits, a tie, and a digit past the 64 bits kept */
+  ASSERT_EQ(0x3ff0000000000000ULL, dbits("0x1.00000000000008"));
+  ASSERT_EQ(0x3ff0000000000001ULL, dbits("0x1.000000000000080000000001"));
+  ASSERT_EQ(0x3ff0000000000002ULL, dbits("0x1.00000000000018"));
+  ASSERT_EQ(0x4430000000000000ULL, dbits("0x100000000000000000"));
+  /* subnormals */
+  ASSERT_EQ(0x0010000000000000ULL, dbits("0x1p-1022"));
+  ASSERT_EQ(0x0008000000000000ULL, dbits("0x1p-1023"));
+  ASSERT_EQ(1ULL, dbits("0x1p-1074"));
+  ASSERT_EQ(0ULL, dbits("0x1p-1075"));
+  ASSERT_EQ(1ULL, dbits("0x1.8p-1075"));
+  ASSERT_EQ(0x0010000000000000ULL, dbits("0x1.fffffffffffffp-1023"));
+  ASSERT_EQ(0x3f800001U, fbits("0x1.000002p0"));
+  ASSERT_EQ(0x3f800000U, fbits("0x1.000001p0"));
+  ASSERT_EQ(0x3f800001U, fbits("0x1.0000010000000001p0"));
+  ASSERT_EQ(1U, fbits("0x1p-149"));
+}
+
+UTEST(stdlib, float_conversions_read_infinity_and_nan) {
+  ASSERT_EQ(0x7ff0000000000000ULL, dbits("inf"));
+  ASSERT_EQ(0xfff0000000000000ULL, dbits("  -InFiNiTy"));
+  ASSERT_EQ(0x7f800000U, fbits("+INF"));
+  ASSERT_EQ(0x7ff8000000000000ULL, dbits("nan"));
+  ASSERT_EQ(0x7fc00000U, fbits("NaN(0x1f)"));
+}
+
+static long consumed(char *text) {
+  const char *?end = nullptr;
+  @discard(sut_strtod(text, &end));
+  return end ? end - text : -1;
+}
+
+UTEST(stdlib, float_conversions_end_behind_every_form) {
+  ASSERT_EQ(3L, consumed("infinit"));
+  ASSERT_EQ(8L, consumed("infinityx"));
+  ASSERT_EQ(0L, consumed("in"));
+  ASSERT_EQ(3L, consumed("nan("));
+  ASSERT_EQ(3L, consumed("nan(a-b)"));
+  ASSERT_EQ(8L, consumed("nan(a_1)"));
+  ASSERT_EQ(5L, consumed("nan()"));
+  /* no hexadecimal digit: the number is the 0 */
+  ASSERT_EQ(1L, consumed("0x"));
+  ASSERT_EQ(1L, consumed("0x.p1"));
+  ASSERT_EQ(3L, consumed("0x1p"));
+  ASSERT_EQ(3L, consumed("0x1p+"));
+  ASSERT_EQ(6L, consumed("0x1p-2z"));
+  ASSERT_EQ(4L, consumed("0x1.g"));
+}
+
 UTEST(stdlib, float_conversions_end_where_the_number_ends) {
   const char *?end = nullptr;
   char *none = " .e5";
