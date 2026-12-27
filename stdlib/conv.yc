@@ -346,9 +346,16 @@ struct big {
   unsigned w[BIG_WORDS];
 };
 
+/* The forms of a number C reads (7.24.1.5) */
+enum number_kind { NUMBER_DECIMAL, NUMBER_HEX, NUMBER_INF, NUMBER_NAN };
+
 /* What the text of a number says: DIGITS significant digits from text[FIRST]
- * on (a '.' may stand between them), times 10^EXP10 */
+ * on (a '.' may stand between them), times 10^EXP10; a hexadecimal one is
+ * MANT times 2^EXP2, and a bit more when STICKY */
 struct decimal {
+  enum number_kind kind;
+  int exp2;
+  int sticky;
   long first;
   int digits;
   int exp10;
@@ -415,6 +422,26 @@ void big_sub(inout struct big *a, struct big *b) {
     a->n--;
 }
 
+/* MANT (not 0) times 2^EXP2, and a bit more when STICKY, as dec_round */
+unsigned long long hex_round(struct decimal *d, int prec, int emin) {
+  int lead = __builtin_clzll(d->mant);
+  unsigned long long m = d->mant << lead;
+  int e = 63 - lead + d->exp2;
+
+  if (e > 1 - emin)
+    return cast<int(unsigned long long)>(2 - 2 * emin + 1) << (prec - 1);
+  int bits = e < emin ? prec - (emin - e) : prec;
+  if (bits < 0)
+    return 0;
+  unsigned long long q = bits ? m >> (64 - bits) : 0;
+  unsigned long long rest = m << bits, half = 1ULL << 63;
+  if (rest > half || (rest == half && (d->sticky || (q & 1))))
+    q++;
+  if (e > emin)
+    q += cast<int(unsigned long long)>(e - emin) << (prec - 1);
+  return q;
+}
+
 /* The bits of |D| (not 0), read from S, in the binary format with PREC significant bits and
  * the smallest normal exponent EMIN */
 unsigned long long dec_round(char *s, struct decimal *d, int prec, int emin) {
@@ -422,6 +449,12 @@ unsigned long long dec_round(char *s, struct decimal *d, int prec, int emin) {
   int top = d->digits + d->exp10;
   unsigned long long inf = cast<int(unsigned long long)>(2 - 2 * emin + 1)
                            << (prec - 1);
+  if (d->kind == NUMBER_INF)
+    return inf;
+  if (d->kind == NUMBER_NAN)
+    return inf | 1ULL << (prec - 2);
+  if (d->kind == NUMBER_HEX)
+    return hex_round(d, prec, emin);
   if (top > 310)
     return inf;
   if (top < -324)
@@ -488,6 +521,68 @@ unsigned long long dec_round(char *s, struct decimal *d, int prec, int emin) {
   return q;
 }
 
+/* The length of WORD (lower case) when S starts with it in any case, else 0 */
+int word_at(char *s, char *word) {
+  int n = 0;
+  for (; word[n]; n++)
+    if (tolower(s[n]) != word[n])
+      return 0;
+  return n;
+}
+
+/* An exponent, [sign]digits, at S into *EXP; its length, 0 when no digit */
+int exp_scan(char *s, out int *exp) {
+  int i = 0, neg = 0, value = 0;
+
+  *exp = 0;
+  if (s[i] == '-' || s[i] == '+')
+    neg = s[i++] == '-';
+  if (s[i] < '0' || s[i] > '9')
+    return 0;
+  for (; s[i] >= '0' && s[i] <= '9'; i++)
+    if (value < 100000000)
+      value = value * 10 + (s[i] - '0');
+  *exp = neg ? -value : value;
+  return i;
+}
+
+/* The hexadecimal number behind a "0x" at S into *D; its length, 0 when there
+ * is no digit ("0x" alone is the number 0 and an x) */
+int hex_scan(char *s, inout struct decimal *d) {
+  int i = 0, point = 0, any = 0, exp = 0;
+
+  for (;; i++) {
+    int v;
+    if (s[i] == '.' && !point) {
+      point = 1;
+      continue;
+    }
+    v = digit(s[i], 16);
+    if (v < 0)
+      break;
+    any = 1;
+    if (d->mant >> 60) {
+      /* no room: the digit only tells whether something follows */
+      d->sticky |= v != 0;
+      d->exp2 += point ? 0 : 4;
+    } else {
+      d->mant = d->mant * 16 + cast<int(unsigned long long)>(v);
+      d->exp2 -= point ? 4 : 0;
+    }
+  }
+  if (!any)
+    return 0;
+  d->kind = NUMBER_HEX;
+  if (s[i] == 'p' || s[i] == 'P') {
+    int n = exp_scan(s + i + 1, &exp);
+    if (n) {
+      d->exp2 += exp;
+      i += 1 + n;
+    }
+  }
+  return i;
+}
+
 /* Reads S into *D; returns where the number ended, S when there is none */
 const char *borrows(s) dec_scan(char *s, out struct decimal *d) {
   const char *p = s;
@@ -498,6 +593,29 @@ const char *borrows(s) dec_scan(char *s, out struct decimal *d) {
     p++;
   if (*p == '-' || *p == '+')
     d->neg = *p++ == '-';
+
+  if (word_at(p, "inf")) {
+    d->kind = NUMBER_INF;
+    return p + (word_at(p, "infinity") ? 8 : 3);
+  }
+  if (word_at(p, "nan")) {
+    d->kind = NUMBER_NAN;
+    p += 3;
+    /* nan(n-char-sequence): which NaN, all the same here */
+    if (*p == '(') {
+      int n = 1;
+      while (isalnum(p[n]) || p[n] == '_')
+        n++;
+      if (p[n] == ')')
+        p += n + 1;
+    }
+    return p;
+  }
+  if (*p == '0' && (p[1] == 'x' || p[1] == 'X')) {
+    int n = hex_scan(p + 2, d);
+    if (n)
+      return p + 2 + n;
+  }
 
   for (;; p++) {
     if (*p == '.' && !point) {
@@ -522,16 +640,10 @@ const char *borrows(s) dec_scan(char *s, out struct decimal *d) {
 
   /* an 'e' with no digit behind it is not part of the number */
   if (*p == 'e' || *p == 'E') {
-    const char *q = p + 1;
-    int neg = 0, exp = 0;
-    if (*q == '-' || *q == '+')
-      neg = *q++ == '-';
-    if (*q >= '0' && *q <= '9') {
-      for (; *q >= '0' && *q <= '9'; q++)
-        if (exp < 100000000)
-          exp = exp * 10 + (*q - '0');
-      d->exp10 += neg ? -exp : exp;
-      p = q;
+    int exp = 0, n = exp_scan(p + 1, &exp);
+    if (n) {
+      d->exp10 += exp;
+      p += 1 + n;
     }
   }
   return p;
@@ -548,8 +660,12 @@ int dec_exact(struct decimal *d, unsigned long long max_mant, int max_pow,
   int e = d->exp10;
 
   *v = cast<float(double)>(d->mant);
+  if (d->kind == NUMBER_INF || d->kind == NUMBER_NAN)
+    return 0;
   if (d->mant == 0)
     return 1;
+  if (d->kind == NUMBER_HEX)
+    return 0;
   if (d->digits > 19 || d->mant > max_mant || e > max_pow || e < -max_pow)
     return 0;
   if (e < 0)
