@@ -45,7 +45,7 @@
 // Modified by:
 // Copyright (c) 2025-2026 Mateusz Stadnik <matgla@live.com>
 
-/* C header of yasc module monetary (monetary.yc), written by tcc -fmodule-header.
+/* C header of yasc module monetary (monetary.yc), written by yasc -fmodule-header.
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_MONETARY_H
 #define YASC_MODULE_MONETARY_H

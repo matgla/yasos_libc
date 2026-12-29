@@ -4,7 +4,7 @@ TODO list (2026-11-20, brought up to date the same day after the pointer
 attributes landed, and again after assert, the safe APIs and the remaining
 view results and handles). tcc can check calls into libc only when the headers say
 what each function expects. The compiler side is in
-`libs/tinycc/docs/static_analysis_todo.md`; most items here depend on one there,
+`apps/yascc/docs/static_analysis_todo.md`; most items here depend on one there,
 and that dependency is named in brackets.
 
 Rules:
@@ -308,13 +308,13 @@ where it returns a pointer that may be null) when it is added; host tests in
 
 ## How the annotations are checked
 
-- `libc.a` with `armv8m-tcc -ccompat -O2 -Wall -Werror` (the rootfs flags);
+- `libc.a` with `armv8m-yasc -ccompat -O2 -Wall -Werror` (the rootfs flags);
   its objects must not change with a header-only annotation.
 - `make -C tests` (gcc host build, `-Werror`): 148 cases.
 - A file including every annotated header, `-fsyntax-only` with
   `arm-none-eabi-gcc -Wall -Wextra -Wpedantic` and `clang -Wall -Wextra`:
   the same diagnostics before and after.
-- `tests/annotations/check.sh [armv8m-tcc]`: tcc `-std=yasc -Wall` on a file
+- `tests/annotations/check.sh [armv8m-yasc]`: tcc `-std=yasc -Wall` on a file
   with one wrong use per annotation (each line marked HIT must warn, no other
   line may), on one with the correct uses (silent), and `-ccompat -Wall` on
   the C equivalent (silent but for the null constants). Add a line there

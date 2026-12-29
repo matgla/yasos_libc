@@ -37,7 +37,7 @@ extern unsigned int __yaff_initfini[] __attribute__((weak));
  * instead of whatever register r2 happened to hold. */
 int main(int argc, char *argv[], char *envp[]);
 
-/* libs/tinycc/lib/ssp.c (libtcc1.a): tcc -fstack-protector's guard, mixed
+/* apps/yascc/lib/ssp.c (libtcc1.a): tcc -fstack-protector's guard, mixed
    before anything runs (__stack_chk_init) */
 #include "../internal/compiler_rt.h"
 

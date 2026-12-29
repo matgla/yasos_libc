@@ -2,16 +2,16 @@
 # The header annotations (sys/_attrs.h, the modules' C headers) checked with tcc: every line
 # marked HIT warns and no other line does, in yasc and in regular C.
 #
-#   tests/annotations/check.sh [path/to/armv8m-tcc]   (default: libs/tinycc's)
+#   tests/annotations/check.sh [path/to/armv8m-yasc]   (default: apps/yascc's)
 #
 # With and without -fno-builtin: tcc's string builtins (strchr, strrchr,
 # strstr, strpbrk) must say what the declarations say.
 here=$(cd "$(dirname "$0")" && pwd)
 libc=$(cd "$here/../.." && pwd)
-tcc=${1:-$libc/../tinycc/armv8m-tcc}
-# tcc's headers beside it; bin/armv8m-tcc (build_rootfs.sh's cross) uses the tree's
+tcc=${1:-$libc/../../apps/yascc/armv8m-yasc}
+# tcc's headers beside it; bin/armv8m-yasc (build_rootfs.sh's cross) uses the tree's
 tinc=$(dirname "$tcc")/include
-[ -d "$tinc" ] || tinc=$libc/../tinycc/include
+[ -d "$tinc" ] || tinc=$libc/../../apps/yascc/include
 inc="-nostdinc -I$libc/include -I$tinc"
 # libc's headers that are modules' (stdio.h, unistd.h, ...) import them under
 # tcc: their interfaces, built here from this tree's sources

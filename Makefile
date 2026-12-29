@@ -1,5 +1,5 @@
 CC ?= gcc
-CFLAGS = -Wall -Werror -Wno-nonnull-compare -Ilibs $(ROOTFS_DEBUG_CFLAGS) -fPIC -pedantic -nostdlib -nostdinc -Iinclude -I../../source/sys/include -I../tinycc/include
+CFLAGS = -Wall -Werror -Wno-nonnull-compare -Ilibs $(ROOTFS_DEBUG_CFLAGS) -fPIC -pedantic -nostdlib -nostdinc -Iinclude -I../../source/sys/include -I../../apps/yascc/include
 CFLAGS += $(ROOTFS_OPT_CFLAGS)
 # libc's own sources get no _FORTIFY_SOURCE: under -ccompat it would turn
 # on tcc's call checks (-ffortify) in the functions those checks are about
@@ -7,24 +7,24 @@ CFLAGS += -U_FORTIFY_SOURCE
 # nor do they get the C23-style const-keeping strto* macros of <stdlib.h>,
 # for the same reason
 CFLAGS += -D__YL_LIBC_SOURCE
-LDFLAGS_STATIC = -nostdlib $(ROOTFS_DEBUG_CFLAGS) -L../tinycc
+LDFLAGS_STATIC = -nostdlib $(ROOTFS_DEBUG_CFLAGS) -L../../apps/yascc
 LDFLAGS = -shared -fPIC ${LDFLAGS_STATIC}
 LDFLAGS_ELF = $(LDFLAGS) -rdynamic
 EXTERNAL_LIBS =
-ifeq ($(CC), armv8m-tcc)
+ifeq ($(CC), armv8m-yasc)
 CFLAGS += -DYASLIBC_ARM_SVC_TRIGGER
 # RELRO: keep .rodata pure-const (pointer-bearing const objects go to the
 # writable data segment) so it can be shared XIP across processes.
 CFLAGS += -share-rodata
 LDFLAGS_STATIC += -Wl,-Ttext=0x0
 LDFLAGS += -larmv8m-libtcc1.a
-# What runs from a shared copy in SRAM (libs/tinycc/docs/hot_text.md).
+# What runs from a shared copy in SRAM (apps/yascc/docs/hot_text.md).
 CFLAGS += -ffunction-sections
 LDFLAGS += -Wl,--hot-text=hot_functions.txt
 SRCS = arm/setjmp.yc arm/vfork.yc arm/call_with_got.yc
 LDFLAGS_ELF += -Wl,-oformat=elf32-littlearm -Wl,-Ttext=0x0
 ARM_BUILD = y
-EXTERNAL_LIBS += ../tinycc/armv8m-libtcc1.a
+EXTERNAL_LIBS += ../../apps/yascc/armv8m-libtcc1.a
 # The crt objects are linked into every program, not into libc.so, so their
 # calls into libc (exit) are imports there. tcc decides which calls keep r9
 # from the shared libraries installed when it compiles, and while libc itself
@@ -105,7 +105,7 @@ endif
 # Rebuild everything when any header changes.
 #
 # Bluntly, rather than with -MMD: this Makefile is driven by two different
-# compilers (gcc for the host unit tests, armv8m-tcc for the rootfs) and a
+# compilers (gcc for the host unit tests, armv8m-yasc for the rootfs) and a
 # whole-libc rebuild costs seconds, so precision buys nothing and portability
 # costs nothing. Without it, a change to a *type* -- `time_t` narrowing to
 # `long`, say -- leaves objects behind that still use the old layout, and the
@@ -120,11 +120,11 @@ endif
 # kernel read them as they are.  tinycc writes every one of them from its
 # module (below): `make headers` after editing a module, CI runs `make
 # headers-check`, which also refuses a header no module writes.
-# a cross this host runs (after build_rootfs.sh, ../tinycc/armv8m-tcc is the
+# a cross this host runs (after build_rootfs.sh, ../../apps/yascc/armv8m-yasc is the
 # native ARM one): the newest of the two copies.  They are meant to be the same
 # build; an old copy speaks an old interface format, which the newer one
 # rebuilds on the way.
-YASC_TCC ?= $(shell ls -t ../tinycc/bin/armv8m-tcc ../tinycc/armv8m-tcc 2>/dev/null | head -n 1)
+YASC_TCC ?= $(shell ls -t ../../apps/yascc/bin/armv8m-yasc ../../apps/yascc/armv8m-yasc 2>/dev/null | head -n 1)
 
 # yasc modules: any .yc file whose first code line is `module NAME`.  They
 # need no order: a compile that imports a module whose interface is missing or
@@ -135,7 +135,7 @@ YASC_ALL := $(sort $(wildcard *.yc) $(wildcard */*.yc) $(wildcard */*/*.yc))
 MODULE_SRCS := $(foreach s,$(YASC_ALL),$(if $(shell grep -q '^module ' $(s) && echo y),$(s)))
 
 headers: module-headers
-	@test -n "$(YASC_TCC)" || { echo "no armv8m-tcc in ../tinycc or ../tinycc/bin (YASC_TCC=)"; exit 1; }
+	@test -n "$(YASC_TCC)" || { echo "no armv8m-yasc in ../../apps/yascc or ../../apps/yascc/bin (YASC_TCC=)"; exit 1; }
 	@for f in $(MODULE_HDR_GLOBS); do \
 	  [ -f "$$f" ] || continue; \
 	  n=$${f#$(MODULE_HDR_BUILD)/include/}; \
@@ -144,7 +144,7 @@ headers: module-headers
 	 done
 
 headers-check: module-headers
-	@test -n "$(YASC_TCC)" || { echo "no armv8m-tcc in ../tinycc or ../tinycc/bin (YASC_TCC=)"; exit 1; }
+	@test -n "$(YASC_TCC)" || { echo "no armv8m-yasc in ../../apps/yascc or ../../apps/yascc/bin (YASC_TCC=)"; exit 1; }
 	@fail=0; for f in $(MODULE_HDR_GLOBS); do \
 	  [ -f "$$f" ] || continue; \
 	  n=$${f#$(MODULE_HDR_BUILD)/include/}; \
@@ -177,7 +177,7 @@ MODULE_HEADERS := $(addsuffix .h,$(subst .,/,$(filter-out $(MODULE_PARTS),$(MODU
 # rules above walk whatever its -fmodule-header= output holds, nothing here
 # reads the sources for the word.
 module-headers:
-	@test -n "$(YASC_TCC)" || { echo "no armv8m-tcc in ../tinycc or ../tinycc/bin (YASC_TCC=)"; exit 1; }
+	@test -n "$(YASC_TCC)" || { echo "no armv8m-yasc in ../../apps/yascc or ../../apps/yascc/bin (YASC_TCC=)"; exit 1; }
 	@rm -rf $(MODULE_HDR_BUILD); mkdir -p $(MODULE_HDR_BUILD) $(MODULE_HDR_BUILD)/include
 	@fail=0; for s in $(MODULE_SRCS); do \
 	  if $(YASC_TCC) $(filter-out $(CALLGRAPH_INFO),$(CFLAGS)) -fmodule-dir=$(MODULES) \
@@ -292,11 +292,11 @@ install: $(TARGET_SHARED) $(TARGET_STATIC) $(BUILD)/arm/crt1.o $(BUILD)/arm/crti
 	# tcc's headers first: where both have one (limits.h, stdalign.h), the
 	# libc's -- a module's, whose constants another <limits.h> may not
 	# #undef -- is the one programs read
-	cp ../tinycc/include/*.h $(INCLUDEDIR)
+	cp ../../apps/yascc/include/*.h $(INCLUDEDIR)
 	cp -r include/. $(INCLUDEDIR)
 	# tcc's headers are modules too: their sources, and the interfaces tcc's
 	# make built (the others are built on import, from the sources)
-	cp ../tinycc/include/*.yc $(wildcard ../tinycc/include/*.ymi) $(INCLUDEDIR)
+	cp ../../apps/yascc/include/*.yc $(wildcard ../../apps/yascc/include/*.ymi) $(INCLUDEDIR)
 	# the modules' interfaces next to the headers (`import stdint;` finds
 	# /usr/include/stdint.ymi as <stdint.h> is found: tcc looks for them in
 	# the system include directories too)

@@ -20,7 +20,7 @@
 
 /*
  * Standalone host reproducer for the device heap corruption seen on RP2350
- * while self-hosted armv8m-tcc compiles 90_struct-init.c:
+ * while self-hosted armv8m-yasc compiles 90_struct-init.c:
  *
  *   A live regalloc interval array was found (via DWT watchpoint) being
  *   overwritten by put_elf_sym (symtab section) and the IR operand pool —

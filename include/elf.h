@@ -3,7 +3,7 @@
 // Modified by:
 // Copyright (c) 2026 Mateusz Stadnik <matgla@live.com>
 
-/* C header of yasc module elf (elf.yc), written by tcc -fmodule-header.
+/* C header of yasc module elf (elf.yc), written by yasc -fmodule-header.
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_ELF_H
 #define YASC_MODULE_ELF_H

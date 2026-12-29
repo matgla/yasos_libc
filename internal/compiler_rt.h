@@ -47,7 +47,7 @@
 #pragma yasc
 #endif
 
-/* libs/tinycc/lib/ssp.c, in libtcc1.a: -fstack-protector's canary, read in
+/* apps/yascc/lib/ssp.c, in libtcc1.a: -fstack-protector's canary, read in
  * every protected prologue and epilogue; crt1 seeds it (__stack_chk_init)
  * before the constructors, and a changed canary ends the program
  * (__stack_chk_fail).  Declared here for the callers in this libc. */
