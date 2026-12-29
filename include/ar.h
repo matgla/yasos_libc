@@ -37,7 +37,7 @@
  *	@(#)ar.h	8.2 (Berkeley) 1/21/94
  */
 
-/* C header of yasc module ar (ar.yc), written by tcc -fmodule-header.
+/* C header of yasc module ar (ar.yc), written by yasc -fmodule-header.
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_AR_H
 #define YASC_MODULE_AR_H

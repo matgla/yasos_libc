@@ -18,7 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-/* C header of yasc module libgen (libgen.yc), written by tcc -fmodule-header.
+/* C header of yasc module libgen (libgen.yc), written by yasc -fmodule-header.
    Do not edit: it is written again when the module's interface changes. */
 #ifndef YASC_MODULE_LIBGEN_H
 #define YASC_MODULE_LIBGEN_H

@@ -8,8 +8,8 @@ set -e
 here=$(cd "$(dirname "$0")" && pwd)
 tests=$(dirname "$here")
 libc=$(dirname "$tests")
-tinycc=${TINYCC:-$libc/../tinycc}
-cc=${QEMU_CC:-$tinycc/armv8m-tcc}
+tinycc=${TINYCC:-$libc/../../apps/yascc}
+cc=${QEMU_CC:-$tinycc/armv8m-yasc}
 harness=$tinycc/tests/ir_tests/qemu/mps2-an505
 build=${NOOS_BUILD:-$tests/build/noos}
 arch="-mcpu=cortex-m33 -mthumb -mfloat-abi=soft -fno-pic -mno-sb-relative-got"

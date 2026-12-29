@@ -24,8 +24,8 @@ Generated from the tree, not from memory. Regenerate it with:
 
 ```sh
 cd libs/libc
-TCC=$(ls -t ../tinycc/bin/armv8m-tcc ../tinycc/armv8m-tcc | head -1)
-python3 scripts/module_graph.py "$TCC" --flags "-nostdinc -Iinclude -I../../source/sys/include -I../tinycc/include" \
+TCC=$(ls -t ../../apps/yascc/bin/armv8m-yasc ../../apps/yascc/armv8m-yasc | head -1)
+python3 scripts/module_graph.py "$TCC" --flags "-nostdinc -Iinclude -I../../source/sys/include -I../../apps/yascc/include" \
         $(grep -l '^module ' *.yc */*.yc | sed 's/:.*//')
 ```
 

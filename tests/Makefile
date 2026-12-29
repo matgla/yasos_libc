@@ -88,11 +88,11 @@ stress: $(addprefix build/, $(STANDALONE)) build/malloc_bins_test32
 # the only run of the yasc tests (*_tests.yc), and the 32-bit target's
 # answers for the rest.  Needs the cross, arm-none-eabi-gcc and qemu-system-arm.
 # `make qemu-O2` runs one level; logs in build/qemu/<level>/.
-TINYCC ?= $(abspath ../../tinycc)
+TINYCC ?= $(abspath ../../../apps/yascc)
 YASOS_SYS_INCLUDE ?= $(abspath ../../../source/sys/include)
 # the cross: build_rootfs.sh leaves the ARM native tcc at the tree's root and
 # the host cross in bin/, a plain `make cross` the cross at the root
-QEMU_CC ?= $(firstword $(foreach c,$(TINYCC)/armv8m-tcc $(TINYCC)/bin/armv8m-tcc,$(shell "$(c)" -v >/dev/null 2>&1 && echo "$(c)")))
+QEMU_CC ?= $(firstword $(foreach c,$(TINYCC)/armv8m-yasc $(TINYCC)/bin/armv8m-yasc,$(shell "$(c)" -v >/dev/null 2>&1 && echo "$(c)")))
 QEMU_MACHINE = mps2-an505
 QEMU_HARNESS = $(TINYCC)/tests/ir_tests/qemu/$(QEMU_MACHINE)
 QEMU_OPTS ?= O0 O1 O2 Os
@@ -118,7 +118,7 @@ annotations: qemu-check-cc
 	@sh ./annotations/check.sh "$(QEMU_CC)"
 
 qemu-check-cc:
-	@test -n "$(QEMU_CC)" || { echo "no host-runnable armv8m-tcc in $(TINYCC) or $(TINYCC)/bin: build_rootfs.sh or make -C $(TINYCC) cross"; exit 1; }
+	@test -n "$(QEMU_CC)" || { echo "no host-runnable armv8m-yasc in $(TINYCC) or $(TINYCC)/bin: build_rootfs.sh or make -C $(TINYCC) cross"; exit 1; }
 
 qemu-%: qemu-check-cc
 	@QEMU_CC="$(QEMU_CC)" TINYCC="$(TINYCC)" YASOS_SYS_INCLUDE="$(YASOS_SYS_INCLUDE)" \
