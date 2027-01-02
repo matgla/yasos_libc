@@ -49,6 +49,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_SYS_SHM_BLOCKS
+
 
 
 #define SHM_RDONLY 010000
@@ -60,6 +62,7 @@
 #pragma tcc yasc_constexpr SHM_RND
 #pragma tcc yasc_constexpr SHMLBA
 #pragma tcc yasc_constexpr SHM_FAILED
+#endif
 #endif
 
 #ifdef __YASC__

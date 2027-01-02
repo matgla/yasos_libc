@@ -39,6 +39,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_FENV_BLOCKS
+
 #define FE_INVALID 0x01
 #define FE_DIVBYZERO 0x02
 #define FE_OVERFLOW 0x04
@@ -62,6 +64,7 @@
 #pragma tcc yasc_constexpr FE_DOWNWARD
 #pragma tcc yasc_constexpr FE_TOWARDZERO
 #pragma tcc yasc_constexpr FE_DFL_ENV
+#endif
 #endif
 
 #ifdef __YASC__

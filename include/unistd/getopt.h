@@ -23,6 +23,9 @@
 #ifndef YASC_MODULE_UNISTD_GETOPT_H
 #define YASC_MODULE_UNISTD_GETOPT_H
 
+#ifndef YASC_MODULE_UNISTD_GETOPT_BLOCKS
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import unistd.getopt

@@ -18,6 +18,9 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_STRING_STR_BLOCKS
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import string.str

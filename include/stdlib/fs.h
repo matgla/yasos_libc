@@ -24,6 +24,9 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_STDLIB_FS_BLOCKS
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import stdlib.fs

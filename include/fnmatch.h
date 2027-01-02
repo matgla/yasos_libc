@@ -23,6 +23,8 @@
 #ifndef YASC_MODULE_FNMATCH_H
 #define YASC_MODULE_FNMATCH_H
 
+#ifndef YASC_MODULE_FNMATCH_BLOCKS
+
 #define FNM_PATHNAME (1 << 0)
 #define FNM_NOESCAPE (1 << 1)
 #define FNM_PERIOD (1 << 2)
@@ -40,6 +42,7 @@
 #pragma tcc yasc_constexpr FNM_IGNORECASE
 #pragma tcc yasc_constexpr FNM_FILE_NAME
 #pragma tcc yasc_constexpr FNM_NOMATCH
+#endif
 #endif
 
 #ifdef __YASC__

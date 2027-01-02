@@ -27,6 +27,9 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_UNISTD_IDS_BLOCKS
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import unistd.ids

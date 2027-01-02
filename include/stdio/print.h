@@ -52,12 +52,15 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_STDIO_PRINT_BLOCKS
+
 
 
 
 #define _PRINTF_NAN_LEN_MAX 4
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr _PRINTF_NAN_LEN_MAX
+#endif
 #endif
 
 #ifdef __YASC__

@@ -49,11 +49,14 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_TIME_CLOCK_BLOCKS
+
 #define CLOCKS_PER_SEC 1000000L
 #define TIME_UTC 1
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr CLOCKS_PER_SEC
 #pragma tcc yasc_constexpr TIME_UTC
+#endif
 #endif
 
 #ifdef __YASC__

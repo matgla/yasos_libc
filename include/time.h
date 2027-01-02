@@ -116,6 +116,7 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_TIME_BLOCKS
 
 
 
@@ -124,16 +125,17 @@
 #define TIME_UTC 1
 
 #define TIMER_ABSTIME 1
+
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr CLOCKS_PER_SEC
 #pragma tcc yasc_constexpr TIME_UTC
 #pragma tcc yasc_constexpr TIMER_ABSTIME
 #endif
+#endif
 
 #ifdef __YASC__
 #pragma yasc import time
 #else
-typedef __SIZE_TYPE__ size_t;
 typedef long time_t;
 typedef int32_t pid_t;
 typedef int timer_t;
@@ -216,6 +218,7 @@ char * asctime(struct tm const * tm) __attribute__((__nonnull__(1)));
 char * asctime_r(struct tm const * tm, char * buf) __attribute__((__nonnull__(1, 2)));
 char * ctime(time_t const * timep) __attribute__((__nonnull__(1)));
 char * ctime_r(time_t const * timep, char * buf) __attribute__((__nonnull__(1, 2)));
+typedef __SIZE_TYPE__ size_t;
 extern int getdate_err;
 size_t strftime(char s[], size_t n, char const * f, struct tm const * tm) __attribute__((__nonnull__(1, 3, 4)));
 __yasc_unimplemented("there is one locale: use strftime()") size_t strftime_l(char s[], size_t maxsize, char const * format, struct tm const * timeptr, locale_t locale) __attribute__((__nonnull__(3, 4)));

@@ -39,6 +39,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_FMTMSG_BLOCKS
+
 #define MM_HARD 1l
 #define MM_SOFT 2l
 #define MM_FIRM 4l
@@ -90,6 +92,7 @@
 #pragma tcc yasc_constexpr MM_NOTOK
 #pragma tcc yasc_constexpr MM_NOMSG
 #pragma tcc yasc_constexpr MM_NOCON
+#endif
 #endif
 
 #ifdef __YASC__

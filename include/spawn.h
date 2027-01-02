@@ -74,6 +74,8 @@
 #include <stddef.h>
 #include <endian.h>
 
+#ifndef YASC_MODULE_SPAWN_BLOCKS
+
 
 #define POSIX_SPAWN_RESETIDS 1
 #define POSIX_SPAWN_SETPGROUP 2
@@ -90,6 +92,7 @@
 #pragma tcc yasc_constexpr POSIX_SPAWN_SETSIGDEF
 #pragma tcc yasc_constexpr POSIX_SPAWN_SETSIGMASK
 #pragma tcc yasc_constexpr POSIX_SPAWN_SETSID
+#endif
 #endif
 
 #ifdef __YASC__

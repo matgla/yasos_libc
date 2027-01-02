@@ -9,6 +9,8 @@
 #define YASC_MODULE_SYS_IOCTL_H
 #include <sys/types.h>
 
+#ifndef YASC_MODULE_SYS_IOCTL_BLOCKS
+
 #define TCGETS 0x5401
 #define TCSETS 0x5402
 #define TCSETSW 0x5403
@@ -110,6 +112,7 @@
 #pragma tcc yasc_constexpr SIOCGSTAMP
 #pragma tcc yasc_constexpr TIOCGPTN
 #pragma tcc yasc_constexpr TIOCINQ
+#endif
 #endif
 
 #ifdef __YASC__

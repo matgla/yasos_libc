@@ -49,10 +49,13 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_PTHREAD_THREAD_BLOCKS
+
 
 #define PTHREAD_NULL 0ul
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr PTHREAD_NULL
+#endif
 #endif
 
 #ifdef __YASC__

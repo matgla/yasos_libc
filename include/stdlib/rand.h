@@ -24,10 +24,13 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_STDLIB_RAND_BLOCKS
+
 
 #define RAND_MAX 0x7fffffff
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr RAND_MAX
+#endif
 #endif
 
 #ifdef __YASC__

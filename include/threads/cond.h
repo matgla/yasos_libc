@@ -49,7 +49,10 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_THREADS_COND_BLOCKS
 
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import threads.cond

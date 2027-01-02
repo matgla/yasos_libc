@@ -27,6 +27,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_UNISTD_FS_BLOCKS
+
 
 #define R_OK 4
 #define W_OK 2
@@ -37,6 +39,7 @@
 #pragma tcc yasc_constexpr W_OK
 #pragma tcc yasc_constexpr X_OK
 #pragma tcc yasc_constexpr F_OK
+#endif
 #endif
 
 #ifdef __YASC__

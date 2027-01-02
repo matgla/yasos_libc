@@ -3,6 +3,8 @@
 #ifndef YASC_MODULE_STDDEF_H
 #define YASC_MODULE_STDDEF_H
 
+#ifndef YASC_MODULE_STDDEF_BLOCKS
+
 #ifndef NULL
 #define NULL ((void *)0)
 #endif
@@ -15,6 +17,7 @@
 #define _WINT_T
 #endif
 #define __STDC_VERSION_STDDEF_H__ 202311L
+#endif
 
 #ifdef __YASC__
 #pragma yasc import stddef

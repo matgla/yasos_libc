@@ -17,8 +17,11 @@
 #include <stddef.h>
 #include <endian.h>
 
+#ifndef YASC_MODULE_STDIO_SCANF_BLOCKS
 
 
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import stdio.scanf

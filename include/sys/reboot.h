@@ -25,6 +25,8 @@
 #ifndef YASC_MODULE_SYS_REBOOT_H
 #define YASC_MODULE_SYS_REBOOT_H
 
+#ifndef YASC_MODULE_SYS_REBOOT_BLOCKS
+
 #define RB_AUTOBOOT 0x01234567
 #define RB_POWER_OFF 0x4321fedc
 #define RB_DISABLE_CAD 0
@@ -40,6 +42,7 @@
 #pragma tcc yasc_constexpr RB_HALT_SYSTEM
 #pragma tcc yasc_constexpr RB_ENABLE_CAD
 #pragma tcc yasc_constexpr RB_SW_SUSPEND
+#endif
 #endif
 
 #ifdef __YASC__

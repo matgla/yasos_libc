@@ -40,6 +40,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_LOCALE_BLOCKS
+
 #define LC_NUMERIC 0
 #define LC_CTYPE 1
 #define LC_TIME 2
@@ -71,6 +73,7 @@
 #pragma tcc yasc_constexpr LC_MESSAGES_MASK
 #pragma tcc yasc_constexpr LC_ALL_MASK
 #pragma tcc yasc_constexpr LC_GLOBAL_LOCALE
+#endif
 #endif
 
 #ifdef __YASC__

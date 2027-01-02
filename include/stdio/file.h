@@ -8,6 +8,8 @@
 #ifndef YASC_MODULE_STDIO_FILE_H
 #define YASC_MODULE_STDIO_FILE_H
 
+#ifndef YASC_MODULE_STDIO_FILE_BLOCKS
+
 #define __STDC_VERSION_STDIO_H__ 202311L
 #define SEEK_SET 0
 #define SEEK_CUR 1
@@ -29,6 +31,7 @@
 #pragma tcc yasc_constexpr FILENAME_MAX
 #pragma tcc yasc_constexpr FOPEN_MAX
 #pragma tcc yasc_constexpr STDIO_OBUF_LAZY
+#endif
 #endif
 
 #ifdef __YASC__

@@ -42,6 +42,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_AIO_BLOCKS
+
 #define AIO_CANCELED 0
 #define AIO_NOTCANCELED 1
 #define AIO_ALLDONE 2
@@ -59,6 +61,7 @@
 #pragma tcc yasc_constexpr LIO_READ
 #pragma tcc yasc_constexpr LIO_WRITE
 #pragma tcc yasc_constexpr LIO_NOP
+#endif
 #endif
 
 #ifdef __YASC__

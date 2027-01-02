@@ -40,6 +40,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_MNTENT_BLOCKS
+
 #define MNTTAB "/etc/fstab"
 #define MOUNTED "/proc/mounts"
 #define _PATH_MNTTAB "/etc/fstab"
@@ -67,6 +69,7 @@
 #pragma tcc yasc_constexpr MNTOPT_SUID
 #pragma tcc yasc_constexpr MNTOPT_NOSUID
 #pragma tcc yasc_constexpr MNTOPT_NOAUTO
+#endif
 #endif
 
 #ifdef __YASC__

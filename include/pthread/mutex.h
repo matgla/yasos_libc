@@ -49,6 +49,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_PTHREAD_MUTEX_BLOCKS
+
 
 #define PTHREAD_MUTEX_NORMAL 0
 #define PTHREAD_MUTEX_RECURSIVE 1
@@ -71,6 +73,7 @@
 #pragma tcc yasc_constexpr PTHREAD_PRIO_INHERIT
 #pragma tcc yasc_constexpr PTHREAD_PRIO_PROTECT
 #pragma tcc yasc_constexpr PTHREAD_MUTEX_INITIALIZER
+#endif
 #endif
 
 #ifdef __YASC__

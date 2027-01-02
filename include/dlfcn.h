@@ -39,6 +39,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_DLFCN_BLOCKS
+
 #define RTLD_GLOBAL 0x00100
 #define RTLD_LOCAL 0
 #define RTLD_LAZY 0x00001
@@ -50,6 +52,7 @@
 #pragma tcc yasc_constexpr RTLD_LAZY
 #pragma tcc yasc_constexpr RTLD_NOW
 #pragma tcc yasc_constexpr RTLD_DEFAULT
+#endif
 #endif
 
 #ifdef __YASC__

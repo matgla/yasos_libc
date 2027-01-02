@@ -39,11 +39,14 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_COMPLEX_BLOCKS
+
 #define _Complex_I (0.0f + 1.0fi)
 #define I _Complex_I
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr _Complex_I
 #pragma tcc yasc_constexpr I
+#endif
 #endif
 
 #ifdef __YASC__

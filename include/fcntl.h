@@ -45,6 +45,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_FCNTL_BLOCKS
+
 #define O_RDONLY 00000
 #define O_WRONLY 00001
 #define O_RDWR 00002
@@ -183,6 +185,7 @@
 #pragma tcc yasc_constexpr POSIX_FADV_DONTNEED
 #pragma tcc yasc_constexpr POSIX_FADV_NOREUSE
 #pragma tcc yasc_constexpr POSIX_FADV_NORMAL
+#endif
 #endif
 
 #ifdef __YASC__

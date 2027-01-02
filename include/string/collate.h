@@ -60,7 +60,10 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_STRING_COLLATE_BLOCKS
 
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import string.collate

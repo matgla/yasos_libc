@@ -64,6 +64,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_SEMAPHORE_BLOCKS
+
 #define O_CREAT 00100
 #define O_EXCL 00200
 
@@ -73,6 +75,7 @@
 #pragma tcc yasc_constexpr O_CREAT
 #pragma tcc yasc_constexpr O_EXCL
 #pragma tcc yasc_constexpr SEM_FAILED
+#endif
 #endif
 
 #ifdef __YASC__

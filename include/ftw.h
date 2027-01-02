@@ -40,6 +40,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_FTW_BLOCKS
+
 #define FTW_F 0
 #define FTW_D 1
 #define FTW_DNR 2
@@ -65,6 +67,7 @@
 #pragma tcc yasc_constexpr FTW_CHDIR
 #pragma tcc yasc_constexpr FTW_DEPTH
 #pragma tcc yasc_constexpr FTW_XDEV
+#endif
 #endif
 
 #ifdef __YASC__

@@ -49,6 +49,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_THREADS_THREAD_BLOCKS
+
 
 #define thrd_success 0
 #define thrd_busy 1
@@ -61,6 +63,7 @@
 #pragma tcc yasc_constexpr thrd_error
 #pragma tcc yasc_constexpr thrd_nomem
 #pragma tcc yasc_constexpr thrd_timedout
+#endif
 #endif
 
 #ifdef __YASC__

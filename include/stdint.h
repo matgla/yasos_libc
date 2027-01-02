@@ -24,6 +24,8 @@
 #define YASC_MODULE_STDINT_H
 #include <limits.h>
 
+#ifndef YASC_MODULE_STDINT_BLOCKS
+
 #define __STDC_VERSION_STDINT_H__ 202311L
 #define INT8_MIN (-127 - 1)
 #define INT16_MIN (-32767 - 1)
@@ -258,6 +260,7 @@
 #pragma tcc yasc_constexpr SIG_ATOMIC_WIDTH
 #pragma tcc yasc_constexpr WCHAR_WIDTH
 #pragma tcc yasc_constexpr WINT_WIDTH
+#endif
 #endif
 
 #ifdef __YASC__

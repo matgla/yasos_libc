@@ -66,6 +66,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_UNISTD_BLOCKS
+
 
 
 #define SEEK_DATA 3
@@ -604,6 +606,7 @@
 #pragma tcc yasc_constexpr _CS_POSIX_V8_THREADS_LDFLAGS
 #pragma tcc yasc_constexpr _CS_POSIX_V7_THREADS_CFLAGS
 #pragma tcc yasc_constexpr _CS_POSIX_V7_THREADS_LDFLAGS
+#endif
 #endif
 
 #ifdef __YASC__

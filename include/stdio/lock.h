@@ -45,6 +45,9 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_STDIO_LOCK_BLOCKS
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import stdio.lock

@@ -79,6 +79,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_STDLIB_BLOCKS
+
 
 #define MB_CUR_MAX 1
 
@@ -108,6 +110,7 @@
 #pragma tcc yasc_constexpr O_RSYNC
 #pragma tcc yasc_constexpr O_CLOFORK
 #pragma tcc yasc_constexpr O_CLOEXEC
+#endif
 #endif
 
 #ifdef __YASC__

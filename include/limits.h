@@ -9,6 +9,8 @@
 #ifndef YASC_MODULE_LIMITS_H
 #define YASC_MODULE_LIMITS_H
 
+#ifndef YASC_MODULE_LIMITS_BLOCKS
+
 #define CHAR_BIT 8
 #define SCHAR_MIN (-127 - 1)
 #define SCHAR_MAX 127
@@ -84,6 +86,7 @@
 #pragma tcc yasc_constexpr HOST_NAME_MAX
 #pragma tcc yasc_constexpr TTY_NAME_MAX
 #pragma tcc yasc_constexpr GETENTROPY_MAX
+#endif
 #endif
 
 #ifdef __YASC__

@@ -40,6 +40,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_NETINET_IN_BLOCKS
+
 #define INADDR_ANY 0u
 #define INADDR_BROADCAST 0xffffffff
 #define INET_ADDRSTRLEN 16
@@ -79,6 +81,7 @@
 #pragma tcc yasc_constexpr IPV6_JOIN_GROUP
 #pragma tcc yasc_constexpr IPV6_LEAVE_GROUP
 #pragma tcc yasc_constexpr IPV6_V6ONLY
+#endif
 #endif
 
 #ifdef __YASC__

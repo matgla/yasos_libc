@@ -48,9 +48,12 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_PTHREAD_ONCE_BLOCKS
+
 #define PTHREAD_ONCE_INIT {0}
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr PTHREAD_ONCE_INIT
+#endif
 #endif
 
 #ifdef __YASC__

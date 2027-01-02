@@ -23,6 +23,8 @@
 #ifndef YASC_MODULE_UNISTD_CONF_H
 #define YASC_MODULE_UNISTD_CONF_H
 
+#ifndef YASC_MODULE_UNISTD_CONF_BLOCKS
+
 
 #define _POSIX_VERSION 200112L
 #define _POSIX2_VERSION 200112L
@@ -519,6 +521,7 @@
 #pragma tcc yasc_constexpr _CS_POSIX_V8_THREADS_LDFLAGS
 #pragma tcc yasc_constexpr _CS_POSIX_V7_THREADS_CFLAGS
 #pragma tcc yasc_constexpr _CS_POSIX_V7_THREADS_LDFLAGS
+#endif
 #endif
 
 #ifdef __YASC__

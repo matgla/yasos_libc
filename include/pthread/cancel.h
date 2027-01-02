@@ -48,6 +48,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_PTHREAD_CANCEL_BLOCKS
+
 #define PTHREAD_CANCEL_ENABLE 0
 #define PTHREAD_CANCEL_DISABLE 1
 #define PTHREAD_CANCEL_DEFERRED 0
@@ -59,6 +61,7 @@
 #pragma tcc yasc_constexpr PTHREAD_CANCEL_DEFERRED
 #pragma tcc yasc_constexpr PTHREAD_CANCEL_ASYNCHRONOUS
 #pragma tcc yasc_constexpr PTHREAD_CANCELED
+#endif
 #endif
 
 #ifdef __YASC__

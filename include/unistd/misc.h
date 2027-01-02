@@ -27,6 +27,9 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_UNISTD_MISC_BLOCKS
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import unistd.misc

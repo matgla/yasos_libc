@@ -23,9 +23,12 @@
 #ifndef YASC_MODULE_SYS_UTSNAME_H
 #define YASC_MODULE_SYS_UTSNAME_H
 
+#ifndef YASC_MODULE_SYS_UTSNAME_BLOCKS
+
 #define _UTSNAME_LENGTH 65
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr _UTSNAME_LENGTH
+#endif
 #endif
 
 #ifdef __YASC__

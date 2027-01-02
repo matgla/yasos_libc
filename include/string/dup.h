@@ -10,6 +10,9 @@
 #define YASC_MODULE_STRING_DUP_H
 #include <sys/_attrs.h>
 
+#ifndef YASC_MODULE_STRING_DUP_BLOCKS
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import string.dup

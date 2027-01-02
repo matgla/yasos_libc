@@ -39,9 +39,12 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_SYS_SYSCALL_BLOCKS
+
 #define SYS_renameat2 46
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr SYS_renameat2
+#endif
 #endif
 
 #ifdef __YASC__

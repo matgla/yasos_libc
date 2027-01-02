@@ -49,10 +49,13 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_PTHREAD_COND_BLOCKS
+
 
 #define PTHREAD_COND_INITIALIZER {{0}}
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr PTHREAD_COND_INITIALIZER
+#endif
 #endif
 
 #ifdef __YASC__

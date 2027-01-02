@@ -48,6 +48,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_SYS_IPC_BLOCKS
+
 #define IPC_CREAT 01000
 #define IPC_EXCL 02000
 #define IPC_NOWAIT 04000
@@ -63,6 +65,7 @@
 #pragma tcc yasc_constexpr IPC_RMID
 #pragma tcc yasc_constexpr IPC_SET
 #pragma tcc yasc_constexpr IPC_STAT
+#endif
 #endif
 
 #ifdef __YASC__

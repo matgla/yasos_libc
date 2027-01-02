@@ -11,6 +11,8 @@
 #include <sys/types.h>
 #include <sys/_attrs.h>
 
+#ifndef YASC_MODULE_SYS_STAT_BLOCKS
+
 #define S_IRWXU 00700
 #define S_IRUSR 00400
 #define S_IWUSR 00200
@@ -62,6 +64,7 @@
 #pragma tcc yasc_constexpr S_ISVTX
 #pragma tcc yasc_constexpr UTIME_NOW
 #pragma tcc yasc_constexpr UTIME_OMIT
+#endif
 #endif
 
 #ifdef __YASC__

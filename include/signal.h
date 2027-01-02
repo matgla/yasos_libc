@@ -73,6 +73,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_SIGNAL_BLOCKS
+
 
 
 #define NSIG 32
@@ -256,6 +258,7 @@
 #pragma tcc yasc_constexpr SIG_ERR
 #pragma tcc yasc_constexpr SIG_DFL
 #pragma tcc yasc_constexpr SIG_IGN
+#endif
 #endif
 
 #ifdef __YASC__

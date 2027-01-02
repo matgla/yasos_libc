@@ -39,6 +39,9 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_WCHAR_MEM_BLOCKS
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import wchar.mem

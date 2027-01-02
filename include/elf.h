@@ -9,6 +9,8 @@
 #define YASC_MODULE_ELF_H
 #include <stdint.h>
 
+#ifndef YASC_MODULE_ELF_BLOCKS
+
 #define EI_NIDENT (16)
 #define ELFMAG "\177ELF"
 #define SELFMAG 4
@@ -798,6 +800,7 @@
 #pragma tcc yasc_constexpr SHT_ARM_EXIDX
 #pragma tcc yasc_constexpr SHT_ARM_PREEMPTMAP
 #pragma tcc yasc_constexpr SHT_ARM_ATTRIBUTES
+#endif
 #endif
 
 #ifdef __YASC__

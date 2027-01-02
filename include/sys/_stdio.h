@@ -23,6 +23,8 @@
 #ifndef YASC_MODULE_SYS__STDIO_H
 #define YASC_MODULE_SYS__STDIO_H
 
+#ifndef YASC_MODULE_SYS__STDIO_BLOCKS
+
 #define EOF (-1)
 #define _FILE_EOF 1
 #define _FILE_ERR 2
@@ -32,6 +34,7 @@
 #pragma tcc yasc_constexpr _FILE_EOF
 #pragma tcc yasc_constexpr _FILE_ERR
 #pragma tcc yasc_constexpr BUFSIZ
+#endif
 #endif
 
 #ifdef __YASC__

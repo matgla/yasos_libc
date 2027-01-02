@@ -9,11 +9,14 @@
 #define YASC_MODULE_STDLIB_PROCESS_H
 #include <sys/wait.h>
 
+#ifndef YASC_MODULE_STDLIB_PROCESS_BLOCKS
+
 #define EXIT_SUCCESS 0
 #define EXIT_FAILURE 1
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr EXIT_SUCCESS
 #pragma tcc yasc_constexpr EXIT_FAILURE
+#endif
 #endif
 
 #ifdef __YASC__

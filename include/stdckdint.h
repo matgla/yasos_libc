@@ -23,9 +23,12 @@
 #ifndef YASC_MODULE_STDCKDINT_H
 #define YASC_MODULE_STDCKDINT_H
 
+#ifndef YASC_MODULE_STDCKDINT_BLOCKS
+
 #define __STDC_VERSION_STDCKDINT_H__ 202311L
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr __STDC_VERSION_STDCKDINT_H__
+#endif
 #endif
 
 #ifdef __YASC__

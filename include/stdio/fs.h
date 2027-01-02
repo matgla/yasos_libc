@@ -39,6 +39,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_STDIO_FS_BLOCKS
+
 #define P_tmpdir "/tmp"
 #define L_tmpnam 32
 #define TMP_MAX 16384
@@ -54,6 +56,7 @@
 #pragma tcc yasc_constexpr RENAME_NOREPLACE
 #pragma tcc yasc_constexpr RENAME_EXCHANGE
 #pragma tcc yasc_constexpr RENAME_WHITEOUT
+#endif
 #endif
 
 #ifdef __YASC__

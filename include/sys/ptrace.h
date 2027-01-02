@@ -26,9 +26,12 @@
 #define YASC_MODULE_SYS_PTRACE_H
 #include <sys/types.h>
 
+#ifndef YASC_MODULE_SYS_PTRACE_BLOCKS
+
 #define YASOS_PTRACE_BREAKPOINT 0xde01
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr YASOS_PTRACE_BREAKPOINT
+#endif
 #endif
 
 #ifdef __YASC__

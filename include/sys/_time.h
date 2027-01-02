@@ -9,6 +9,8 @@
 #define YASC_MODULE_SYS__TIME_H
 #include <sys/types.h>
 
+#ifndef YASC_MODULE_SYS__TIME_BLOCKS
+
 #define CLOCK_REALTIME 1
 #define CLOCK_MONOTONIC 2
 #define CLOCK_PROCESS_CPUTIME_ID 3
@@ -18,6 +20,7 @@
 #pragma tcc yasc_constexpr CLOCK_MONOTONIC
 #pragma tcc yasc_constexpr CLOCK_PROCESS_CPUTIME_ID
 #pragma tcc yasc_constexpr CLOCK_THREAD_CPUTIME_ID
+#endif
 #endif
 
 #ifdef __YASC__

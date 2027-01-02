@@ -81,7 +81,10 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_STRING_BLOCKS
 
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import string

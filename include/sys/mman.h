@@ -24,6 +24,8 @@
 #define YASC_MODULE_SYS_MMAN_H
 #include <stddef.h>
 
+#ifndef YASC_MODULE_SYS_MMAN_BLOCKS
+
 #define PROT_NONE 0x0
 #define PROT_READ 0x1
 #define PROT_WRITE 0x2
@@ -67,6 +69,7 @@
 #pragma tcc yasc_constexpr MAP_ANON
 #pragma tcc yasc_constexpr MAP_FILE
 #pragma tcc yasc_constexpr MAP_FAILED
+#endif
 #endif
 
 #ifdef __YASC__

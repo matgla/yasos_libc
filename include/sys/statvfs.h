@@ -32,11 +32,14 @@
 #include <stddef.h>
 #include <endian.h>
 
+#ifndef YASC_MODULE_SYS_STATVFS_BLOCKS
+
 #define ST_RDONLY 1
 #define ST_NOSUID 2
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr ST_RDONLY
 #pragma tcc yasc_constexpr ST_NOSUID
+#endif
 #endif
 
 #ifdef __YASC__

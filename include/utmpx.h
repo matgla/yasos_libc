@@ -49,6 +49,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_UTMPX_BLOCKS
+
 
 #define EMPTY 0
 #define BOOT_TIME 2
@@ -67,6 +69,7 @@
 #pragma tcc yasc_constexpr LOGIN_PROCESS
 #pragma tcc yasc_constexpr USER_PROCESS
 #pragma tcc yasc_constexpr DEAD_PROCESS
+#endif
 #endif
 
 #ifdef __YASC__

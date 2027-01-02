@@ -24,6 +24,9 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_STRING_MEM_BLOCKS
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import string.mem

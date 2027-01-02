@@ -60,11 +60,14 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_UCHAR_BLOCKS
+
 
 
 #define __STDC_VERSION_UCHAR_H__ 202311L
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr __STDC_VERSION_UCHAR_H__
+#endif
 #endif
 
 #ifdef __YASC__

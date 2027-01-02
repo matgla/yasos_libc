@@ -24,6 +24,9 @@
 #define YASC_MODULE_SYS_UN_H
 #include <stdint.h>
 
+#ifndef YASC_MODULE_SYS_UN_BLOCKS
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import sys.un
