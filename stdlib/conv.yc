@@ -19,7 +19,8 @@ module stdlib.conv;
  * through a _Generic twin in the C header. */
 
 export public {
-  int atoi(char *s);
+  /* no error, and a value an int cannot hold is undefined */
+  @deprecated("strtol reports errors") int atoi(char *s);
   long atol(char *s);
   long long atoll(char *s);
   double atof(char *s);

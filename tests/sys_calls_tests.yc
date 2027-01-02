@@ -66,7 +66,7 @@ static int answer_err;
 static void fake_syscall(int number, void *args, inout syscall_result *result) {
   calls++;
   seen_number = number;
-  @discard(memcpy(seen, args, seen_size));
+  unsafe { @discard(memcpy(seen, args, seen_size)); }
   result->result = answer_result;
   result->err = answer_err;
 }

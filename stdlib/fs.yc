@@ -74,10 +74,10 @@ int ?owned(close) mkstemp(inout char *t) {
       return fd;
     if (errno != EEXIST)
       break;
-    @discard(memcpy(x, "XXXXXX", 6));
+    unsafe { @discard(memcpy(x, "XXXXXX", 6)); }
     @discard(next_name(t));
   }
-  @discard(memcpy(x, "XXXXXX", 6));
+  unsafe { @discard(memcpy(x, "XXXXXX", 6)); }
   return -1;
 }
 
@@ -91,10 +91,10 @@ char *?borrows(t) mkdtemp(inout char *t) {
       return t;
     if (errno != EEXIST)
       break;
-    @discard(memcpy(x, "XXXXXX", 6));
+    unsafe { @discard(memcpy(x, "XXXXXX", 6)); }
     @discard(next_name(t));
   }
-  @discard(memcpy(x, "XXXXXX", 6));
+  unsafe { @discard(memcpy(x, "XXXXXX", 6)); }
   return nullptr;
 }
 
@@ -182,7 +182,7 @@ char *?@(resolved_path ? borrows(resolved_path) : owned(free)) realpath(
 
   const size_t len = strlen(buf) + 1;
   if (resolved_path) {
-    @discard(memcpy(resolved_path, buf, len));
+    unsafe { @discard(memcpy(resolved_path, buf, len)); }
     return resolved_path;
   }
   char *?owned(free) copy = malloc(len);

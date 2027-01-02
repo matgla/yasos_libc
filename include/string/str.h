@@ -28,12 +28,12 @@
 typedef __SIZE_TYPE__ size_t;
 size_t strlen(char const * s) __attribute__((__nonnull__(1)));
 size_t strnlen(char const * s, size_t n) __attribute__((__nonnull__(1)));
-char * strcpy(char * dst, char const * src) __yasc_attr(__yasc_unsafe__("the destination has no size")) __attribute__((__nonnull__(1, 2)));
-char * stpcpy(char * dst, char const * src) __yasc_attr(__yasc_unsafe__("the destination has no size")) __attribute__((__nonnull__(1, 2)));
+char * strcpy(char * restrict dst, char const * src) __yasc_attr(__yasc_unsafe__("the destination has no size")) __attribute__((__nonnull__(1, 2)));
+char * stpcpy(char * restrict dst, char const * src) __yasc_attr(__yasc_unsafe__("the destination has no size")) __attribute__((__nonnull__(1, 2)));
 char * strncpy(char d[], char const * s, size_t n) __attribute__((__nonnull__(1, 2)));
 char * stpncpy(char dst[], char const * src, size_t n) __attribute__((__nonnull__(1, 2)));
-char * strcat(char * dst, char const * src) __yasc_attr(__yasc_unsafe__("the destination has no size")) __attribute__((__nonnull__(1, 2)));
-char * strncat(char * d, char const * s, size_t n) __yasc_attr(__yasc_unsafe__("its bound is the source\'s, not the destination\'s")) __attribute__((__nonnull__(1, 2)));
+char * strcat(char * restrict dst, char const * src) __yasc_attr(__yasc_unsafe__("the destination has no size")) __attribute__((__nonnull__(1, 2)));
+char * strncat(char * restrict d, char const * s, size_t n) __yasc_attr(__yasc_unsafe__("its bound is the source\'s, not the destination\'s")) __attribute__((__nonnull__(1, 2)));
 size_t strlcpy(char dst[], char const * src, size_t size) __attribute__((__nonnull__(2)));
 size_t strlcat(char dst[], char const * src, size_t size) __attribute__((__nonnull__(2)));
 int strcmp(char const * str1, char const * str2) __attribute__((__nonnull__(1, 2)));

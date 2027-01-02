@@ -369,7 +369,7 @@ static void enter_zone(char *?entry) {
   reset(0, 0);
   zone_env[0] = nullptr;
   if (entry) {
-    @discard(snprintf(zone_entry, sizeof(zone_entry), "%s", entry));
+    unsafe { @discard(snprintf(zone_entry, sizeof(zone_entry), "%s", entry)); }
     zone_env[0] = zone_entry;
   }
   zone_inherited = sut_environ;

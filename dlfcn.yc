@@ -70,9 +70,9 @@ bool dl_pending;
 void dl_failed(char *what, char *?name) {
   const char *cause = errno ? strerror(errno) : "failed";
   if (name)
-    @discard(snprintf(dl_message, sizeof dl_message, "%s: %s: %s", what, name, cause));
+    unsafe { @discard(snprintf(dl_message, sizeof dl_message, "%s: %s: %s", what, name, cause)); }
   else
-    @discard(snprintf(dl_message, sizeof dl_message, "%s: %s", what, cause));
+    unsafe { @discard(snprintf(dl_message, sizeof dl_message, "%s: %s", what, cause)); }
   dl_pending = true;
 }
 

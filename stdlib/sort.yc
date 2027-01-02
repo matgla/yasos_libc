@@ -34,8 +34,8 @@ void swap(inout char *a, inout char *b, size_t sz) {
   while (sz) {
     const size_t l = @min(sizeof(tmp), sz);
     @discard(memcpy(tmp, a, l));
-    @discard(memcpy(a, b, l));
-    @discard(memcpy(b, tmp, l));
+    unsafe { @discard(memcpy(a, b, l)); }
+    unsafe { @discard(memcpy(b, tmp, l)); }
     a += l;
     b += l;
     sz -= l;

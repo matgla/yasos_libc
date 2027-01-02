@@ -76,7 +76,7 @@ Three suites (`libs/libc/tests/Makefile`):
 1. **host** — gcc against glibc's answers; the `.yc` sources are excluded from the
    host libc build, so nothing a yasc source defines is present there.
 2. **annotations** — `tests/annotations/check.sh`, compile-only: every `HIT` line in
-   `c_use.c`, `yasc_clean.c`, `yasc_hits.c` must warn and nothing else may.
+   `c_use.c`, `yasc_clean.c`, `yasc_hits.c`, `yasc_refused.c` must warn and nothing else may.
 3. **qemu** — the whole libc built by the cross at `-O0 -O1 -O2 -Os`, bare metal on
    mps2-an505, every `*_tests.yc` and `*_tests.c` linked in. This is the only run
    of the yasc tests. CI runs it: `.github/workflows/yasos_smoke.yml:125-128`

@@ -35,7 +35,7 @@ export public {
 
   /* --- lines and blocks --- */
   char *?borrows(s) fgets(out char s[sz], int sz, inout FILE *fp);
-  size_t fread(inout void *v, size_t sz, size_t n, inout FILE *fp);
+  size_t fread(inout void *restrict v, size_t sz, size_t n, inout FILE *fp);
   int feof(FILE *c_api(FILE *) fp);
   /* The line buffer is the caller's before and after (the callee may replace
    * it), and must be freed even after -1.  Defined in stdio/stream.c. */
@@ -447,7 +447,7 @@ char *?borrows(s) fgets(out char s[sz], int sz, inout FILE *fp) {
    straight into the caller's buffer when the remainder is at least one
    buffer's worth. String sources (sscanf's ibuf==obuf FILEs) and anything
    else unusual keep the ic() path. */
-size_t fread(inout void *v, size_t sz, size_t n, inout FILE *fp) {
+size_t fread(inout void *restrict v, size_t sz, size_t n, inout FILE *fp) {
   char *s = cast<ptr(char *)>(v);
   long total = cast<int(long)>(n * sz);
   long got = 0;
@@ -465,7 +465,7 @@ size_t fread(inout void *v, size_t sz, size_t n, inout FILE *fp) {
       long avail = fp->ilen - fp->icur;
       if (avail > total - got)
         avail = total - got;
-      @discard(memcpy(s + got, fp->ibuf + fp->icur, cast<int(size_t)>(avail)));
+      unsafe { @discard(memcpy(s + got, fp->ibuf + fp->icur, cast<int(size_t)>(avail))); }
       fp->icur += cast<int(int)>(avail);
       got += avail;
       continue;

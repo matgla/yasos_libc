@@ -393,7 +393,7 @@ static void fake(int number, const void *in, syscall_result *result) {
       getcwd_context *c = args;
       memcpy(seen[at].bytes, c, sizeof *c);
       if (!result->err) {
-        strcpy(c->buf, "/home");
+        strlcpy(c->buf, "/home", c->size);
         *c->result = c->buf;
       }
     } else if (number == sys_mmap) {
@@ -440,7 +440,7 @@ static void fake(int number, const void *in, syscall_result *result) {
 static void set_env(const char *variable) {
   static char text[64];
   static char *list[2];
-  strcpy(text, variable);
+  strlcpy(text, variable, sizeof text);
   list[0] = text;
   sut_environ = list;
 }

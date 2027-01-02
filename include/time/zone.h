@@ -42,7 +42,7 @@ struct tm * gmtime_r(time_t const * timer, struct tm * result) __attribute__((__
 time_t mktime(struct tm * tm) __attribute__((__nonnull__(1)));
 time_t timegm(struct tm * tm) __attribute__((__nonnull__(1)));
 char * asctime(struct tm const * tm) __attribute__((__nonnull__(1)));
-char * asctime_r(struct tm const * tm, char * buf) __attribute__((__nonnull__(1, 2)));
+char * asctime_r(struct tm const * tm, char * restrict buf) __attribute__((__nonnull__(1, 2)));
 char * ctime(time_t const * timep) __attribute__((__nonnull__(1)));
 char * ctime_r(time_t const * timep, char * buf) __attribute__((__nonnull__(1, 2)));
 #endif

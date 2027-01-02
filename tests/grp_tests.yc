@@ -309,7 +309,7 @@ UTEST(grp, reads_of_a_few_bytes_give_the_same_entries) {
 
 UTEST(grp, a_line_longer_than_every_buffer_is_read_whole) {
   static char big[700] = {};
-  @discard(strcpy(big, "first:x:1:\nbig:x:500:"));
+  @discard(strlcpy(big, "first:x:1:\nbig:x:500:", sizeof big));
   for (int i = 0; i < 100; ++i) {
     char m[8] = undefined;
     @discard(snprintf(m, sizeof m, "%sm%02d", i ? "," : "", i));

@@ -14,12 +14,12 @@ export public {
 
   /* --- copying --- */
   /* `[n]`: n bytes of the buffer, checked at every call (-ffortify) */
-  void *borrows(dst) memcpy(out void dst[n], void src[n], size_t n);
+  void *borrows(dst) memcpy(out void dst[restrict n], void src[n], size_t n);
   /* the byte after the last one written */
-  void *borrows(dst) mempcpy(out void dst[n], void src[n], size_t n);
+  void *borrows(dst) mempcpy(out void dst[restrict n], void src[n], size_t n);
   void *borrows(dst) memmove(out void dst[n], void src[n], size_t n);
   /* memccpy stops at C: n may be more than either buffer holds, so no [n] */
-  void *?borrows(dst) memccpy(inout void *dst, void *src, int c, size_t n);
+  void *?borrows(dst) memccpy(inout void *restrict dst, void *src, int c, size_t n);
 
   /* --- filling --- */
   void *borrows(s) memset(out void s[n], int v, size_t n);
@@ -170,7 +170,9 @@ void *borrows(s) memset(out void *s, int v, size_t n) {
   return s;
 }
 
-void *borrows(dst) memcpy(out void dst[n], void src[n], size_t n) {
+/* memcpy's copy, also memmove's for d < s: strictly ascending, and without
+   memcpy's `restrict`, since there the two may overlap. */
+void *borrows(dst) copy_up(out void dst[n], void src[n], size_t n) {
   uint8_t *d = cast<ptr(uint8_t *)>(dst);
   const uint8_t *s = cast<ptr(const uint8_t *)>(src);
   if (n >= 8 &&
@@ -237,12 +239,16 @@ void *borrows(dst) memcpy(out void dst[n], void src[n], size_t n) {
   return dst;
 }
 
-void *borrows(dst) mempcpy(out void dst[n], void src[n], size_t n) {
+void *borrows(dst) memcpy(out void dst[restrict n], void src[n], size_t n) {
+  return copy_up(dst, src, n);
+}
+
+void *borrows(dst) mempcpy(out void dst[restrict n], void src[n], size_t n) {
   @discard(memcpy(dst, src, n));
   return cast<ptr(uint8_t *)>(dst) + n;
 }
 
-void *?borrows(dst) memccpy(inout void *dst, void *src, int c, size_t n) {
+void *?borrows(dst) memccpy(inout void *restrict dst, void *src, int c, size_t n) {
   uint8_t *d = cast<ptr(uint8_t *)>(dst);
   const uint8_t *s = cast<ptr(const uint8_t *)>(src);
   const uint8_t uc = cast<trunc(uint8_t)>(c);
@@ -261,7 +267,7 @@ void *borrows(dst) memmove(out void dst[n], void src[n], size_t n) {
     return dst;
   if (d < s) {
     /* ascending copy is overlap-safe when d < s */
-    return memcpy(dst, src, n);
+    return copy_up(dst, src, n);
   }
   d += n;
   s += n;

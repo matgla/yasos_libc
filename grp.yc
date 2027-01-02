@@ -141,7 +141,7 @@ int fill(char *line, struct fields *f, out struct group *grp,
     return ERANGE;
   }
   char *strs = buf + pad + ptrs;
-  @discard(memcpy(strs, line, f->end + 1));
+  unsafe { @discard(memcpy(strs, line, f->end + 1)); }
   const char *?view *mem = cast<ptr(const char *?view *), align>(buf + pad);
   size_t n = 0;
   bool in = false;

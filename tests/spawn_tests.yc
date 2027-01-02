@@ -166,7 +166,7 @@ static void fake(int number, const void *in, syscall_result *result) {
 static void set_path(const char *value) {
   static char text[64];
   static char *list[2];
-  strcpy(text, "PATH=");
+  strlcpy(text, "PATH=", sizeof text);
   strcat(text, value);
   list[0] = text;
   sut_environ = list;

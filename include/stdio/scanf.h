@@ -55,7 +55,7 @@ int vscanf(char const * fmt, va_list ap) __attribute__((__nonnull__(1)));
 int vsscanf(char const * s, char const * fmt, va_list ap) __attribute__((__nonnull__(1, 2)));
 int sscanf(char const * s, char const * fmt, ...) __attribute__((__nonnull__(1, 2)));
 char * fgets(char s[], int sz, FILE * fp) __attribute__((__nonnull__(1, 3)));
-size_t fread(void * v, size_t sz, size_t n, FILE * fp) __attribute__((__nonnull__(1, 4)));
+size_t fread(void * restrict v, size_t sz, size_t n, FILE * fp) __attribute__((__nonnull__(1, 4)));
 int feof(FILE * fp) __attribute__((__nonnull__(1)));
 ssize_t getdelim(char * * lineptr, size_t * n, int delimiter, FILE * stream) __attribute__((__nonnull__(4)));
 ssize_t getline(char * * lineptr, size_t * n, FILE * fp) __attribute__((__nonnull__(3)));

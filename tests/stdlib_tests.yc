@@ -125,7 +125,7 @@ static void fake_syscall(int number, void *args, inout syscall_result *result) {
   if (number == sys_getcwd) {
     const auto ctx = cast<ptr(const getcwd_context *)>(args);
     unsafe {
-      @discard(strcpy(ctx->buf, fake_cwd));
+      @discard(strlcpy(ctx->buf, fake_cwd, ctx->size));
       *ctx->result = ctx->buf;
     }
     return;

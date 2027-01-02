@@ -1213,7 +1213,7 @@ struct search {
 
 void offer(inout struct search *m, regoff_t *caps) {
   if (!m->found || better(caps, m->best, m->ncap)) {
-    @discard(memcpy(m->best, caps, cast<int(size_t)>(m->ncap) * sizeof(regoff_t)));
+    unsafe { @discard(memcpy(m->best, caps, cast<int(size_t)>(m->ncap) * sizeof(regoff_t))); }
     m->found = true;
   }
 }
@@ -1287,7 +1287,7 @@ void add_thread(inout struct pike *v, inout struct threads *t, int pc,
     case OP_SAVE:
     case OP_SAVE_ONCE:
     case OP_RESET:
-      @discard(memcpy(v->scratch, slot, cast<int(size_t)>(v->ncap) * sizeof(regoff_t)));
+      unsafe { @discard(memcpy(v->scratch, slot, cast<int(size_t)>(v->ncap) * sizeof(regoff_t))); }
       if (in->op == OP_SAVE) {
         save(v->scratch, v->ncap, in->x, pos);
       } else if (in->x < v->ncap) { /* a tag followed */
@@ -1460,8 +1460,10 @@ void follow(inout struct ordered *v, inout struct threads *t, int pc,
         at++;
       } else {
         /* consumes a byte or matches */
-        @discard(memcpy(t->caps + at * v->ncap, caps,
-                        cast<int(size_t)>(v->ncap) * sizeof(regoff_t)));
+        unsafe {
+          @discard(memcpy(t->caps + at * v->ncap, caps,
+                          cast<int(size_t)>(v->ncap) * sizeof(regoff_t)));
+        }
         break;
       }
     }
@@ -1508,8 +1510,10 @@ int run_ordered(inout struct search *m) {
       regoff_t *caps = now->caps + pc * ncap;
       if (in->op == OP_MATCH) {
         /* preferred to the match before: its thread came ahead of that one */
-        @discard(memcpy(m->best, caps,
-                        cast<int(size_t)>(ncap) * sizeof(regoff_t)));
+        unsafe {
+          @discard(memcpy(m->best, caps,
+                          cast<int(size_t)>(ncap) * sizeof(regoff_t)));
+        }
         m->found = true;
         break;
       }
@@ -1778,7 +1782,7 @@ size_t regerror(int errcode, regex_t *?preg, ?out char errbuf[?errbuf_size],
   const size_t need = strlen(message) + 1;
   if (errbuf && errbuf_size > 0) {
     const size_t n = need < errbuf_size ? need - 1 : errbuf_size - 1;
-    @discard(memcpy(errbuf, message, n));
+    unsafe { @discard(memcpy(errbuf, message, n)); }
     errbuf[n] = '\0';
   }
   return need;
