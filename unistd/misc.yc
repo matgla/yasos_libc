@@ -66,7 +66,7 @@ int gethostname(?out char name[size], size_t size) {
   const char *default_hostname = "localhost";
   const size_t hostname_size = strlen(default_hostname) + 1;
   if (size >= hostname_size) {
-    @discard(memcpy(name, default_hostname, hostname_size));
+    unsafe { @discard(memcpy(name, default_hostname, hostname_size)); }
     return 0;
   }
   if (size)

@@ -23,10 +23,13 @@
 #ifndef YASC_MODULE_WCHAR_TYPES_H
 #define YASC_MODULE_WCHAR_TYPES_H
 
+#ifndef YASC_MODULE_WCHAR_TYPES_BLOCKS
+
 
 #define WEOF 0xffffffffU
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr WEOF
+#endif
 #endif
 
 #ifdef __YASC__

@@ -69,6 +69,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_PTHREAD_ATTR_BLOCKS
+
 
 #define PTHREAD_CREATE_JOINABLE 0
 #define PTHREAD_CREATE_DETACHED 1
@@ -87,6 +89,7 @@
 #pragma tcc yasc_constexpr PTHREAD_SCOPE_PROCESS
 #pragma tcc yasc_constexpr PTHREAD_PROCESS_PRIVATE
 #pragma tcc yasc_constexpr PTHREAD_PROCESS_SHARED
+#endif
 #endif
 
 #ifdef __YASC__

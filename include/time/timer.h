@@ -73,11 +73,14 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_TIME_TIMER_BLOCKS
+
 
 
 #define TIMER_ABSTIME 1
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr TIMER_ABSTIME
+#endif
 #endif
 
 #ifdef __YASC__

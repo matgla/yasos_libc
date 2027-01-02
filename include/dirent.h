@@ -27,6 +27,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_DIRENT_BLOCKS
+
 
 #define DT_BLK 1
 #define DT_CHR 2
@@ -45,6 +47,7 @@
 #pragma tcc yasc_constexpr DT_REG
 #pragma tcc yasc_constexpr DT_SOCK
 #pragma tcc yasc_constexpr DT_UNKNOWN
+#endif
 #endif
 
 #ifdef __YASC__

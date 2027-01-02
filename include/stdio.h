@@ -68,6 +68,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_STDIO_BLOCKS
+
 
 #define EOF (-1)
 #define BUFSIZ 256
@@ -112,6 +114,7 @@
 #pragma tcc yasc_constexpr RENAME_NOREPLACE
 #pragma tcc yasc_constexpr RENAME_EXCHANGE
 #pragma tcc yasc_constexpr RENAME_WHITEOUT
+#endif
 #endif
 
 #ifdef __YASC__
@@ -173,7 +176,7 @@ int vscanf(char const * fmt, va_list ap) __attribute__((__nonnull__(1)));
 int vsscanf(char const * s, char const * fmt, va_list ap) __attribute__((__nonnull__(1, 2)));
 int sscanf(char const * s, char const * fmt, ...) __attribute__((__nonnull__(1, 2)));
 char * fgets(char s[], int sz, FILE * fp) __attribute__((__nonnull__(1, 3)));
-size_t fread(void * v, size_t sz, size_t n, FILE * fp) __attribute__((__nonnull__(1, 4)));
+size_t fread(void * restrict v, size_t sz, size_t n, FILE * fp) __attribute__((__nonnull__(1, 4)));
 int feof(FILE * fp) __attribute__((__nonnull__(1)));
 ssize_t getdelim(char * * lineptr, size_t * n, int delimiter, FILE * stream) __attribute__((__nonnull__(4)));
 ssize_t getline(char * * lineptr, size_t * n, FILE * fp) __attribute__((__nonnull__(3)));
@@ -187,9 +190,9 @@ int printf(const char * fmt, ...) __attribute__((__nonnull__(1)));
 int vprintf(const char * fmt, va_list ap) __attribute__((__nonnull__(1)));
 int fprintf(FILE * fp, const char * fmt, ...) __attribute__((__nonnull__(1, 2)));
 int vfprintf(FILE * fp, const char * fmt, va_list ap) __attribute__((__nonnull__(1, 2)));
-int sprintf(char * dst, const char * fmt, ...) __attribute__((__nonnull__(1, 2))) __yasc_attr(__yasc_unsafe__("nothing bounds the output"));
-int vsprintf(char * dst, const char * fmt, va_list ap) __attribute__((__nonnull__(1, 2))) __yasc_attr(__yasc_unsafe__("nothing bounds the output"));
 #define putc(c, fp) fputc(c, fp)
+int sprintf(char * restrict dst, char const * fmt, ...) __yasc_attr(__yasc_unsafe__("nothing bounds the output")) __attribute__((__nonnull__(1, 2)));
+int vsprintf(char * restrict dst, char const * fmt, va_list ap) __yasc_attr(__yasc_unsafe__("nothing bounds the output")) __attribute__((__nonnull__(1, 2)));
 int snprintf(char dst[], size_t sz, char const * fmt, ...) __attribute__((__nonnull__(3)));
 int vsnprintf(char dst[], size_t sz, char const * fmt, va_list ap) __attribute__((__nonnull__(3)));
 int dprintf(int fildes, char const * format, ...) __yasc_attr(__yasc_discard__) __attribute__((__nonnull__(2)));

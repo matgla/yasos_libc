@@ -49,6 +49,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_SYS_RESOURCE_BLOCKS
+
 
 #define PRIO_PROCESS 0
 #define PRIO_PGRP 1
@@ -101,6 +103,7 @@
 #pragma tcc yasc_constexpr RLIM_INFINITY
 #pragma tcc yasc_constexpr RLIM_SAVED_MAX
 #pragma tcc yasc_constexpr RLIM_SAVED_CUR
+#endif
 #endif
 
 #ifdef __YASC__

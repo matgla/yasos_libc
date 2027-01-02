@@ -23,6 +23,8 @@
 #ifndef YASC_MODULE_SYS_MOUNT_H
 #define YASC_MODULE_SYS_MOUNT_H
 
+#ifndef YASC_MODULE_SYS_MOUNT_BLOCKS
+
 #define MS_RDONLY 1
 #define MS_NOSUID 2
 #define MS_NODEV 4
@@ -118,6 +120,7 @@
 #pragma tcc yasc_constexpr MS_MGC_MSK
 #pragma tcc yasc_constexpr BLKBSZGET
 #pragma tcc yasc_constexpr BLKGETSIZE64
+#endif
 #endif
 
 #ifdef __YASC__

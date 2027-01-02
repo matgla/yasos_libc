@@ -69,7 +69,10 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_MONETARY_BLOCKS
 
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import monetary

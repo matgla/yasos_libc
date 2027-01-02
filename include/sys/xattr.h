@@ -40,11 +40,14 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_SYS_XATTR_BLOCKS
+
 #define XATTR_CREATE 1
 #define XATTR_REPLACE 2
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr XATTR_CREATE
 #pragma tcc yasc_constexpr XATTR_REPLACE
+#endif
 #endif
 
 #ifdef __YASC__

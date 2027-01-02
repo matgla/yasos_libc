@@ -48,12 +48,15 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_NDBM_BLOCKS
+
 
 #define DBM_INSERT 0
 #define DBM_REPLACE 1
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr DBM_INSERT
 #pragma tcc yasc_constexpr DBM_REPLACE
+#endif
 #endif
 
 #ifdef __YASC__

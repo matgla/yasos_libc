@@ -44,7 +44,10 @@
 #ifndef YASC_MODULE_STRINGS_H
 #define YASC_MODULE_STRINGS_H
 
+#ifndef YASC_MODULE_STRINGS_BLOCKS
 
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import strings

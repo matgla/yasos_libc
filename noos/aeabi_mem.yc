@@ -31,9 +31,9 @@
 import stddef: size_t;
 import string.mem: memcpy, memmove, memset;
 
-void __aeabi_memcpy(out void dest[n], void src[n], size_t n);
-void __aeabi_memcpy4(out void dest[n], void src[n], size_t n);
-void __aeabi_memcpy8(out void dest[n], void src[n], size_t n);
+void __aeabi_memcpy(out void dest[restrict n], void src[n], size_t n);
+void __aeabi_memcpy4(out void dest[restrict n], void src[n], size_t n);
+void __aeabi_memcpy8(out void dest[restrict n], void src[n], size_t n);
 void __aeabi_memmove(out void dest[n], void src[n], size_t n);
 void __aeabi_memmove4(out void dest[n], void src[n], size_t n);
 void __aeabi_memmove8(out void dest[n], void src[n], size_t n);
@@ -44,15 +44,15 @@ void __aeabi_memclr(out void dest[n], size_t n);
 void __aeabi_memclr4(out void dest[n], size_t n);
 void __aeabi_memclr8(out void dest[n], size_t n);
 
-void __aeabi_memcpy(out void dest[n], void src[n], size_t n) {
+void __aeabi_memcpy(out void dest[restrict n], void src[n], size_t n) {
   @discard(memcpy(dest, src, n));
 }
 
-void __aeabi_memcpy4(out void dest[n], void src[n], size_t n) {
+void __aeabi_memcpy4(out void dest[restrict n], void src[n], size_t n) {
   @discard(memcpy(dest, src, n));
 }
 
-void __aeabi_memcpy8(out void dest[n], void src[n], size_t n) {
+void __aeabi_memcpy8(out void dest[restrict n], void src[n], size_t n) {
   @discard(memcpy(dest, src, n));
 }
 

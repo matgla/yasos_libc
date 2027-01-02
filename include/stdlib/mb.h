@@ -39,10 +39,13 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_STDLIB_MB_BLOCKS
+
 
 #define MB_CUR_MAX 1
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr MB_CUR_MAX
+#endif
 #endif
 
 #ifdef __YASC__

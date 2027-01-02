@@ -44,6 +44,8 @@
 #ifndef YASC_MODULE_LANGINFO_H
 #define YASC_MODULE_LANGINFO_H
 
+#ifndef YASC_MODULE_LANGINFO_BLOCKS
+
 #define LC_NUMERIC 0
 #define LC_CTYPE 1
 #define LC_TIME 2
@@ -215,6 +217,7 @@
 #pragma tcc yasc_constexpr ABALTMON_10
 #pragma tcc yasc_constexpr ABALTMON_11
 #pragma tcc yasc_constexpr ABALTMON_12
+#endif
 #endif
 
 #ifdef __YASC__

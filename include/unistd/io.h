@@ -27,6 +27,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_UNISTD_IO_BLOCKS
+
 
 #define SEEK_DATA 3
 #define SEEK_HOLE 4
@@ -49,6 +51,7 @@
 #pragma tcc yasc_constexpr F_TLOCK
 #pragma tcc yasc_constexpr F_TEST
 #pragma tcc yasc_constexpr POSIX_CLOSE_RESTART
+#endif
 #endif
 
 #ifdef __YASC__

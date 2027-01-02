@@ -30,6 +30,9 @@
 #define YASC_MODULE_SYS_TIME_H
 #include <sys/_time.h>
 
+#ifndef YASC_MODULE_SYS_TIME_BLOCKS
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import sys.time

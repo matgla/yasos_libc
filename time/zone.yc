@@ -69,7 +69,7 @@ export public {
 
   /* --- text --- */
   char *borrows(static) asctime(struct tm *tm);
-  char *borrows(buf) asctime_r(struct tm *tm, out char *buf);
+  char *borrows(buf) asctime_r(struct tm *tm, out char *restrict buf);
   char *?borrows(static) ctime(time_t *timep);
   char *?borrows(buf) ctime_r(time_t *timep, out char *buf);
 }
@@ -902,7 +902,7 @@ time_t mktime(inout struct tm *tm) {
   return r;
 }
 
-char *borrows(buf) asctime_r(struct tm *tm, out char *buf) {
+char *borrows(buf) asctime_r(struct tm *tm, out char *restrict buf) {
   static const char wdays[] = "SunMonTueWedThuFriSat";
   static const char mons[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
   int wd = tm->tm_wday >= 0 && tm->tm_wday < 7 ? tm->tm_wday : 0;
@@ -920,7 +920,7 @@ char *borrows(buf) asctime_r(struct tm *tm, out char *buf) {
 
 char *borrows(static) asctime(struct tm *tm) {
   static char buf[26];
-  return asctime_r(tm, buf);
+  return unsafe(asctime_r(tm, buf));
 }
 
 char *?borrows(buf) ctime_r(time_t *t, out char *buf) {
@@ -928,7 +928,7 @@ char *?borrows(buf) ctime_r(time_t *t, out char *buf) {
   *buf = '\0';
   if (!localtime_r(t, &tm))
     return nullptr;
-  return asctime_r(&tm, buf);
+  return unsafe(asctime_r(&tm, buf));
 }
 
 char *?borrows(static) ctime(time_t *t) {

@@ -50,6 +50,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_THREADS_BLOCKS
+
 
 #define thrd_success 0
 #define thrd_busy 1
@@ -81,6 +83,7 @@
 #pragma tcc yasc_constexpr mtx_recursive
 #pragma tcc yasc_constexpr mtx_timed
 #pragma tcc yasc_constexpr TSS_DTOR_ITERATIONS
+#endif
 #endif
 
 #ifdef __YASC__

@@ -23,6 +23,8 @@
 #ifndef YASC_MODULE_STDBOOL_H
 #define YASC_MODULE_STDBOOL_H
 
+#ifndef YASC_MODULE_STDBOOL_BLOCKS
+
 #if ! __cplusplus && __STDC_VERSION__ < 202311L
 #ifndef __YASC__
 #define bool _Bool
@@ -35,6 +37,7 @@
 #pragma tcc yasc_constexpr true
 #pragma tcc yasc_constexpr false
 #pragma tcc yasc_constexpr __bool_true_false_are_defined
+#endif
 #endif
 
 #ifdef __YASC__

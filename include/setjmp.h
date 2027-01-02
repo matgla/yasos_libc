@@ -47,6 +47,9 @@
 #ifndef YASC_MODULE_SETJMP_H
 #define YASC_MODULE_SETJMP_H
 
+#ifndef YASC_MODULE_SETJMP_BLOCKS
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import setjmp

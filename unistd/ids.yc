@@ -176,6 +176,6 @@ int getlogin_r(?out char name[size], size_t size) {
   const size_t need = strlen(login_) + 1;
   if (size < need)
     return ERANGE;
-  @discard(memcpy(name, login_, need));
+  unsafe { @discard(memcpy(name, login_, need)); }
   return 0;
 }

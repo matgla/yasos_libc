@@ -48,9 +48,12 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_THREADS_TSS_BLOCKS
+
 #define TSS_DTOR_ITERATIONS 4
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr TSS_DTOR_ITERATIONS
+#endif
 #endif
 
 #ifdef __YASC__

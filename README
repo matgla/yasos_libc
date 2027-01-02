@@ -12,6 +12,21 @@ MEMTST macro before including stdlib.h header (only implemented for
 x86_64).  It should report failed allocations, bad free() calls, and
 memory leaks.
 
+HEADERS
+=======
+
+The headers in include/ are written by yasc from the modules (*.yc): edit
+the module, then run "make headers".  What a module says of a function --
+owned, borrows(x), ?, out, restrict, @deprecated -- is believed by every
+caller, and by the optimiser; a declaration whose function is defined in C
+(stdio/stream.c) is checked against nothing.  tests/annotations is the only
+guard: add a call there that must be refused, and one that must not, with
+each declaration you change, and run "make -C tests annotations".
+
+restrict is on what a function writes only.  Nothing else a caller passes
+can overlap an exclusive destination, and a restrict source would refuse
+every plain view.
+
 LICENCE
 =======
 

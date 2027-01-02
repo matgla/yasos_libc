@@ -39,6 +39,9 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_WCHAR_NUM_BLOCKS
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import wchar.num

@@ -101,6 +101,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_WCHAR_BLOCKS
+
 
 #define INT32_MIN (-2147483647 - 1)
 #define INT32_MAX 2147483647
@@ -122,6 +124,7 @@
 #pragma tcc yasc_constexpr WCHAR_MAX
 #pragma tcc yasc_constexpr WCHAR_MIN
 #pragma tcc yasc_constexpr WEOF
+#endif
 #endif
 
 #ifdef __YASC__

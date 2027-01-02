@@ -6,6 +6,8 @@
 #ifndef YASC_MODULE_ENDIAN_H
 #define YASC_MODULE_ENDIAN_H
 
+#ifndef YASC_MODULE_ENDIAN_BLOCKS
+
 #define __LITTLE_ENDIAN 1234
 #define __BIG_ENDIAN 4321
 #define __PDP_ENDIAN 3412
@@ -23,6 +25,7 @@
 #pragma tcc yasc_constexpr BIG_ENDIAN
 #pragma tcc yasc_constexpr PDP_ENDIAN
 #pragma tcc yasc_constexpr BYTE_ORDER
+#endif
 #endif
 
 #ifdef __YASC__

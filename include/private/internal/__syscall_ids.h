@@ -23,9 +23,12 @@
 #ifndef YASC_MODULE_INTERNAL_SYSCALL_IDS_H
 #define YASC_MODULE_INTERNAL_SYSCALL_IDS_H
 
+#ifndef YASC_MODULE_INTERNAL_SYSCALL_IDS_BLOCKS
+
 #define YASOS_SYSCALL_COUNT 84
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr YASOS_SYSCALL_COUNT
+#endif
 #endif
 
 #ifdef __YASC__

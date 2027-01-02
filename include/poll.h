@@ -48,6 +48,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_POLL_BLOCKS
+
 
 #define POLLIN 0x0001
 #define POLLPRI 0x0002
@@ -70,6 +72,7 @@
 #pragma tcc yasc_constexpr POLLRDBAND
 #pragma tcc yasc_constexpr POLLWRNORM
 #pragma tcc yasc_constexpr POLLWRBAND
+#endif
 #endif
 
 #ifdef __YASC__

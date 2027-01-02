@@ -39,6 +39,9 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_STDLIB_PTY_BLOCKS
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import stdlib.pty

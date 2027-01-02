@@ -48,6 +48,9 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_SYS_UIO_BLOCKS
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import sys.uio

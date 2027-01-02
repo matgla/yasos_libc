@@ -24,6 +24,9 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_STRING_MEM_BLOCKS
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import string.mem
@@ -32,7 +35,7 @@ typedef __SIZE_TYPE__ size_t;
 void * memcpy(void * dst, void const * src, size_t n) __attribute__((__nonnull__(1, 2)));
 void * mempcpy(void * dst, void const * src, size_t n) __attribute__((__nonnull__(1, 2)));
 void * memmove(void * dst, void const * src, size_t n) __attribute__((__nonnull__(1, 2)));
-void * memccpy(void * dst, void const * src, int c, size_t n) __attribute__((__nonnull__(1, 2)));
+void * memccpy(void * restrict dst, void const * src, int c, size_t n) __attribute__((__nonnull__(1, 2)));
 void * memset(void * s, int v, size_t n) __attribute__((__nonnull__(1)));
 void * memset_explicit(void * s, int c, size_t n);
 void explicit_bzero(void * s, size_t n);

@@ -39,7 +39,10 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_WCHAR_CONV_BLOCKS
 
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import wchar.conv

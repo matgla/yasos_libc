@@ -425,7 +425,7 @@ size_t confstr(int name, ?out char buf[?len], size_t len) {
   const size_t need = strlen(value) + 1;
   if (buf && len) {
     const size_t n = need < len ? need - 1 : len - 1;
-    @discard(memcpy(buf, value, n));
+    unsafe { @discard(memcpy(buf, value, n)); }
     buf[n] = '\0';
   }
   return need;

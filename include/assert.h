@@ -24,9 +24,12 @@
 #define YASC_MODULE_ASSERT_H
 #include <stdbool.h>
 
+#ifndef YASC_MODULE_ASSERT_BLOCKS
+
 #if ! __cplusplus && ! defined ( static_assert ) && __STDC_VERSION__ < 202311L
 #ifndef __YASC__
 #define static_assert _Static_assert
+#endif
 #endif
 #endif
 

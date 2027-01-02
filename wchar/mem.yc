@@ -27,7 +27,7 @@ export public {
   import stddef: size_t, wchar_t;
 
   /* --- copying and filling --- */
-  wchar_t *borrows(dst) wmemcpy(out wchar_t dst[n], wchar_t src[n], size_t n);
+  wchar_t *borrows(dst) wmemcpy(out wchar_t dst[restrict n], wchar_t src[n], size_t n);
   wchar_t *borrows(dst) wmemmove(out wchar_t dst[n], wchar_t src[n], size_t n);
   wchar_t *borrows(dst) wmemset(out wchar_t dst[n], wchar_t c, size_t n);
 
@@ -40,7 +40,7 @@ export public {
 import errno: errno, ENOSYS;
 import string.mem: memcpy, memmove;
 
-wchar_t *borrows(dst) wmemcpy(out wchar_t dst[n], wchar_t src[n], size_t n) {
+wchar_t *borrows(dst) wmemcpy(out wchar_t dst[restrict n], wchar_t src[n], size_t n) {
   @discard(memcpy(dst, src, n * sizeof(wchar_t)));
   return dst;
 }

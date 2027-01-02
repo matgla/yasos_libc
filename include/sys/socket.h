@@ -69,6 +69,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_SYS_SOCKET_BLOCKS
+
 
 
 #define SOCK_STREAM 1
@@ -162,6 +164,7 @@
 #pragma tcc yasc_constexpr SHUT_RD
 #pragma tcc yasc_constexpr SHUT_WR
 #pragma tcc yasc_constexpr SHUT_RDWR
+#endif
 #endif
 
 #ifdef __YASC__

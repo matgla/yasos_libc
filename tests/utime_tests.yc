@@ -58,7 +58,7 @@ static void fake_syscall(int number, void *args, inout syscall_result *result) {
   if (number == sys_utimensat) {
     const auto ctx = cast<ptr(const utimensat_context *)>(args);
     if (ctx->pathname != nullptr)
-      @discard(strncpy(seen_path, ctx->pathname, sizeof(seen_path) - 1));
+      unsafe { @discard(strncpy(seen_path, ctx->pathname, sizeof(seen_path) - 1)); }
     seen_fd = ctx->fd;
     seen_flags = ctx->flags;
     seen_times = ctx->times != nullptr;

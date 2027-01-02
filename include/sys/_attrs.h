@@ -23,6 +23,8 @@
 #ifndef YASC_MODULE_SYS__ATTRS_H
 #define YASC_MODULE_SYS__ATTRS_H
 
+#ifndef YASC_MODULE_SYS__ATTRS_BLOCKS
+
 #if defined ( __GNUC__ ) || defined ( __TINYC__ )
 #define __yl_malloc __attribute__((__malloc__))
 #define __yl_nonnull(...) __attribute__((__nonnull__(__VA_ARGS__)))
@@ -93,6 +95,7 @@
 #pragma tcc yasc_constexpr __yl_view
 #pragma tcc yasc_constexpr __yl_view_maybe
 #pragma tcc yasc_constexpr __yl_c_api
+#endif
 #endif
 
 #ifdef __YASC__

@@ -55,6 +55,7 @@ export public {
 
   /* --- temporary names --- */
   /* BUFFER or a static one; null when no name is left */
+  @deprecated("another program can take the name first: use mkstemp")
   char *?borrows(static, buffer) tmpnam(?out char *?buffer);
 
   /* --- the terminal --- */

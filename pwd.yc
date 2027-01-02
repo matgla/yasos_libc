@@ -100,7 +100,7 @@ int fill(char *line, struct fields *f, out struct passwd *pwd,
     *pwd = (struct passwd){};
     return ERANGE;
   }
-  @discard(memcpy(buf, line, f->end + 1));
+  unsafe { @discard(memcpy(buf, line, f->end + 1)); }
   /* yasc cannot say that *pwd borrows from buf */
   unsafe {
     pwd->pw_name = buf;

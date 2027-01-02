@@ -26,6 +26,8 @@
 #ifndef YASC_MODULE_ERRNO_H
 #define YASC_MODULE_ERRNO_H
 
+#ifndef YASC_MODULE_ERRNO_BLOCKS
+
 #define EPERM 1
 #define ENOENT 2
 #define ESRCH 3
@@ -199,6 +201,7 @@
 #pragma tcc yasc_constexpr ECANCELED
 #pragma tcc yasc_constexpr EOWNERDEAD
 #pragma tcc yasc_constexpr ENOTRECOVERABLE
+#endif
 #endif
 
 #ifdef __YASC__

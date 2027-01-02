@@ -23,6 +23,8 @@
 #ifndef YASC_MODULE_TAR_H
 #define YASC_MODULE_TAR_H
 
+#ifndef YASC_MODULE_TAR_BLOCKS
+
 #define TMAGIC "ustar"
 #define TMAGLEN 6
 #define TVERSION "00"
@@ -74,6 +76,7 @@
 #pragma tcc yasc_constexpr TOREAD
 #pragma tcc yasc_constexpr TOWRITE
 #pragma tcc yasc_constexpr TOEXEC
+#endif
 #endif
 
 #ifdef __YASC__

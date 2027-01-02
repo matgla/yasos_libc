@@ -26,6 +26,9 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_STDLIB_SORT_BLOCKS
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import stdlib.sort

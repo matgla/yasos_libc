@@ -70,11 +70,14 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_SYS_SELECT_BLOCKS
+
 
 
 #define FD_SETSIZE 256
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr FD_SETSIZE
+#endif
 #endif
 
 #ifdef __YASC__

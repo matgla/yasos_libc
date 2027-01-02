@@ -23,6 +23,8 @@
 #ifndef YASC_MODULE_CPIO_H
 #define YASC_MODULE_CPIO_H
 
+#ifndef YASC_MODULE_CPIO_BLOCKS
+
 #define C_IRUSR 0000400
 #define C_IWUSR 0000200
 #define C_IXUSR 0000100
@@ -66,6 +68,7 @@
 #pragma tcc yasc_constexpr C_ISLNK
 #pragma tcc yasc_constexpr C_ISSOCK
 #pragma tcc yasc_constexpr MAGIC
+#endif
 #endif
 
 #ifdef __YASC__

@@ -40,6 +40,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_GLOB_BLOCKS
+
 #define GLOB_ERR 0x01
 #define GLOB_MARK 0x02
 #define GLOB_NOSORT 0x04
@@ -61,6 +63,7 @@
 #pragma tcc yasc_constexpr GLOB_NOSPACE
 #pragma tcc yasc_constexpr GLOB_ABORTED
 #pragma tcc yasc_constexpr GLOB_NOMATCH
+#endif
 #endif
 
 #ifdef __YASC__

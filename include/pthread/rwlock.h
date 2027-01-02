@@ -49,10 +49,13 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_PTHREAD_RWLOCK_BLOCKS
+
 
 #define PTHREAD_RWLOCK_INITIALIZER {{0}}
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr PTHREAD_RWLOCK_INITIALIZER
+#endif
 #endif
 
 #ifdef __YASC__

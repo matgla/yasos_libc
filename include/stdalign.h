@@ -23,6 +23,8 @@
 #ifndef YASC_MODULE_STDALIGN_H
 #define YASC_MODULE_STDALIGN_H
 
+#ifndef YASC_MODULE_STDALIGN_BLOCKS
+
 #if ! __cplusplus && __STDC_VERSION__ < 202311L
 #ifndef __YASC__
 #define alignas _Alignas
@@ -36,6 +38,7 @@
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr __alignas_is_defined
 #pragma tcc yasc_constexpr __alignof_is_defined
+#endif
 #endif
 
 #ifdef __YASC__

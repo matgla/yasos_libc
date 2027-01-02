@@ -29,8 +29,7 @@ int c_strchr(char *s) { const char *?p = strchr(s, 'x'); if (!p) return 0; retur
 int c_strstr(char *s) { return strstr(s, "ab") ? 1 : 0; }
 int c_memchr(char *s) { const char *?p = memchr(s, 'x', 4); return p ? *p : 0; }
 int c_memchr_null(void) { return memchr(nullptr, 'x', 0) != nullptr; }
-int c_strtok(inout char *s) { int n = 0; for (char *?t = strtok(s, " "); t; t = strtok(nullptr, " ")) n += *t; return n; }
-int c_strtok_r(inout char *s) { char *sp = nullptr; char *?t = strtok_r(s, " ", &sp); return t ? *t : 0; }
+int c_strtok_r(inout char *s) { char *?sp = nullptr; char *?t = strtok_r(s, " ", &sp); return t ? *t : 0; }
 int c_getenv(void) { char *?e = getenv("HOME"); if (!e) return 0; return *e + cast<int(int)>(strlen(e)); }
 int c_fgets(inout FILE *f) { char buf[8] = undefined; while (fgets(buf, 8, f)) if (buf[0] == 'x') return 1; return 0; }
 int c_fopen(void) { char buf[8] = undefined; FILE *?owned f = fopen("x", "r"); if (!f) return -1; int r = fgets(buf, 8, f) != nullptr; @discard(fclose(f)); return r; }
@@ -44,7 +43,6 @@ int c_dl(void) { void *?s = dlsym(nullptr, "f"); const char *?e = dlerror(); ret
 int c_mnt(void) { FILE *?owned(endmntent) f = setmntent("/etc/fstab", "r"); if (!f) return -1; int n = 0; struct mntent *?m; while ((m = getmntent(f))) n += hasmntopt(m, "ro") != nullptr; @discard(endmntent(f)); return n; }
 int c_bsearch(int k) { static const int a[3] = {1, 2, 3}; const int *?r = bsearch(&k, a, 3, sizeof a[0], cmp); return r ? *r : -1; }
 int c_qsort(inout int *a) { qsort(a, 3, sizeof a[0], cmp); return a[0]; }
-int c_tmpnam(void) { char *?n = tmpnam(nullptr); return n ? *n : 0; }
 int c_nulls(void) {
   /* null where it is allowed */
   char b[4] = undefined;
@@ -57,21 +55,20 @@ int c_paths(void) { struct stat st = undefined; int ?owned(close) fd = open("/x"
 void t_realloc(char *?owned p) { char *?owned q = realloc(move(p), 8); if (!q) { free(p); return; } free(q); }
 const char *borrows(static) c_strerror(int e) { char *s = strerror(e); return *s ? s : strerror(0); }
 char *borrows(static) c_asctime(struct tm *t) { return asctime(t); }
-char *borrows(b) c_asctime_r(struct tm *t, out char *b) { return asctime_r(t, b); }
+char *borrows(b) c_asctime_r(struct tm *t, out char *restrict b) { return asctime_r(t, b); }
 char *borrows(static, p) c_dirname(inout char *?p) { return dirname(p); }
 int c_basename(inout char *p) { char *b = basename(p); return *b + *dirname(nullptr) + *basename(nullptr); }
 char *borrows(static) c_langinfo(void) { return nl_langinfo(CODESET); }
 const char *borrows(static) c_gai(int e) { return gai_strerror(e); }
 /* nothing bounds them (yasc_unsafe): inside unsafe they say nothing */
-char *borrows(d) c_strcpy(out char *d, char *s)
+char *borrows(d) c_strcat(out char *restrict d, char *s)
 {
   unsafe {
-    @discard(strcpy(d, s));
-    @discard(strcat(d, s));
-    return stpcpy(d, s);
+    @discard(stpcpy(d, s));
+    return strcat(d, s);
   }
 }
-char *borrows(d) c_strlcpy(out char *d, char *s) { @discard(strlcpy(d, s, 8)); @discard(strlcat(d, s, 8)); return d; }
+char *borrows(d) c_strlcpy(out char *restrict d, char *s) { @discard(strlcpy(d, s, 8)); @discard(strlcat(d, s, 8)); return d; }
 int c_getlogin(void) { char *?l = getlogin(); return l ? *l : 0; }
 int c_accept(void) { int ?owned(close) s = socket(AF_INET, 1, 0); if (s < 0) return -1; if (listen(s, 1)) { @discard(close(s)); return -1; } int ?owned(close) c = accept(s, nullptr, nullptr); if (c >= 0) @discard(close(c)); @discard(close(s)); return 0; }
 /* a plain int (pipe's, until owned out-parameters) and a constant */

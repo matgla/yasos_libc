@@ -39,11 +39,14 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_NL_TYPES_BLOCKS
+
 #define NL_SETD 1
 #define NL_CAT_LOCALE 1
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr NL_SETD
 #pragma tcc yasc_constexpr NL_CAT_LOCALE
+#endif
 #endif
 
 #ifdef __YASC__

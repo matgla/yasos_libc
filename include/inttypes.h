@@ -25,6 +25,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_INTTYPES_BLOCKS
+
 
 #if __x86_64__ || __aarch64__
 #define __PRI64 "l"
@@ -428,6 +430,7 @@
 #pragma tcc yasc_constexpr SCNbFAST64
 #pragma tcc yasc_constexpr SCNbMAX
 #pragma tcc yasc_constexpr SCNbPTR
+#endif
 #endif
 
 #ifdef __YASC__

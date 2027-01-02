@@ -10,6 +10,8 @@
 #define YASC_MODULE_SYS_WAIT_H
 #include <sys/types.h>
 
+#ifndef YASC_MODULE_SYS_WAIT_BLOCKS
+
 #define WNOHANG 0x00000001
 #define WUNTRACED 0x00000002
 #define WSTOPPED 0x00000002
@@ -21,6 +23,7 @@
 #pragma tcc yasc_constexpr WSTOPPED
 #pragma tcc yasc_constexpr WEXITED
 #pragma tcc yasc_constexpr WCONTINUED
+#endif
 #endif
 
 #ifdef __YASC__

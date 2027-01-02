@@ -40,6 +40,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_NETDB_BLOCKS
+
 
 #define AI_PASSIVE 0x01
 #define AI_CANONNAME 0x02
@@ -90,6 +92,7 @@
 #pragma tcc yasc_constexpr EAI_SYSTEM
 #pragma tcc yasc_constexpr EAI_OVERFLOW
 #pragma tcc yasc_constexpr IPPORT_RESERVED
+#endif
 #endif
 
 #ifdef __YASC__

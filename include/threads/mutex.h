@@ -49,6 +49,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_THREADS_MUTEX_BLOCKS
+
 
 #define mtx_plain 0
 #define mtx_recursive 1
@@ -57,6 +59,7 @@
 #pragma tcc yasc_constexpr mtx_plain
 #pragma tcc yasc_constexpr mtx_recursive
 #pragma tcc yasc_constexpr mtx_timed
+#endif
 #endif
 
 #ifdef __YASC__

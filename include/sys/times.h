@@ -39,6 +39,9 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_SYS_TIMES_BLOCKS
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import sys.times

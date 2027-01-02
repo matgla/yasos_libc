@@ -72,6 +72,9 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_PTY_BLOCKS
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import pty

@@ -23,6 +23,8 @@
 #ifndef YASC_MODULE_REGEX_H
 #define YASC_MODULE_REGEX_H
 
+#ifndef YASC_MODULE_REGEX_BLOCKS
+
 
 #define REG_EXTENDED 1
 #define REG_ICASE 2
@@ -67,6 +69,7 @@
 #pragma tcc yasc_constexpr REG_ERANGE
 #pragma tcc yasc_constexpr REG_ESPACE
 #pragma tcc yasc_constexpr REG_BADRPT
+#endif
 #endif
 
 #ifdef __YASC__

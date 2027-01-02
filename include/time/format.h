@@ -46,7 +46,10 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_TIME_FORMAT_BLOCKS
 
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import time.format

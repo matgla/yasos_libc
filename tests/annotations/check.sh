@@ -25,17 +25,33 @@ fi
 inc="$inc -fmodule-dir=$mods/modules"
 fail=0
 
+# of the diagnostics on stdin, those on a line of FILE marked `HIT: TEXT` that
+# do not say TEXT
+wrong_text() { # FILE
+  while IFS= read -r diag; do
+    n=$(printf '%s\n' "$diag" | sed -n "s|^.*$1:\([0-9]*\): .*|\1|p")
+    [ -n "$n" ] || continue
+    text=$(sed -n "${n}s|.*/\* HIT: \(.*[^ ]\) *\*/.*|\1|p" "$here/$1")
+    case $diag in *"$text"*) ;; *) printf '%s\n' "$diag" ;; esac
+  done
+}
+
 check() { # FILE FLAGS...
   file=$1
   shift
   # every diagnostic, not the first 8 (the safe default's -fmax-errors); the
-  # cases are functions without prototypes on purpose
-  out=$("$tcc" $inc -fsyntax-only -Wall -fmax-errors=0 -Wno-missing-prototypes "$@" "$here/$file" 2>&1)
+  # cases are functions without prototypes on purpose, and a stub (sockets,
+  # inotify) is declared like the rest
+  out=$("$tcc" $inc -fsyntax-only -Wall -fmax-errors=0 -Wno-missing-prototypes -Wno-unimplemented-call "$@" "$here/$file" 2>&1)
   warned=$(printf '%s\n' "$out" | sed -n "s|^.*$file:\([0-9]*\): .*|\1|p" | sort -un)
   marked=$(grep -n 'HIT' "$here/$file" | grep -v 'marked HIT' | cut -d: -f1 | sort -un)
   if [ "$warned" != "$marked" ]; then
     echo "FAIL $file $*: warned on lines" $warned "; expected" $marked
     printf '%s\n' "$out"
+    fail=1
+  elif [ -n "$(printf '%s\n' "$out" | wrong_text "$file")" ]; then
+    echo "FAIL $file $*: a line warns of something else than its HIT says"
+    printf '%s\n' "$out" | wrong_text "$file"
     fail=1
   else
     echo "ok   $file $* ($(printf '%s\n' "$marked" | grep -c .) lines warn)"
@@ -44,6 +60,8 @@ check() { # FILE FLAGS...
 
 check yasc_hits.c -std=yasc
 check yasc_hits.c -std=yasc -fno-builtin
+check yasc_refused.c -std=yasc
+check yasc_refused.c -std=yasc -fno-builtin
 check yasc_clean.c -std=yasc
 check yasc_clean.c -std=yasc -fno-builtin
 check c_use.c -ccompat

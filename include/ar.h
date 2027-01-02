@@ -42,6 +42,8 @@
 #ifndef YASC_MODULE_AR_H
 #define YASC_MODULE_AR_H
 
+#ifndef YASC_MODULE_AR_BLOCKS
+
 #define ARMAG "!<arch>\n"
 #define AR_EFMT1 "#1/"
 #define ARFMAG "`\n"
@@ -55,6 +57,7 @@
 #pragma tcc yasc_constexpr OARMAG1
 #pragma tcc yasc_constexpr OARMAG2
 #pragma tcc yasc_constexpr SARMAG
+#endif
 #endif
 
 #ifdef __YASC__

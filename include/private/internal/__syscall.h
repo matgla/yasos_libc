@@ -62,6 +62,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_INTERNAL_SYSCALL_BLOCKS
+
 #define RENAME_NOREPLACE (1 << 0)
 #define RENAME_EXCHANGE (1 << 1)
 #define RENAME_WHITEOUT (1 << 2)
@@ -69,6 +71,7 @@
 #pragma tcc yasc_constexpr RENAME_NOREPLACE
 #pragma tcc yasc_constexpr RENAME_EXCHANGE
 #pragma tcc yasc_constexpr RENAME_WHITEOUT
+#endif
 #endif
 
 #ifdef __YASC__

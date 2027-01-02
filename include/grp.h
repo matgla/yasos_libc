@@ -32,6 +32,9 @@
 #include <stddef.h>
 #include <endian.h>
 
+#ifndef YASC_MODULE_GRP_BLOCKS
+
+#endif
 
 #ifdef __YASC__
 #pragma yasc import grp

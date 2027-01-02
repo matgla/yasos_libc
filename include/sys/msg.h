@@ -49,10 +49,13 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_SYS_MSG_BLOCKS
+
 
 #define MSG_NOERROR 010000
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr MSG_NOERROR
+#endif
 #endif
 
 #ifdef __YASC__

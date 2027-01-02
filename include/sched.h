@@ -49,6 +49,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_SCHED_BLOCKS
+
 
 #define SCHED_OTHER 0
 #define SCHED_FIFO 1
@@ -59,6 +61,7 @@
 #pragma tcc yasc_constexpr SCHED_FIFO
 #pragma tcc yasc_constexpr SCHED_RR
 #pragma tcc yasc_constexpr SCHED_SPORADIC
+#endif
 #endif
 
 #ifdef __YASC__

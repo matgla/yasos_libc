@@ -49,6 +49,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_SYS_SEM_BLOCKS
+
 
 #define SEM_UNDO 010000
 #define GETPID 11
@@ -67,6 +69,7 @@
 #pragma tcc yasc_constexpr GETZCNT
 #pragma tcc yasc_constexpr SETVAL
 #pragma tcc yasc_constexpr SETALL
+#endif
 #endif
 
 #ifdef __YASC__

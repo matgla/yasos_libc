@@ -42,6 +42,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_SYS_INOTIFY_BLOCKS
+
 #define IN_ACCESS 0x00000001
 #define IN_ATTRIB 0x00000002
 #define IN_CLOSE_WRITE 0x00000004
@@ -67,6 +69,7 @@
 #pragma tcc yasc_constexpr IN_MOVED_FROM
 #pragma tcc yasc_constexpr IN_MOVED_TO
 #pragma tcc yasc_constexpr IN_OPEN
+#endif
 #endif
 
 #ifdef __YASC__

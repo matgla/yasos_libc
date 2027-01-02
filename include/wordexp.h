@@ -39,6 +39,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_WORDEXP_BLOCKS
+
 
 #define WRDE_DOOFFS 0x01
 #define WRDE_APPEND 0x02
@@ -63,6 +65,7 @@
 #pragma tcc yasc_constexpr WRDE_BADVAL
 #pragma tcc yasc_constexpr WRDE_CMDSUB
 #pragma tcc yasc_constexpr WRDE_SYNTAX
+#endif
 #endif
 
 #ifdef __YASC__

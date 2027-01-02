@@ -106,6 +106,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_ARPA_INET_BLOCKS
+
 
 
 #define INET_ADDRSTRLEN 16
@@ -113,6 +115,7 @@
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr INET_ADDRSTRLEN
 #pragma tcc yasc_constexpr INET6_ADDRSTRLEN
+#endif
 #endif
 
 #ifdef __YASC__

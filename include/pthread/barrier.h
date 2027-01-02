@@ -48,9 +48,12 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_PTHREAD_BARRIER_BLOCKS
+
 #define PTHREAD_BARRIER_SERIAL_THREAD -1
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr PTHREAD_BARRIER_SERIAL_THREAD
+#endif
 #endif
 
 #ifdef __YASC__

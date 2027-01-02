@@ -39,6 +39,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_SYSLOG_BLOCKS
+
 #define LOG_PID 0x01
 #define LOG_CONS 0x02
 #define LOG_ODELAY 0x04
@@ -100,6 +102,7 @@
 #pragma tcc yasc_constexpr LOG_NOTICE
 #pragma tcc yasc_constexpr LOG_INFO
 #pragma tcc yasc_constexpr LOG_DEBUG
+#endif
 #endif
 
 #ifdef __YASC__

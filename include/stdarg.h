@@ -3,6 +3,8 @@
 #ifndef YASC_MODULE_STDARG_H
 #define YASC_MODULE_STDARG_H
 
+#ifndef YASC_MODULE_STDARG_BLOCKS
+
 #define va_start __builtin_va_start
 #define va_arg(ap, type) __builtin_va_arg(ap, type)
 #define va_copy __builtin_va_copy
@@ -10,6 +12,7 @@
 /* glibc's libio.h tests it, and takes __gnuc_va_list for its own */
 #define _VA_LIST_DEFINED
 #define __STDC_VERSION_STDARG_H__ 202311L
+#endif
 
 #ifdef __YASC__
 #pragma yasc import stdarg

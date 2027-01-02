@@ -51,6 +51,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_TERMIOS_BLOCKS
+
 #define NCCS 19
 #define VINTR 0
 #define VQUIT 1
@@ -326,6 +328,7 @@
 #pragma tcc yasc_constexpr TCOON
 #pragma tcc yasc_constexpr TCIOFF
 #pragma tcc yasc_constexpr TCION
+#endif
 #endif
 
 #ifdef __YASC__

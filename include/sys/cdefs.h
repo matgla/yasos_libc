@@ -23,6 +23,8 @@
 #ifndef YASC_MODULE_SYS_CDEFS_H
 #define YASC_MODULE_SYS_CDEFS_H
 
+#ifndef YASC_MODULE_SYS_CDEFS_BLOCKS
+
 #define __CONCAT1(x, y) x##y
 #define __CONCAT(x, y) __CONCAT1(x, y)
 #define __STRING(x) #x
@@ -68,6 +70,7 @@
 #pragma tcc yasc_constexpr __pure2
 #pragma tcc yasc_constexpr __printflike
 #pragma tcc yasc_constexpr __scanflike
+#endif
 #endif
 
 #ifdef __YASC__

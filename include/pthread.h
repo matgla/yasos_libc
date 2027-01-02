@@ -72,6 +72,8 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_PTHREAD_BLOCKS
+
 
 #define PTHREAD_NULL 0ul
 
@@ -138,6 +140,7 @@
 #pragma tcc yasc_constexpr PTHREAD_COND_INITIALIZER
 #pragma tcc yasc_constexpr PTHREAD_RWLOCK_INITIALIZER
 #pragma tcc yasc_constexpr PTHREAD_BARRIER_SERIAL_THREAD
+#endif
 #endif
 
 #ifdef __YASC__

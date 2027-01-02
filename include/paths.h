@@ -23,11 +23,14 @@
 #ifndef YASC_MODULE_PATHS_H
 #define YASC_MODULE_PATHS_H
 
+#ifndef YASC_MODULE_PATHS_BLOCKS
+
 #define _PATH_DEFPATH "/bin"
 #define _PATH_STDPATH "/bin"
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr _PATH_DEFPATH
 #pragma tcc yasc_constexpr _PATH_STDPATH
+#endif
 #endif
 
 #ifdef __YASC__

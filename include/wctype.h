@@ -60,11 +60,14 @@
 #endif
 #endif
 
+#ifndef YASC_MODULE_WCTYPE_BLOCKS
+
 
 
 #define WEOF 0xffffffffU
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr WEOF
+#endif
 #endif
 
 #ifdef __YASC__

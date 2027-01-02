@@ -141,15 +141,12 @@ Rules:
 - [ ] **`alloc_size`**: `malloc` (`alloc_size(1)`), `calloc` (`(1, 2)`),
   `realloc` (`(2)`), `aligned_alloc`, `memalign`. [tcc
   `__builtin_object_size`]
-- [ ] **`deprecated`** in yasc only -- in the `yasc/` files, so regular C
-  never sees it:
-  - `tmpnam` (race; use `mkstemp`)
-  - `sprintf`/`vsprintf` (use `snprintf`)
-  - `strcpy`/`strcat` (use `strlcpy`/`strlcat`, below)
-  - `strtok` (use `strtok_r`, already present)
-  - `atoi`/`atol` (no error report; use `strtol`)
-
-  [tcc `-Wdeprecated-declarations`]
+- [x] **`deprecated`** in yasc only (`@deprecated`, regular C never sees it):
+  `tmpnam`, `sprintf`, `strcpy`, `strtok`, `atoi`.
+  - [ ] not yet: `vsprintf`, `strcat`, `atol` (the first two are
+    `__yl_unsafe`, so they already warn outside `unsafe`)
+- [x] **`restrict`** on what the copying and printing functions write
+  (`memcpy`, `str*cpy`, `str*cat`, `s*printf`, `wmemcpy`, `asctime_r`, `fread`)
 - [ ] **C23 qualifier-preserving generics**: `strchr`, `strrchr`, `strstr`,
   `strpbrk`, `memchr`, `bsearch` return `const T *` for a `const T *`
   argument. With discarded-qualifiers an error, this is what keeps a `const`
@@ -317,8 +314,8 @@ where it returns a pointer that may be null) when it is added; host tests in
 - `tests/annotations/check.sh [armv8m-yasc]`: tcc `-std=yasc -Wall` on a file
   with one wrong use per annotation (each line marked HIT must warn, no other
   line may), on one with the correct uses (silent), and `-ccompat -Wall` on
-  the C equivalent (silent but for the null constants). Add a line there
-  with each new annotation.
+  the C equivalent (silent but for the null constants). `yasc_refused.c` also
+  says what each line must warn of. Add a line there with each new annotation.
 - yasos `scripts/safe_mode_ratchet.py`: must not grow. As long as a file
   stops at its first error (a plain pointer, in nearly every counted file)
   the annotations rarely move it.

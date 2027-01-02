@@ -32,9 +32,12 @@
 #include <stddef.h>
 #include <endian.h>
 
+#ifndef YASC_MODULE_THREADS_ONCE_BLOCKS
+
 #define ONCE_FLAG_INIT {0}
 #ifdef __TINYC__ /* tcc: these are constexpr constants, never redefined */
 #pragma tcc yasc_constexpr ONCE_FLAG_INIT
+#endif
 #endif
 
 #ifdef __YASC__

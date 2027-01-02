@@ -65,7 +65,7 @@ export private {
 }
 
 import stdarg: va_list;
-import string.str: strchr, strcpy, strlen;
+import string.str: strchr, strlcpy, strlen;
 import internal.syscall *;
 import sys._time: timespec;
 
@@ -139,7 +139,7 @@ int execvp(char *cmd, char *?@(c_api(char *const)) argv[]) {
       path[at] = start[at];
     if (dir)
       path[at++] = '/';
-    unsafe(@discard(strcpy(path + at, cmd)));
+    @discard(strlcpy(path + at, cmd, sizeof path - at));
     unsafe(@discard(execve(path, argv, environ)));
   }
   return -1;
